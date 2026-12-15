@@ -136,7 +136,11 @@ function createSignalingServer(options = {}) {
         rooms: rooms.size, queue: queue.length, accounts: !!accounts };
       if (url.searchParams.get('db') === '1' && accountsStore && accountsStore.ping) {
         try { out.db = (await accountsStore.ping()) ? 'ok' : 'sem-resposta'; }
-        catch (e) { out.db = 'erro'; out.dbError = String(e.code || e.name || 'desconhecido'); }
+        catch (e) {
+          out.db = 'erro'; out.dbError = String(e.code || e.name || 'desconhecido');
+          // Mensagem sanitizada: sem URL/credencial, só o motivo do banco.
+          out.dbMessage = String(e.message || '').replace(/postgres(ql)?:\/\/\S+/gi, '[url]').slice(0, 300);
+        }
       }
       return json(res, 200, out, req);
     }
