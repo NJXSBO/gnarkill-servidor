@@ -13,6 +13,7 @@
 const http = require('http');
 const crypto = require('crypto');
 const { WebSocketServer, WebSocket } = require('ws');
+const { AccountsService } = require('./accounts');
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I/L
 const SIGNAL_KINDS = new Set(['offer', 'answer', 'ice', 'renegotiate']);
@@ -48,14 +49,152 @@ function createSignalingServer(options = {}) {
   const queue = [];              // matchmaking: quem espera partida
   const ipConnections = new Map();
 
-  const httpServer = http.createServer((req, res) => {
-    if (req.url === '/health' || req.url === '/') {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, service: 'duelo-sinalizacao', rooms: rooms.size, queue: queue.length }));
-      return;
+  // ---- Contas (v46): login/perfil/ranking no mesmo servidor ----
+  // Sem DATABASE_URL o servidor continua sinalizando normalmente e as
+  // rotas de conta respondem 503 com erro claro (nada de segredo em log).
+  let accounts = null;
+  if (options.accountsStore) {
+    accounts = new AccountsService(options.accountsStore);
+  } else if (process.env.DATABASE_URL) {
+    try {
+      const { PgStore } = require('./pg-store');
+      accounts = new AccountsService(new PgStore(process.env.DATABASE_URL));
+    } catch (e) {
+      console.error('[contas] falha ao preparar o banco:', e.message);
     }
-    res.writeHead(404, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: false, error: 'not_found' }));
+  }
+
+  const authAttempts = new Map(); // ip+usuario -> {count, windowStart}
+  function authRateLimited(key) {
+    const t = now();
+    const cur = authAttempts.get(key);
+    if (!cur || t - cur.windowStart >= 5 * 60_000) {
+      authAttempts.set(key, { count: 1, windowStart: t });
+      return false;
+    }
+    cur.count++;
+    return cur.count > 20; // 20 tentativas / 5 min por ip+usuario
+  }
+
+  function corsHeaders(req) {
+    const origin = req.headers.origin || '';
+    const allowed = cfg.allowedOrigins.includes('*')
+      ? (origin || '*')
+      : (cfg.allowedOrigins.includes(origin) ? origin : null);
+    if (!allowed) return {};
+    return {
+      'access-control-allow-origin': allowed,
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'content-type, authorization',
+      'access-control-max-age': '86400',
+      'vary': 'Origin',
+    };
+  }
+  function json(res, status, obj, req) {
+    res.writeHead(status, { 'content-type': 'application/json', ...corsHeaders(req) });
+    res.end(JSON.stringify(obj));
+  }
+  function readJsonBody(req) {
+    return new Promise((resolve, reject) => {
+      let size = 0; const chunks = [];
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 16 * 1024) { reject(new Error('body_too_large')); req.destroy(); return; }
+        chunks.push(c);
+      });
+      req.on('end', () => {
+        if (!chunks.length) return resolve({});
+        try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+        catch { reject(new Error('bad_json')); }
+      });
+      req.on('error', reject);
+    });
+  }
+  const bearer = (req) => {
+    const h = String(req.headers.authorization || '');
+    return h.startsWith('Bearer ') ? h.slice(7).trim() : null;
+  };
+  const AUTH_ERRORS = {
+    invalid_credentials: [401, 'Usuário ou senha inválidos.'],
+    invalid_username: [400, 'Usuário deve ter 3–20 letras, números ou _.'],
+    weak_password: [400, 'Senha deve ter pelo menos 8 caracteres.'],
+    username_taken: [409, 'Esse usuário já existe. Tenta entrar ou escolhe outro nome.'],
+    user_not_found: [404, 'Conta não encontrada.'],
+  };
+
+  async function handleHttp(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname;
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, corsHeaders(req)); return res.end();
+    }
+    if (path === '/health' || path === '/') {
+      return json(res, 200, { ok: true, service: 'duelo-sinalizacao',
+        rooms: rooms.size, queue: queue.length, accounts: !!accounts }, req);
+    }
+    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking';
+    if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
+    if (!accounts) {
+      return json(res, 503, { ok: false, error: 'accounts_unavailable',
+        message: 'Contas ainda não ligadas neste servidor (falta DATABASE_URL). Dá para jogar como convidado.' }, req);
+    }
+    try {
+      if (req.method === 'POST' && (path === '/auth/login' || path === '/auth/register')) {
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim();
+        const ip = req.socket.remoteAddress || 'unknown';
+        if (authRateLimited(`${ip}:${username.toLowerCase()}`)) {
+          return json(res, 429, { ok: false, error: 'rate_limited',
+            message: 'Tentativas demais. Espera um pouco e tenta de novo.' }, req);
+        }
+        if (path === '/auth/login') {
+          if (!username || !body.password) {
+            return json(res, 400, { ok: false, error: 'missing_fields',
+              message: 'Preenche usuário e senha.' }, req);
+          }
+          const out = await accounts.login({ username, password: String(body.password) });
+          return json(res, 200, { ok: true, ...out }, req);
+        }
+        const out = await accounts.register({
+          username, password: String(body.password || ''),
+          displayName: body.displayName ? String(body.displayName) : undefined,
+        });
+        return json(res, 201, { ok: true, ...out }, req);
+      }
+      if (req.method === 'GET' && path === '/auth/me') {
+        const profile = await accounts.authenticate(bearer(req));
+        if (!profile) return json(res, 401, { ok: false, error: 'invalid_session',
+          message: 'Sessão expirada. Entra de novo.' }, req);
+        const [inventory, settings] = await Promise.all([
+          accounts.listInventory(profile.id), accounts.getSettings(profile.id),
+        ]);
+        return json(res, 200, { ok: true, profile, inventory, settings }, req);
+      }
+      if (req.method === 'POST' && path === '/auth/logout') {
+        await accounts.logout(bearer(req));
+        return json(res, 200, { ok: true }, req);
+      }
+      if (req.method === 'GET' && path === '/ranking') {
+        const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
+        return json(res, 200, { ok: true, ranking: await accounts.ranking(limit) }, req);
+      }
+      return json(res, 404, { ok: false, error: 'not_found' }, req);
+    } catch (e) {
+      const known = AUTH_ERRORS[e && e.code];
+      if (known) return json(res, known[0], { ok: false, error: e.code, message: known[1] }, req);
+      if (e && e.message === 'bad_json') {
+        return json(res, 400, { ok: false, error: 'bad_json', message: 'Pedido inválido.' }, req);
+      }
+      console.error('[contas] erro:', e && e.message);
+      return json(res, 500, { ok: false, error: 'server_error',
+        message: 'O servidor tropeçou. Tenta de novo já já.' }, req);
+    }
+  }
+
+  const httpServer = http.createServer((req, res) => {
+    handleHttp(req, res).catch(() => {
+      try { json(res, 500, { ok: false, error: 'server_error' }, req); } catch {}
+    });
   });
 
   const wss = new WebSocketServer({
@@ -344,6 +483,7 @@ if (require.main === module) {
   app.listen().then(addr => {
     console.log(`[sinalização] ouvindo em ws://${addr.address}:${addr.port}/ws (health em /health)`);
     console.log(`[sinalização] origens permitidas: ${app.config.allowedOrigins.join(', ')}`);
+    console.log(`[contas] ${process.env.DATABASE_URL ? 'ligadas (DATABASE_URL presente)' : 'desligadas (sem DATABASE_URL)'}`);
   });
 }
 

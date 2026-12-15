@@ -231,3 +231,28 @@ Depois da conta (eu faço):
 
 Se a conta não sair hoje, o teste das 18h acontece na v44 mesmo
 (automático público + manual), sem prejuízo: este pacote espera pronto.
+
+## Contas, login e ranking (v46, 15/12/2026)
+
+O mesmo servidor ganhou a API de contas do jogo, sobre Postgres no Neon
+(driver HTTP oficial `@neondatabase/serverless`, sem pool TCP):
+
+| Rota | O que faz |
+|---|---|
+| `POST /auth/login` | `{username, password}` → `{profile, token}` (aceita conta curta tipo GM) |
+| `POST /auth/register` | Cria conta (usuário 3–20, senha 8+), nasce com os 4 lutadores |
+| `GET /auth/me` | `Authorization: Bearer <token>` → perfil + inventário + configurações |
+| `POST /auth/logout` | Invalida a sessão |
+| `GET /ranking` | Ranking por Elo → pontos → vitórias |
+| `GET /health` | Inclui `accounts: true/false` (sem vazar segredo) |
+
+- Senha só como hash scrypt com salt; token de sessão só como SHA-256 no banco.
+- Erro de login não revela se o usuário existe; rate limit de 20 tentativas/5min
+  por IP+usuário; CORS para a origem do jogo.
+- Regra do Umbra: pontos/Elo/XP de ranking só nascem de partida contra outro
+  jogador real, com confirmação dos dois lados. Contra IA não pontua nada.
+- A connection string vem **só** de `DATABASE_URL` no ambiente (painel do
+  Render). Sem ela, a sinalização funciona normal e as rotas de conta
+  respondem 503 com erro claro.
+- Arquivos: `accounts.js` (lógica), `pg-store.js` (adaptador Neon),
+  `memory-store.js` (testes), `test/auth.test.js`.

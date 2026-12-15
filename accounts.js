@@ -1,0 +1,250 @@
+'use strict';
+const crypto = require('crypto');
+
+const STARTER_ITEMS = ['char:gnarkill', 'char:momo', 'char:rei-esqueleto', 'char:yuki'];
+const DEFAULT_SETTINGS = Object.freeze({
+  som: 80, musica: 60, vibracao: true, qualidade: 'auto', mostrarPing: true,
+});
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const now = () => Date.now();
+const id = (prefix) => `${prefix}_${crypto.randomBytes(12).toString('base64url')}`;
+const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('base64url');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('base64url');
+  return `scrypt$${salt}$${hash}`;
+}
+function verifyPassword(password, stored) {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const expected = Buffer.from(parts[2], 'base64url');
+  const actual = crypto.scryptSync(String(password), parts[1], 64);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+// XP acumulado para alcançar o level: L2=100, L3=300, L4=600, L5=1000...
+const xpForLevel = (level) => 50 * level * (level - 1);
+function levelFromXp(xp) {
+  let level = 1;
+  while (xpForLevel(level + 1) <= xp) level++;
+  return level;
+}
+function publicProfile(u) {
+  if (!u) return null;
+  const level = levelFromXp(u.xp);
+  return {
+    id: u.id, username: u.username, displayName: u.displayName,
+    level, xp: u.xp, xpNextLevel: xpForLevel(level + 1),
+    elo: u.elo, points: u.points, wins: u.wins, losses: u.losses, draws: u.draws,
+    guest: false, createdAt: u.createdAt,
+  };
+}
+function fail(code, message) { const e = new Error(message); e.code = code; return e; }
+
+class AccountsService {
+  constructor(store, options = {}) {
+    this.store = store;
+    this.sessionTtlMs = options.sessionTtlMs ?? SESSION_TTL_MS;
+    this.antiFarmWindowMs = options.antiFarmWindowMs ?? 60 * 60 * 1000;
+  }
+
+  async register({ username, password, displayName } = {}) {
+    const name = String(username || '').trim();
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) {
+      throw fail('invalid_username', 'Usuário deve ter 3–20 letras, números ou _.');
+    }
+    if (String(password || '').length < 8) {
+      throw fail('weak_password', 'Senha deve ter pelo menos 8 caracteres.');
+    }
+    const user = {
+      id: id('usr'), username: name, usernameLower: name.toLowerCase(),
+      displayName: String(displayName || name).trim().slice(0, 32) || name,
+      passwordHash: hashPassword(password),
+      xp: 0, elo: 1000, points: 0, wins: 0, losses: 0, draws: 0,
+      createdAt: now(),
+    };
+    await this.store.createUser(user); // lança username_taken
+    for (const itemId of STARTER_ITEMS) {
+      await this.store.grantItem(user.id, { itemId, source: 'starter', grantedAt: now() });
+    }
+    await this.store.saveSettings(user.id, { ...DEFAULT_SETTINGS });
+    const session = await this._createSession(user.id);
+    return { profile: publicProfile(user), token: session.token };
+  }
+
+  async login({ username, password } = {}) {
+    const user = await this.store.getUserByUsername(String(username || '').trim().toLowerCase());
+    // Mesma resposta para usuário inexistente e senha errada.
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      throw fail('invalid_credentials', 'Usuário ou senha inválidos.');
+    }
+    const session = await this._createSession(user.id);
+    return { profile: publicProfile(user), token: session.token };
+  }
+
+  async _createSession(userId) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    await this.store.createSession({
+      tokenHash: sha256(token), userId, createdAt: now(), expiresAt: now() + this.sessionTtlMs,
+    });
+    return { token };
+  }
+
+  async authenticate(token) {
+    if (!token) return null;
+    const session = await this.store.getSession(sha256(token));
+    if (!session || session.expiresAt <= now()) return null;
+    const user = await this.store.getUserById(session.userId);
+    return user ? publicProfile(user) : null;
+  }
+
+  async logout(token) { if (token) await this.store.deleteSession(sha256(token)); }
+
+  /** Convidado: joga sem conta, sem ranking/XP persistentes. */
+  createGuest(displayName) {
+    return {
+      id: id('guest'), username: null,
+      displayName: String(displayName || 'Convidado').trim().slice(0, 32) || 'Convidado',
+      level: 1, xp: 0, elo: 1000, points: 0, wins: 0, losses: 0, draws: 0, guest: true,
+    };
+  }
+
+  async grantXp(userId, amount) {
+    const user = await this.store.getUserById(userId);
+    if (!user) throw fail('user_not_found', 'Conta não encontrada.');
+    const before = levelFromXp(user.xp);
+    const updated = await this.store.updateUser(userId, { xp: user.xp + Math.max(0, Math.floor(amount)) });
+    const profile = publicProfile(updated);
+    return { profile, leveledUp: profile.level > before, previousLevel: before };
+  }
+
+  async grantItem(userId, itemId, source = 'reward') {
+    const user = await this.store.getUserById(userId);
+    if (!user) throw fail('user_not_found', 'Conta não encontrada.');
+    if (!/^(char|skin|title):[a-z0-9-]+$/.test(String(itemId))) {
+      throw fail('invalid_item', 'Item inválido.');
+    }
+    return this.store.grantItem(userId, { itemId, source, grantedAt: now() });
+  }
+  async listInventory(userId) { return this.store.listInventory(userId); }
+
+  async getSettings(userId) {
+    return { ...DEFAULT_SETTINGS, ...(await this.store.getSettings(userId) || {}) };
+  }
+  async saveSettings(userId, patch = {}) {
+    const current = await this.getSettings(userId);
+    const next = { ...current };
+    for (const key of ['som', 'musica']) {
+      if (patch[key] !== undefined) next[key] = Math.min(100, Math.max(0, Math.round(Number(patch[key]) || 0)));
+    }
+    for (const key of ['vibracao', 'mostrarPing']) {
+      if (patch[key] !== undefined) next[key] = !!patch[key];
+    }
+    if (patch.qualidade !== undefined) {
+      if (!['auto', 'alta', 'media', 'baixa'].includes(patch.qualidade)) {
+        throw fail('invalid_settings', 'Qualidade inválida.');
+      }
+      next.qualidade = patch.qualidade;
+    }
+    return this.store.saveSettings(userId, next);
+  }
+
+  /**
+   * Registra resultado com confirmação dos dois lados e idempotência.
+   * - 1º relato: fica "pending", nada é pontuado.
+   * - 2º relato igual: aplica XP/pontos/Elo uma única vez ("applied").
+   * - Relato divergente: "disputed", nada é pontuado (revisar depois).
+   * - Repetir o mesmo matchId depois de aplicado: devolve o registro, sem repontuar.
+   * Anti-farm: repetir o mesmo adversário em 1h rende cada vez menos.
+   */
+  async recordMatch({ matchId, playerA, playerB, winnerId = null, roundsA = 0, roundsB = 0, reportedBy, durationSec = 0 } = {}) {
+    if (!matchId || !playerA || !playerB || playerA === playerB) {
+      throw fail('invalid_match', 'Partida inválida.');
+    }
+    if (![playerA, playerB].includes(reportedBy)) {
+      throw fail('invalid_reporter', 'Quem relata precisa ser um dos jogadores.');
+    }
+    if (winnerId !== null && ![playerA, playerB].includes(winnerId)) {
+      throw fail('invalid_winner', 'Vencedor precisa ser um dos jogadores ou empate.');
+    }
+    let match = await this.store.getMatch(matchId);
+    if (match && match.status === 'applied') return { match, appliedNow: false };
+    const report = { winnerId, roundsA, roundsB };
+    if (!match) {
+      match = {
+        id: matchId, playerA, playerB, durationSec,
+        reports: { [reportedBy]: report }, status: 'pending', createdAt: now(),
+      };
+      await this.store.saveMatch(match);
+      return { match, appliedNow: false };
+    }
+    if (match.playerA !== playerA || match.playerB !== playerB) {
+      throw fail('match_mismatch', 'Jogadores não batem com o registro da partida.');
+    }
+    match.reports[reportedBy] = report;
+    const reports = Object.values(match.reports);
+    if (reports.length < 2) { await this.store.saveMatch(match); return { match, appliedNow: false }; }
+    const [r1, r2] = reports;
+    if (r1.winnerId !== r2.winnerId || r1.roundsA !== r2.roundsA || r1.roundsB !== r2.roundsB) {
+      match.status = 'disputed';
+      await this.store.saveMatch(match);
+      return { match, appliedNow: false };
+    }
+    match.status = 'applied';
+    match.winnerId = winnerId; match.roundsA = roundsA; match.roundsB = roundsB;
+    match.appliedAt = now();
+    match.rewards = await this._applyRewards(match);
+    await this.store.saveMatch(match);
+    return { match, appliedNow: true };
+  }
+
+  async _applyRewards(match) {
+    const [a, b] = await Promise.all([
+      this.store.getUserById(match.playerA), this.store.getUserById(match.playerB),
+    ]);
+    if (!a || !b) return null; // convidado ou conta removida: sem pontuação
+    // Anti-farm: quantas partidas aplicadas contra o mesmo adversário na janela?
+    const past = (await this.store.listMatches()).filter(m =>
+      m.id !== match.id && m.status === 'applied' &&
+      ((m.playerA === a.id && m.playerB === b.id) || (m.playerA === b.id && m.playerB === a.id)) &&
+      now() - (m.appliedAt || 0) < this.antiFarmWindowMs);
+    const farmFactor = [1, 1, 0.5, 0.25][Math.min(past.length, 3)] ?? 0;
+    const tooShort = match.durationSec > 0 && match.durationSec < 20;
+    const factor = tooShort ? 0 : farmFactor;
+
+    const scoreA = match.winnerId === a.id ? 1 : match.winnerId === b.id ? 0 : 0.5;
+    const expectedA = 1 / (1 + 10 ** ((b.elo - a.elo) / 400));
+    const eloDelta = Math.round(32 * factor * (scoreA - expectedA));
+    const roundDiff = Math.abs(match.roundsA - match.roundsB);
+    const rewardFor = (user, won, draw) => ({
+      xp: Math.round((draw ? 30 : won ? 60 + roundDiff * 10 : 25) * factor),
+      points: Math.round((draw ? 10 : won ? 25 + roundDiff * 5 : 5) * factor),
+    });
+    const ra = rewardFor(a, match.winnerId === a.id, !match.winnerId);
+    const rb = rewardFor(b, match.winnerId === b.id, !match.winnerId);
+    await this.store.updateUser(a.id, {
+      xp: a.xp + ra.xp, points: a.points + ra.points, elo: a.elo + eloDelta,
+      wins: a.wins + (match.winnerId === a.id ? 1 : 0),
+      losses: a.losses + (match.winnerId === b.id ? 1 : 0),
+      draws: a.draws + (!match.winnerId ? 1 : 0),
+    });
+    await this.store.updateUser(b.id, {
+      xp: b.xp + rb.xp, points: b.points + rb.points, elo: b.elo - eloDelta,
+      wins: b.wins + (match.winnerId === b.id ? 1 : 0),
+      losses: b.losses + (match.winnerId === a.id ? 1 : 0),
+      draws: b.draws + (!match.winnerId ? 1 : 0),
+    });
+    return { factor, eloDelta, [a.id]: ra, [b.id]: rb };
+  }
+
+  async ranking(limit = 50) {
+    const users = await this.store.listUsers();
+    return users
+      .sort((x, y) => y.elo - x.elo || y.points - x.points || y.wins - x.wins)
+      .slice(0, Math.max(1, Math.min(200, limit)))
+      .map((u, i) => ({ position: i + 1, ...publicProfile(u) }));
+  }
+}
+
+module.exports = { AccountsService, DEFAULT_SETTINGS, STARTER_ITEMS, levelFromXp, xpForLevel };
