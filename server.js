@@ -45,12 +45,13 @@ function createSignalingServer(options = {}) {
   };
 
   const rooms = new Map();       // code -> room
+  const queue = [];              // matchmaking: quem espera partida
   const ipConnections = new Map();
 
   const httpServer = http.createServer((req, res) => {
     if (req.url === '/health' || req.url === '/') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, service: 'duelo-sinalizacao', rooms: rooms.size }));
+      res.end(JSON.stringify({ ok: true, service: 'duelo-sinalizacao', rooms: rooms.size, queue: queue.length }));
       return;
     }
     res.writeHead(404, { 'content-type': 'application/json' });
@@ -159,6 +160,46 @@ function createSignalingServer(options = {}) {
     if (peer && peer.ws) send(peer.ws, { type: 'peer-reconnected', role: slot.role, room: roomState(room) });
   }
 
+
+  function removeFromQueue(ws) {
+    const i = queue.findIndex(e => e.ws === ws);
+    if (i >= 0) queue.splice(i, 1);
+    ws.queueEntry = null;
+  }
+
+  function handleQueueJoin(ws, msg) {
+    if (ws.session) return fail(ws, 'already_in_room', 'Você já está numa sala.');
+    if (ws.queueEntry) return send(ws, { type: 'queue-waiting', position: queue.findIndex(e => e.ws === ws) + 1 });
+    // Pareia com o primeiro da fila que ainda está conectado.
+    let rival = null;
+    while (queue.length) {
+      const cand = queue.shift();
+      if (cand.ws.readyState === WebSocket.OPEN && !cand.ws.session) { rival = cand; break; }
+      cand.ws.queueEntry = null;
+    }
+    if (!rival) {
+      const entry = { ws, character: msg.character || null, name: msg.name || null, since: now() };
+      queue.push(entry);
+      ws.queueEntry = entry;
+      return send(ws, { type: 'queue-waiting', position: queue.length });
+    }
+    if (rooms.size >= cfg.maxRooms) {
+      queue.unshift(rival); rival.ws.queueEntry = rival;
+      return fail(ws, 'server_full', 'Servidor lotado, tenta de novo já já.');
+    }
+    rival.ws.queueEntry = null;
+    const room = makeRoom();
+    const hostSlot = attach(rival.ws, room, 'host', rival);
+    const guestSlot = attach(ws, room, 'guest', msg);
+    send(rival.ws, { type: 'matched', code: room.code, role: 'host', token: hostSlot.token, room: roomState(room) });
+    send(ws, { type: 'matched', code: room.code, role: 'guest', token: guestSlot.token, room: roomState(room) });
+  }
+
+  function handleQueueCancel(ws) {
+    removeFromQueue(ws);
+    send(ws, { type: 'queue-cancelled' });
+  }
+
   function handleSignal(ws, msg) {
     const s = ws.session;
     if (!s) return fail(ws, 'not_in_room', 'Entra numa sala antes de sinalizar.');
@@ -224,6 +265,8 @@ function createSignalingServer(options = {}) {
         case 'signal': return handleSignal(ws, msg);
         case 'ready': return handleReady(ws, msg);
         case 'presence': return handlePresence(ws, msg);
+        case 'queue-join': return handleQueueJoin(ws, msg);
+        case 'queue-cancel': return handleQueueCancel(ws);
         case 'ping': return send(ws, { type: 'pong', ts: msg.ts ?? null, serverTs: now() });
         case 'leave': {
           const s = ws.session;
@@ -240,6 +283,7 @@ function createSignalingServer(options = {}) {
 
     ws.on('close', () => {
       ipConnections.set(ip, Math.max(0, (ipConnections.get(ip) || 1) - 1));
+      removeFromQueue(ws);
       detach(ws); // segura o lugar pelo grace period para reconexão
     });
     ws.on('error', () => { /* close trata a limpeza */ });
@@ -283,6 +327,7 @@ function createSignalingServer(options = {}) {
   return {
     config: cfg,
     rooms,
+    queue,
     httpServer,
     wss,
     listen: () => new Promise(resolve => httpServer.listen(cfg.port, cfg.host, () => resolve(httpServer.address()))),

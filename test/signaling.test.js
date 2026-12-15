@@ -172,3 +172,52 @@ test('health responde ok', async () => {
   const body = await res.json();
   assert.equal(body.ok, true);
 });
+
+test('matchmaking junta dois jogadores procurando partida', async () => {
+  const a = await connect(); await a.next('welcome');
+  a.sendJson({ type: 'queue-join', character: 'gnarkill' });
+  const waiting = await a.next('queue-waiting');
+  assert.equal(waiting.position, 1);
+
+  const b = await connect(); await b.next('welcome');
+  b.sendJson({ type: 'queue-join', character: 'momo' });
+  const matchedB = await b.next('matched');
+  const matchedA = await a.next('matched');
+  assert.equal(matchedA.code, matchedB.code);
+  assert.equal(matchedA.role, 'host');
+  assert.equal(matchedB.role, 'guest');
+  assert.equal(matchedA.room.guest.character, 'momo');
+  assert.equal(matchedB.room.host.character, 'gnarkill');
+
+  // Depois do pareamento, sinalização e pronto funcionam como numa sala normal.
+  a.sendJson({ type: 'signal', kind: 'offer', payload: { sdp: 'OFERTA-MATCH' } });
+  const offer = await b.next('signal');
+  assert.equal(offer.payload.sdp, 'OFERTA-MATCH');
+  a.sendJson({ type: 'ready', ready: true, character: 'gnarkill' });
+  b.sendJson({ type: 'ready', ready: true, character: 'momo' });
+  const ready1 = await a.next('ready-state');
+  const ready = ready1.bothReady ? ready1 : await a.next('ready-state');
+  assert.equal(ready.bothReady, true);
+});
+
+test('cancelar a fila e cair da fila não pareiam com fantasma', async () => {
+  const a = await connect(); await a.next('welcome');
+  a.sendJson({ type: 'queue-join', character: 'yuki' });
+  await a.next('queue-waiting');
+  a.sendJson({ type: 'queue-cancel' });
+  await a.next('queue-cancelled');
+
+  const b = await connect(); await b.next('welcome');
+  b.sendJson({ type: 'queue-join', character: 'rei' });
+  const waitingB = await b.next('queue-waiting');
+  assert.equal(waitingB.position, 1);
+  b.close();
+  await new Promise(r => setTimeout(r, 150));
+
+  const c = await connect(); await c.next('welcome');
+  c.sendJson({ type: 'queue-join', character: 'gnarkill' });
+  const waitingC = await c.next('queue-waiting');
+  assert.equal(waitingC.position, 1);
+  c.sendJson({ type: 'queue-cancel' });
+  await c.next('queue-cancelled');
+});
