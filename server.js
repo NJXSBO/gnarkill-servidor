@@ -43,11 +43,17 @@ function createSignalingServer(options = {}) {
     reconnectGraceMs: options.reconnectGraceMs ?? 90_000,  // segura o lugar ao cair
     cleanupIntervalMs: options.cleanupIntervalMs ?? 15_000,
     heartbeatMs: options.heartbeatMs ?? 30_000,
+    // Transporte HTTP de reserva (v48): para ambientes onde fetch simples
+    // passa mas WebSocket não abre a partir da página do jogo.
+    httpPollWaitMs: options.httpPollWaitMs ?? 20_000,   // teto do long-poll
+    httpClientStaleMs: options.httpClientStaleMs ?? 25_000, // sem poll = caiu
+    httpInboxMax: options.httpInboxMax ?? 200,
   };
 
   const rooms = new Map();       // code -> room
   const queue = [];              // matchmaking: quem espera partida
   const ipConnections = new Map();
+  const httpClients = new Map(); // token -> client (transporte HTTP)
 
   // ---- Contas (v46): login/perfil/ranking no mesmo servidor ----
   // Sem DATABASE_URL o servidor continua sinalizando normalmente e as
@@ -88,7 +94,7 @@ function createSignalingServer(options = {}) {
     return {
       'access-control-allow-origin': allowed,
       'access-control-allow-methods': 'GET, POST, OPTIONS',
-      'access-control-allow-headers': 'content-type, authorization',
+      'access-control-allow-headers': 'content-type, authorization, x-duelo-client',
       'access-control-max-age': '86400',
       'vary': 'Origin',
     };
@@ -97,12 +103,12 @@ function createSignalingServer(options = {}) {
     res.writeHead(status, { 'content-type': 'application/json', ...corsHeaders(req) });
     res.end(JSON.stringify(obj));
   }
-  function readJsonBody(req) {
+  function readJsonBody(req, limitBytes = 16 * 1024) {
     return new Promise((resolve, reject) => {
       let size = 0; const chunks = [];
       req.on('data', (c) => {
         size += c.length;
-        if (size > 16 * 1024) { reject(new Error('body_too_large')); req.destroy(); return; }
+        if (size > limitBytes) { reject(new Error('body_too_large')); req.destroy(); return; }
         chunks.push(c);
       });
       req.on('end', () => {
@@ -133,7 +139,7 @@ function createSignalingServer(options = {}) {
     }
     if (path === '/health' || path === '/') {
       const out = { ok: true, service: 'duelo-sinalizacao',
-        rooms: rooms.size, queue: queue.length, accounts: !!accounts };
+        rooms: rooms.size, queue: queue.length, accounts: !!accounts, httpClients: httpClients.size };
       if (url.searchParams.get('db') === '1' && accountsStore && accountsStore.ping) {
         try { out.db = (await accountsStore.ping()) ? 'ok' : 'sem-resposta'; }
         catch (e) {
@@ -143,6 +149,9 @@ function createSignalingServer(options = {}) {
         }
       }
       return json(res, 200, out, req);
+    }
+    if (req.method === 'POST' && (path === '/http/message' || path === '/http/poll')) {
+      return handleHttpTransport(req, res, path);
     }
     const isAuthRoute = path.startsWith('/auth/') || path === '/ranking';
     if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
@@ -222,15 +231,30 @@ function createSignalingServer(options = {}) {
     },
   });
 
-  function send(ws, obj) {
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+  // Um "client" é um jogador num transporte: WebSocket (principal) ou
+  // HTTP long-polling (reserva). Salas/fila só conhecem clients.
+  function clientConnected(client) {
+    if (!client) return false;
+    if (client.kind === 'ws') return client.ws.readyState === WebSocket.OPEN;
+    return now() - client.lastSeen <= cfg.httpClientStaleMs;
   }
-  function fail(ws, code, message) { send(ws, { type: 'error', code, message }); }
+  function send(client, obj) {
+    if (!client) return;
+    if (client.kind === 'ws') {
+      if (client.ws.readyState === WebSocket.OPEN) client.ws.send(JSON.stringify(obj));
+      return;
+    }
+    client.inbox.push(obj);
+    if (client.inbox.length > cfg.httpInboxMax) client.inbox.splice(0, client.inbox.length - cfg.httpInboxMax);
+    for (const wake of [...client.waiters]) wake();
+  }
+  function fail(client, code, message) { send(client, { type: 'error', code, message }); }
+  function sendToSlot(slot, obj) { if (slot) send(slot.client, obj); }
 
   function publicPeer(slot) {
     if (!slot) return null;
     return { role: slot.role, name: slot.name || null, character: slot.character || null,
-             ready: !!slot.ready, connected: !!slot.ws };
+             ready: !!slot.ready, connected: clientConnected(slot.client) };
   }
   function roomState(room) {
     return { code: room.code, host: publicPeer(room.host), guest: publicPeer(room.guest) };
@@ -246,144 +270,236 @@ function createSignalingServer(options = {}) {
     return room;
   }
 
-  function attach(ws, room, role, meta = {}) {
-    const slot = { role, ws, token: randomToken(), name: meta.name || null,
+  function attach(client, room, role, meta = {}) {
+    const slot = { role, client, token: randomToken(), name: meta.name || null,
                    character: meta.character || null, ready: false, disconnectedAt: null };
     room[role] = slot;
-    ws.session = { room, slot };
+    client.session = { room, slot };
     touch(room);
     return slot;
   }
 
-  function detach(ws, { permanent = false } = {}) {
-    const s = ws.session;
+  function detach(client, { permanent = false } = {}) {
+    const s = client.session;
     if (!s) return;
-    ws.session = null;
+    client.session = null;
     const { room, slot } = s;
     if (room[slot.role] !== slot) return; // já substituído numa reconexão
-    slot.ws = null;
+    if (slot.client === client) slot.client = null;
     slot.ready = false;
     slot.disconnectedAt = now();
     touch(room);
     const peer = peerOf(room, slot);
-    if (peer && peer.ws) send(peer.ws, { type: 'peer-disconnected', role: slot.role, room: roomState(room) });
+    if (peer) sendToSlot(peer, { type: 'peer-disconnected', role: slot.role, room: roomState(room) });
     if (permanent) room[slot.role] = null;
   }
 
-  function handleCreate(ws, msg) {
-    if (ws.session) return fail(ws, 'already_in_room', 'Você já está numa sala.');
-    if (rooms.size >= cfg.maxRooms) return fail(ws, 'server_full', 'Servidor lotado, tenta de novo já já.');
+  function handleCreate(client, msg) {
+    if (client.session) return fail(client, 'already_in_room', 'Você já está numa sala.');
+    if (rooms.size >= cfg.maxRooms) return fail(client, 'server_full', 'Servidor lotado, tenta de novo já já.');
     const room = makeRoom();
-    const slot = attach(ws, room, 'host', msg);
-    send(ws, { type: 'created', code: room.code, role: 'host', token: slot.token, room: roomState(room) });
+    const slot = attach(client, room, 'host', msg);
+    send(client, { type: 'created', code: room.code, role: 'host', token: slot.token, room: roomState(room) });
   }
 
-  function handleJoin(ws, msg) {
-    if (ws.session) return fail(ws, 'already_in_room', 'Você já está numa sala.');
+  function handleJoin(client, msg) {
+    if (client.session) return fail(client, 'already_in_room', 'Você já está numa sala.');
     const code = String(msg.code || '').trim().toUpperCase();
     const room = rooms.get(code);
-    if (!room) return fail(ws, 'room_not_found', 'Sala não encontrada. Confere o código.');
-    if (room.guest && (room.guest.ws || now() - (room.guest.disconnectedAt || 0) < cfg.reconnectGraceMs)) {
-      return fail(ws, 'room_full', 'Essa sala já tem dois jogadores.');
+    if (!room) return fail(client, 'room_not_found', 'Sala não encontrada. Confere o código.');
+    if (room.guest && (room.guest.client || now() - (room.guest.disconnectedAt || 0) < cfg.reconnectGraceMs)) {
+      return fail(client, 'room_full', 'Essa sala já tem dois jogadores.');
     }
-    const slot = attach(ws, room, 'guest', msg);
-    send(ws, { type: 'joined', code: room.code, role: 'guest', token: slot.token, room: roomState(room) });
-    if (room.host && room.host.ws) {
-      send(room.host.ws, { type: 'peer-joined', role: 'guest', room: roomState(room) });
+    const slot = attach(client, room, 'guest', msg);
+    send(client, { type: 'joined', code: room.code, role: 'guest', token: slot.token, room: roomState(room) });
+    if (room.host && room.host.client) {
+      sendToSlot(room.host, { type: 'peer-joined', role: 'guest', room: roomState(room) });
     }
   }
 
-  function handleResume(ws, msg) {
-    if (ws.session) return fail(ws, 'already_in_room', 'Você já está numa sala.');
+  function handleResume(client, msg) {
+    if (client.session) return fail(client, 'already_in_room', 'Você já está numa sala.');
     const code = String(msg.code || '').trim().toUpperCase();
     const room = rooms.get(code);
-    if (!room) return fail(ws, 'room_not_found', 'Sala não encontrada. Confere o código.');
+    if (!room) return fail(client, 'room_not_found', 'Sala não encontrada. Confere o código.');
     const slot = [room.host, room.guest].find(s => s && s.token === msg.token);
-    if (!slot) return fail(ws, 'bad_token', 'Reconecção não reconhecida. Entra de novo com o código.');
-    if (slot.ws && slot.ws !== ws) { try { slot.ws.terminate(); } catch {} }
-    slot.ws = ws;
+    if (!slot) return fail(client, 'bad_token', 'Reconecção não reconhecida. Entra de novo com o código.');
+    if (slot.client && slot.client !== client && slot.client.kind === 'ws') {
+      try { slot.client.ws.terminate(); } catch {}
+    }
+    slot.client = client;
     slot.disconnectedAt = null;
     if (msg.character) slot.character = msg.character;
-    ws.session = { room, slot };
+    client.session = { room, slot };
     touch(room);
-    send(ws, { type: 'resumed', code: room.code, role: slot.role, token: slot.token, room: roomState(room) });
+    send(client, { type: 'resumed', code: room.code, role: slot.role, token: slot.token, room: roomState(room) });
     const peer = peerOf(room, slot);
-    if (peer && peer.ws) send(peer.ws, { type: 'peer-reconnected', role: slot.role, room: roomState(room) });
+    if (peer && peer.client) sendToSlot(peer, { type: 'peer-reconnected', role: slot.role, room: roomState(room) });
   }
 
 
-  function removeFromQueue(ws) {
-    const i = queue.findIndex(e => e.ws === ws);
+  function removeFromQueue(client) {
+    const i = queue.findIndex(e => e.client === client);
     if (i >= 0) queue.splice(i, 1);
-    ws.queueEntry = null;
+    client.queueEntry = null;
   }
 
-  function handleQueueJoin(ws, msg) {
-    if (ws.session) return fail(ws, 'already_in_room', 'Você já está numa sala.');
-    if (ws.queueEntry) return send(ws, { type: 'queue-waiting', position: queue.findIndex(e => e.ws === ws) + 1 });
+  function handleQueueJoin(client, msg) {
+    if (client.session) return fail(client, 'already_in_room', 'Você já está numa sala.');
+    if (client.queueEntry) return send(client, { type: 'queue-waiting', position: queue.findIndex(e => e.client === client) + 1 });
     // Pareia com o primeiro da fila que ainda está conectado.
     let rival = null;
     while (queue.length) {
       const cand = queue.shift();
-      if (cand.ws.readyState === WebSocket.OPEN && !cand.ws.session) { rival = cand; break; }
-      cand.ws.queueEntry = null;
+      if (clientConnected(cand.client) && !cand.client.session) { rival = cand; break; }
+      cand.client.queueEntry = null;
     }
     if (!rival) {
-      const entry = { ws, character: msg.character || null, name: msg.name || null, since: now() };
+      const entry = { client, character: msg.character || null, name: msg.name || null, since: now() };
       queue.push(entry);
-      ws.queueEntry = entry;
-      return send(ws, { type: 'queue-waiting', position: queue.length });
+      client.queueEntry = entry;
+      return send(client, { type: 'queue-waiting', position: queue.length });
     }
     if (rooms.size >= cfg.maxRooms) {
-      queue.unshift(rival); rival.ws.queueEntry = rival;
-      return fail(ws, 'server_full', 'Servidor lotado, tenta de novo já já.');
+      queue.unshift(rival); rival.client.queueEntry = rival;
+      return fail(client, 'server_full', 'Servidor lotado, tenta de novo já já.');
     }
-    rival.ws.queueEntry = null;
+    rival.client.queueEntry = null;
     const room = makeRoom();
-    const hostSlot = attach(rival.ws, room, 'host', rival);
-    const guestSlot = attach(ws, room, 'guest', msg);
-    send(rival.ws, { type: 'matched', code: room.code, role: 'host', token: hostSlot.token, room: roomState(room) });
-    send(ws, { type: 'matched', code: room.code, role: 'guest', token: guestSlot.token, room: roomState(room) });
+    const hostSlot = attach(rival.client, room, 'host', rival);
+    const guestSlot = attach(client, room, 'guest', msg);
+    send(rival.client, { type: 'matched', code: room.code, role: 'host', token: hostSlot.token, room: roomState(room) });
+    send(client, { type: 'matched', code: room.code, role: 'guest', token: guestSlot.token, room: roomState(room) });
   }
 
-  function handleQueueCancel(ws) {
-    removeFromQueue(ws);
-    send(ws, { type: 'queue-cancelled' });
+  function handleQueueCancel(client) {
+    removeFromQueue(client);
+    send(client, { type: 'queue-cancelled' });
   }
 
-  function handleSignal(ws, msg) {
-    const s = ws.session;
-    if (!s) return fail(ws, 'not_in_room', 'Entra numa sala antes de sinalizar.');
-    if (!SIGNAL_KINDS.has(msg.kind)) return fail(ws, 'bad_signal', 'Tipo de sinal inválido.');
+  function handleSignal(client, msg) {
+    const s = client.session;
+    if (!s) return fail(client, 'not_in_room', 'Entra numa sala antes de sinalizar.');
+    if (!SIGNAL_KINDS.has(msg.kind)) return fail(client, 'bad_signal', 'Tipo de sinal inválido.');
     const peer = peerOf(s.room, s.slot);
-    if (!peer || !peer.ws) return fail(ws, 'peer_absent', 'O rival ainda não entrou (ou caiu).');
+    if (!peer || !peer.client) return fail(client, 'peer_absent', 'O rival ainda não entrou (ou caiu).');
     touch(s.room);
     // payload é opaco: SDP/ICE do WebRTC, repassado sem interpretação.
-    send(peer.ws, { type: 'signal', from: s.slot.role, kind: msg.kind, payload: msg.payload ?? null });
+    sendToSlot(peer, { type: 'signal', from: s.slot.role, kind: msg.kind, payload: msg.payload ?? null });
   }
 
-  function handleReady(ws, msg) {
-    const s = ws.session;
-    if (!s) return fail(ws, 'not_in_room', 'Entra numa sala antes de marcar pronto.');
+  function handleReady(client, msg) {
+    const s = client.session;
+    if (!s) return fail(client, 'not_in_room', 'Entra numa sala antes de marcar pronto.');
     s.slot.ready = !!msg.ready;
     if (msg.character) s.slot.character = msg.character;
     touch(s.room);
     const state = { type: 'ready-state', room: roomState(s.room),
                     bothReady: !!(s.room.host?.ready && s.room.guest?.ready) };
-    send(ws, state);
+    send(client, state);
     const peer = peerOf(s.room, s.slot);
-    if (peer && peer.ws) send(peer.ws, state);
+    if (peer && peer.client) sendToSlot(peer, state);
   }
 
-  function handlePresence(ws, msg) {
-    const s = ws.session;
-    if (!s) return fail(ws, 'not_in_room', 'Entra numa sala antes.');
+  function handlePresence(client, msg) {
+    const s = client.session;
+    if (!s) return fail(client, 'not_in_room', 'Entra numa sala antes.');
     if (msg.character) s.slot.character = msg.character;
     if (msg.name) s.slot.name = String(msg.name).slice(0, 40);
     touch(s.room);
     const peer = peerOf(s.room, s.slot);
-    if (peer && peer.ws) send(peer.ws, { type: 'presence', from: s.slot.role, room: roomState(s.room) });
-    send(ws, { type: 'presence', from: s.slot.role, room: roomState(s.room) });
+    if (peer && peer.client) sendToSlot(peer, { type: 'presence', from: s.slot.role, room: roomState(s.room) });
+    send(client, { type: 'presence', from: s.slot.role, room: roomState(s.room) });
+  }
+
+  function processMessage(client, msg) {
+    if (!msg || typeof msg.type !== 'string') return fail(client, 'bad_message', 'Mensagem sem tipo.');
+    switch (msg.type) {
+      case 'create': return handleCreate(client, msg);
+      case 'join': return handleJoin(client, msg);
+      case 'resume': return handleResume(client, msg);
+      case 'signal': return handleSignal(client, msg);
+      case 'ready': return handleReady(client, msg);
+      case 'presence': return handlePresence(client, msg);
+      case 'queue-join': return handleQueueJoin(client, msg);
+      case 'queue-cancel': return handleQueueCancel(client);
+      case 'ping': return send(client, { type: 'pong', ts: msg.ts ?? null, serverTs: now() });
+      case 'leave': {
+        const s = client.session;
+        detach(client, { permanent: true });
+        if (s) {
+          const peer = peerOf(s.room, s.slot);
+          if (peer) sendToSlot(peer, { type: 'peer-left', role: s.slot.role, room: roomState(s.room) });
+        }
+        return send(client, { type: 'left' });
+      }
+      default: return fail(client, 'unknown_type', `Tipo desconhecido: ${msg.type}`);
+    }
+  }
+
+  function rateLimited(client) {
+    const t = now();
+    if (t - client.rate.windowStart >= cfg.rateLimitWindowMs) client.rate = { windowStart: t, count: 0 };
+    return ++client.rate.count > cfg.rateLimitMax;
+  }
+
+  // ---- Transporte HTTP (reserva): mesma lógica, sem WebSocket ----
+  function newHttpClient(ip) {
+    const token = randomToken() + randomToken();
+    const client = { kind: 'http', token, ip, inbox: [], waiters: new Set(),
+      lastSeen: now(), session: null, queueEntry: null,
+      rate: { windowStart: now(), count: 0 } };
+    httpClients.set(token, client);
+    send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'http' });
+    return client;
+  }
+  function drainInbox(client) {
+    const messages = client.inbox.splice(0, client.inbox.length);
+    return messages;
+  }
+  async function handleHttpTransport(req, res, path) {
+    let body;
+    try { body = await readJsonBody(req, cfg.maxPayloadBytes + 16 * 1024); }
+    catch (e) {
+      return json(res, e.message === 'body_too_large' ? 413 : 400,
+        { ok: false, error: e.message === 'body_too_large' ? 'body_too_large' : 'bad_json' }, req);
+    }
+    const ip = req.socket.remoteAddress || 'unknown';
+    let client = body.clientToken ? httpClients.get(String(body.clientToken)) : null;
+    if (body.clientToken && !client) {
+      return json(res, 410, { ok: false, error: 'session_expired',
+        message: 'Sessão HTTP expirou. Reconecta.' }, req);
+    }
+    if (!client) {
+      const sameIp = [...httpClients.values()].filter(c => c.ip === ip).length;
+      if (sameIp >= cfg.maxConnectionsPerIp) {
+        return json(res, 429, { ok: false, error: 'too_many_connections' }, req);
+      }
+      client = newHttpClient(ip);
+    }
+    client.lastSeen = now();
+    if (path === '/http/message') {
+      if (rateLimited(client)) {
+        return json(res, 429, { ok: false, error: 'rate_limited',
+          message: 'Mensagens demais. Respira e tenta de novo.' }, req);
+      }
+      processMessage(client, body.msg || {});
+      client.lastSeen = now();
+      return json(res, 200, { ok: true, clientToken: client.token, messages: drainInbox(client) }, req);
+    }
+    // /http/poll: long-poll até chegar mensagem ou vencer a espera.
+    const waitMs = Math.max(0, Math.min(cfg.httpPollWaitMs, Number(body.waitMs) || 0));
+    if (!client.inbox.length && waitMs > 0) {
+      await new Promise(resolve => {
+        const wake = () => { clearTimeout(timer); client.waiters.delete(wake); resolve(); };
+        const timer = setTimeout(wake, waitMs);
+        timer.unref?.();
+        client.waiters.add(wake);
+        req.on('close', wake);
+      });
+    }
+    client.lastSeen = now();
+    return json(res, 200, { ok: true, clientToken: client.token, messages: drainInbox(client) }, req);
   }
 
   wss.on('connection', (ws, req) => {
@@ -391,74 +507,63 @@ function createSignalingServer(options = {}) {
     const count = (ipConnections.get(ip) || 0) + 1;
     if (count > cfg.maxConnectionsPerIp) { ws.close(1013, 'too_many_connections'); return; }
     ipConnections.set(ip, count);
+    const client = { kind: 'ws', ws, ip, session: null, queueEntry: null,
+      rate: { windowStart: now(), count: 0 } };
     ws.isAlive = true;
-    ws.rate = { windowStart: now(), count: 0 };
     ws.on('pong', () => { ws.isAlive = true; });
 
     ws.on('message', (data) => {
-      // Rate limit simples por conexão.
-      const t = now();
-      if (t - ws.rate.windowStart >= cfg.rateLimitWindowMs) ws.rate = { windowStart: t, count: 0 };
-      if (++ws.rate.count > cfg.rateLimitMax) {
-        fail(ws, 'rate_limited', 'Mensagens demais. Respira e tenta de novo.');
+      if (rateLimited(client)) {
+        fail(client, 'rate_limited', 'Mensagens demais. Respira e tenta de novo.');
         ws.close(1008, 'rate_limited');
         return;
       }
       let msg;
       try { msg = JSON.parse(data.toString()); }
-      catch { return fail(ws, 'bad_json', 'Mensagem inválida.'); }
-      if (!msg || typeof msg.type !== 'string') return fail(ws, 'bad_message', 'Mensagem sem tipo.');
-
-      switch (msg.type) {
-        case 'create': return handleCreate(ws, msg);
-        case 'join': return handleJoin(ws, msg);
-        case 'resume': return handleResume(ws, msg);
-        case 'signal': return handleSignal(ws, msg);
-        case 'ready': return handleReady(ws, msg);
-        case 'presence': return handlePresence(ws, msg);
-        case 'queue-join': return handleQueueJoin(ws, msg);
-        case 'queue-cancel': return handleQueueCancel(ws);
-        case 'ping': return send(ws, { type: 'pong', ts: msg.ts ?? null, serverTs: now() });
-        case 'leave': {
-          const s = ws.session;
-          detach(ws, { permanent: true });
-          if (s) {
-            const peer = peerOf(s.room, s.slot);
-            if (peer && peer.ws) send(peer.ws, { type: 'peer-left', role: s.slot.role, room: roomState(s.room) });
-          }
-          return send(ws, { type: 'left' });
-        }
-        default: return fail(ws, 'unknown_type', `Tipo desconhecido: ${msg.type}`);
-      }
+      catch { return fail(client, 'bad_json', 'Mensagem inválida.'); }
+      processMessage(client, msg);
     });
 
     ws.on('close', () => {
       ipConnections.set(ip, Math.max(0, (ipConnections.get(ip) || 1) - 1));
-      removeFromQueue(ws);
-      detach(ws); // segura o lugar pelo grace period para reconexão
+      removeFromQueue(client);
+      detach(client); // segura o lugar pelo grace period para reconexão
     });
     ws.on('error', () => { /* close trata a limpeza */ });
 
-    send(ws, { type: 'welcome', service: 'duelo-sinalizacao', version: 1 });
+    send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'ws' });
   });
 
   // Limpeza: salas paradas e lugares de quem caiu e não voltou.
   const cleanup = setInterval(() => {
     const t = now();
+    // Clientes HTTP que pararam de fazer poll: saem da fila e o lugar na
+    // sala entra no grace period de reconexão, igual a um WS que caiu.
+    for (const [token, client] of httpClients) {
+      if (t - client.lastSeen > cfg.httpClientStaleMs) {
+        httpClients.delete(token);
+        for (const wake of [...client.waiters]) wake();
+        removeFromQueue(client);
+        detach(client);
+      }
+    }
     for (const [code, room] of rooms) {
       for (const role of ['host', 'guest']) {
         const slot = room[role];
-        if (slot && !slot.ws && slot.disconnectedAt && t - slot.disconnectedAt > cfg.reconnectGraceMs) {
+        if (slot && !slot.client && slot.disconnectedAt && t - slot.disconnectedAt > cfg.reconnectGraceMs) {
           room[role] = null;
           const peer = peerOf(room, slot);
-          if (peer && peer.ws) send(peer.ws, { type: 'peer-left', role, room: roomState(room) });
+          if (peer) sendToSlot(peer, { type: 'peer-left', role, room: roomState(room) });
         }
       }
       const empty = !room.host && !room.guest;
       if (empty || t - room.lastActivityAt > cfg.roomIdleTtlMs) {
         for (const role of ['host', 'guest']) {
           const slot = room[role];
-          if (slot && slot.ws) { slot.ws.session = null; try { slot.ws.close(1001, 'room_expired'); } catch {} }
+          if (slot && slot.client) {
+            slot.client.session = null;
+            if (slot.client.kind === 'ws') { try { slot.client.ws.close(1001, 'room_expired'); } catch {} }
+          }
         }
         rooms.delete(code);
       }
@@ -484,6 +589,7 @@ function createSignalingServer(options = {}) {
     listen: () => new Promise(resolve => httpServer.listen(cfg.port, cfg.host, () => resolve(httpServer.address()))),
     close: () => new Promise(resolve => {
       clearInterval(cleanup); clearInterval(heartbeat);
+      for (const client of httpClients.values()) for (const wake of [...client.waiters]) wake();
       for (const ws of wss.clients) { try { ws.terminate(); } catch {} }
       wss.close(() => httpServer.close(() => resolve()));
     }),

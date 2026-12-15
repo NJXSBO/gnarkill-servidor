@@ -256,3 +256,27 @@ O mesmo servidor ganhou a API de contas do jogo, sobre Postgres no Neon
   respondem 503 com erro claro.
 - Arquivos: `accounts.js` (lógica), `pg-store.js` (adaptador Neon),
   `memory-store.js` (testes), `test/auth.test.js`.
+
+## Transporte HTTP de reserva (v48, 15/12/2026)
+
+Motivo real: no notebook do Umbra (Windows, Edge/Chrome, mesmo Wi-Fi do
+celular) o `/health` abria no navegador, mas o fetch de login e o WebSocket
+a partir da página do jogo não conectavam — a partida rápida nunca entrava
+na fila. No celular tudo funcionava. Em vez de caçar o ambiente dele, o
+servidor ganhou uma segunda rota com a **mesma lógica** de salas/fila:
+
+| Rota | O que faz |
+|---|---|
+| `POST /http/message` | `{clientToken, msg}` — `msg` é a mesma mensagem do WS (`queue-join`, `signal`, `ready`…); resposta traz `clientToken` e `messages` pendentes |
+| `POST /http/poll` | `{clientToken, waitMs}` — long-poll (teto 20s) das mensagens recebidas; também é o heartbeat |
+
+- Sem `clientToken`, o servidor cria um cliente HTTP e devolve o token;
+  token desconhecido/expirado responde `410 session_expired`.
+- Cliente HTTP sem poll por 25s é tratado como caído: sai da fila e o
+  lugar na sala entra no grace de reconexão de 90s, igual a um WS que caiu.
+- WS e HTTP pareiam entre si (celular no WS × notebook no HTTP).
+- O cliente do jogo tenta WS primeiro e cai para HTTP sozinho se o WS não
+  abrir em ~9s ou fechar antes de parear. Corpo `text/plain` com JSON
+  dentro = requisição simples, sem preflight CORS.
+- Testes: `test/http-transport.test.js` (dois clientes só-HTTP, HTTP×WS,
+  cancelamento, expiração, sala por código).
