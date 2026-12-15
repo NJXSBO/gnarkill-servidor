@@ -53,12 +53,15 @@ function createSignalingServer(options = {}) {
   // Sem DATABASE_URL o servidor continua sinalizando normalmente e as
   // rotas de conta respondem 503 com erro claro (nada de segredo em log).
   let accounts = null;
+  let accountsStore = null;
   if (options.accountsStore) {
-    accounts = new AccountsService(options.accountsStore);
+    accountsStore = options.accountsStore;
+    accounts = new AccountsService(accountsStore);
   } else if (process.env.DATABASE_URL) {
     try {
       const { PgStore } = require('./pg-store');
-      accounts = new AccountsService(new PgStore(process.env.DATABASE_URL));
+      accountsStore = new PgStore(process.env.DATABASE_URL);
+      accounts = new AccountsService(accountsStore);
     } catch (e) {
       console.error('[contas] falha ao preparar o banco:', e.message);
     }
@@ -129,8 +132,13 @@ function createSignalingServer(options = {}) {
       res.writeHead(204, corsHeaders(req)); return res.end();
     }
     if (path === '/health' || path === '/') {
-      return json(res, 200, { ok: true, service: 'duelo-sinalizacao',
-        rooms: rooms.size, queue: queue.length, accounts: !!accounts }, req);
+      const out = { ok: true, service: 'duelo-sinalizacao',
+        rooms: rooms.size, queue: queue.length, accounts: !!accounts };
+      if (url.searchParams.get('db') === '1' && accountsStore && accountsStore.ping) {
+        try { out.db = (await accountsStore.ping()) ? 'ok' : 'sem-resposta'; }
+        catch (e) { out.db = 'erro'; out.dbError = String(e.code || e.name || 'desconhecido'); }
+      }
+      return json(res, 200, out, req);
     }
     const isAuthRoute = path.startsWith('/auth/') || path === '/ranking';
     if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
@@ -185,7 +193,7 @@ function createSignalingServer(options = {}) {
       if (e && e.message === 'bad_json') {
         return json(res, 400, { ok: false, error: 'bad_json', message: 'Pedido inválido.' }, req);
       }
-      console.error('[contas] erro:', e && e.message);
+      console.error('[contas] erro:', e && (e.code || ''), e && e.message);
       return json(res, 500, { ok: false, error: 'server_error',
         message: 'O servidor tropeçou. Tenta de novo já já.' }, req);
     }

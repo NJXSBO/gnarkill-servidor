@@ -30,10 +30,32 @@ function rowToMatch(r) {
   };
 }
 
+function normalizeDatabaseUrl(raw) {
+  let url = String(raw || '').trim();
+  // Tolerância a cópia do painel: aspas em volta ou prefixo "psql ".
+  url = url.replace(/^psql\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
+  try {
+    const u = new URL(url);
+    // channel_binding é parâmetro de driver TCP (libpq); o driver HTTP do
+    // Neon não precisa dele e alguns endpoints rejeitam a string com ele.
+    u.searchParams.delete('channel_binding');
+    if (u.hostname.endsWith('.neon.tech') && !u.searchParams.get('sslmode')) {
+      u.searchParams.set('sslmode', 'require');
+    }
+    return u.toString();
+  } catch {
+    return url; // deixa o driver reportar o erro real
+  }
+}
+
 class PgStore {
   constructor(databaseUrl) {
     if (!databaseUrl) throw new Error('DATABASE_URL ausente');
-    this.sql = neon(databaseUrl);
+    this.sql = neon(normalizeDatabaseUrl(databaseUrl));
+  }
+  async ping() {
+    const rows = await this.sql`SELECT 1 AS ok`;
+    return rows[0] && Number(rows[0].ok) === 1;
   }
   async createUser(user) {
     try {
@@ -140,4 +162,4 @@ class PgStore {
   }
 }
 
-module.exports = { PgStore };
+module.exports = { PgStore, normalizeDatabaseUrl };
