@@ -48,12 +48,17 @@ function createSignalingServer(options = {}) {
     httpPollWaitMs: options.httpPollWaitMs ?? 20_000,   // teto do long-poll
     httpClientStaleMs: options.httpClientStaleMs ?? 25_000, // sem poll = caiu
     httpInboxMax: options.httpInboxMax ?? 200,
+    // Ponte ntfy (v49, último fallback): a página pública pode não
+    // alcançar onrender.com (CSP), mas alcança ntfy.sh (rota antiga).
+    // Só fila/sinalização passa por aqui — nunca senha/login.
+    ntfy: options.ntfy ?? null, // {base, topic, fetchImpl} | null=off
   };
 
   const rooms = new Map();       // code -> room
   const queue = [];              // matchmaking: quem espera partida
   const ipConnections = new Map();
   const httpClients = new Map(); // token -> client (transporte HTTP)
+  const ntfyClients = new Map(); // cid -> client (ponte ntfy v49)
 
   // ---- Contas (v46): login/perfil/ranking no mesmo servidor ----
   // Sem DATABASE_URL o servidor continua sinalizando normalmente e as
@@ -139,7 +144,8 @@ function createSignalingServer(options = {}) {
     }
     if (path === '/health' || path === '/') {
       const out = { ok: true, service: 'duelo-sinalizacao',
-        rooms: rooms.size, queue: queue.length, accounts: !!accounts, httpClients: httpClients.size };
+        rooms: rooms.size, queue: queue.length, accounts: !!accounts, httpClients: httpClients.size, ntfyClients: ntfyClients.size,
+        ntfyBridge: !!cfg.ntfy };
       if (url.searchParams.get('db') === '1' && accountsStore && accountsStore.ping) {
         try { out.db = (await accountsStore.ping()) ? 'ok' : 'sem-resposta'; }
         catch (e) {
@@ -252,6 +258,7 @@ function createSignalingServer(options = {}) {
   function clientConnected(client) {
     if (!client) return false;
     if (client.kind === 'ws') return client.ws.readyState === WebSocket.OPEN;
+    if (client.kind === 'ntfy') return now() - client.lastSeen <= 60_000;
     return now() - client.lastSeen <= cfg.httpClientStaleMs;
   }
   function send(client, obj) {
@@ -260,6 +267,7 @@ function createSignalingServer(options = {}) {
       if (client.ws.readyState === WebSocket.OPEN) client.ws.send(JSON.stringify(obj));
       return;
     }
+    if (client.kind === 'ntfy') { ntfyPublish(client, obj); return; }
     client.inbox.push(obj);
     if (client.inbox.length > cfg.httpInboxMax) client.inbox.splice(0, client.inbox.length - cfg.httpInboxMax);
     for (const wake of [...client.waiters]) wake();
@@ -499,32 +507,7 @@ function createSignalingServer(options = {}) {
         return json(res, 429, { ok: false, error: 'rate_limited',
           message: 'Mensagens demais. Respira e tenta de novo.' }, req);
       }
-      const msg = body.msg || {};
-      if (msg.type === '__chunk') {
-        // Mensagem grande fatiada pela rota GET/proxy (URL tem teto):
-        // remonta por id e só processa quando completar.
-        client.chunks = client.chunks || {};
-        const key = String(msg.id || '');
-        const slot = client.chunks[key] ||
-          (client.chunks[key] = { n: Math.min(64, Number(msg.n) || 0), parts: {}, got: 0, at: now() });
-        const idx = Number(msg.i);
-        if (key && slot.n > 0 && idx >= 0 && idx < slot.n && !(idx in slot.parts)) {
-          slot.parts[idx] = String(msg.data || '');
-          slot.got++;
-          if (slot.got === slot.n) {
-            delete client.chunks[key];
-            let whole = null;
-            try { whole = JSON.parse(
-              Array.from({ length: slot.n }, (_, i) => slot.parts[i]).join('')); }
-            catch (e) { /* fatia corrompida: ignora */ }
-            if (whole) processMessage(client, whole);
-          }
-        }
-        for (const k of Object.keys(client.chunks))
-          if (now() - client.chunks[k].at > 120000) delete client.chunks[k];
-      } else {
-        processMessage(client, msg);
-      }
+      processMaybeChunk(client, body.msg || {});
       client.lastSeen = now();
       return json(res, 200, { ok: true, clientToken: client.token, messages: drainInbox(client) }, req);
     }
@@ -541,6 +524,108 @@ function createSignalingServer(options = {}) {
     }
     client.lastSeen = now();
     return json(res, 200, { ok: true, clientToken: client.token, messages: drainInbox(client) }, req);
+  }
+
+
+  // Mensagem fatiada (rota GET/proxy e ponte ntfy): remonta por id.
+  function processMaybeChunk(client, msg) {
+    if (!msg || msg.type !== '__chunk') return processMessage(client, msg || {});
+    client.chunks = client.chunks || {};
+    const key = String(msg.id || '');
+    const slot = client.chunks[key] ||
+      (client.chunks[key] = { n: Math.min(64, Number(msg.n) || 0), parts: {}, got: 0, at: now() });
+    const idx = Number(msg.i);
+    if (key && slot.n > 0 && idx >= 0 && idx < slot.n && !(idx in slot.parts)) {
+      slot.parts[idx] = String(msg.data || '');
+      slot.got++;
+      if (slot.got === slot.n) {
+        delete client.chunks[key];
+        let whole = null;
+        try { whole = JSON.parse(
+          Array.from({ length: slot.n }, (_, i) => slot.parts[i]).join('')); }
+        catch (e) { /* fatia corrompida: ignora */ }
+        if (whole) processMessage(client, whole);
+      }
+    }
+    for (const k of Object.keys(client.chunks))
+      if (now() - client.chunks[k].at > 120000) delete client.chunks[k];
+  }
+
+  // ---- Ponte ntfy (v49): último fallback de sinalização ----
+  // Cliente publica {cid,msg} no tópico de entrada e assina o tópico
+  // de resposta dele. Servidor assina a entrada em stream e responde
+  // publicando no tópico do cliente. Mensagens >1200 chars vão fatiadas.
+  const ntfyFetch = cfg.ntfy && (cfg.ntfy.fetchImpl || fetch);
+  let ntfyAbort = null;
+  function ntfyPublish(client, obj) {
+    if (!cfg.ntfy) return;
+    const topic = `${cfg.ntfy.topic}-r-${client.cid}`;
+    const whole = JSON.stringify(obj);
+    const parts = [];
+    for (let i = 0; i < whole.length; i += 1200) parts.push(whole.slice(i, i + 1200));
+    const id = randomToken().slice(0, 10);
+    parts.forEach((data, i) => {
+      const body = parts.length === 1 ? whole
+        : JSON.stringify({ type: '__chunk', id, i, n: parts.length, data });
+      Promise.resolve(ntfyFetch(`${cfg.ntfy.base}/${topic}`, {
+        method: 'POST', headers: { 'content-type': 'text/plain' }, body,
+      })).catch(() => {});
+    });
+  }
+  function ntfyInbound(text) {
+    let env;
+    try { env = JSON.parse(text); } catch { return; }
+    const cid = String(env && env.cid || '');
+    if (!/^[A-Za-z0-9_-]{8,40}$/.test(cid) || !env.msg) return;
+    let client = ntfyClients.get(cid);
+    if (!client) {
+      if (ntfyClients.size >= 500) return;
+      client = { kind: 'ntfy', cid, ip: 'ntfy', inbox: [], waiters: new Set(),
+        lastSeen: now(), session: null, queueEntry: null,
+        rate: { windowStart: now(), count: 0 } };
+      ntfyClients.set(cid, client);
+      send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'ntfy' });
+    }
+    client.lastSeen = now();
+    if (rateLimited(client)) return;
+    processMaybeChunk(client, env.msg);
+    client.lastSeen = now();
+  }
+  async function ntfyLoop() {
+    let backoff = 1000;
+    while (cfg.ntfy && !ntfyAbort.signal.aborted) {
+      try {
+        const res = await ntfyFetch(`${cfg.ntfy.base}/${cfg.ntfy.topic}/json`,
+          { signal: ntfyAbort.signal });
+        if (!res.ok || !res.body) throw new Error('ntfy ' + res.status);
+        backoff = 1000;
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+            if (!line.trim()) continue;
+            try {
+              const ev = JSON.parse(line);
+              if (ev.event === 'message' && ev.message) ntfyInbound(ev.message);
+            } catch { /* keepalive/linha estranha */ }
+          }
+        }
+      } catch (e) {
+        if (ntfyAbort.signal.aborted) return;
+      }
+      await new Promise(r => setTimeout(r, backoff));
+      backoff = Math.min(30000, backoff * 2);
+    }
+  }
+  if (cfg.ntfy) {
+    ntfyAbort = new AbortController();
+    ntfyLoop().catch(() => {});
   }
 
   wss.on('connection', (ws, req) => {
@@ -588,6 +673,13 @@ function createSignalingServer(options = {}) {
         detach(client);
       }
     }
+    for (const [cid, client] of ntfyClients) {
+      if (t - client.lastSeen > 60_000) {
+        ntfyClients.delete(cid);
+        removeFromQueue(client);
+        detach(client);
+      }
+    }
     for (const [code, room] of rooms) {
       for (const role of ['host', 'guest']) {
         const slot = room[role];
@@ -630,6 +722,7 @@ function createSignalingServer(options = {}) {
     listen: () => new Promise(resolve => httpServer.listen(cfg.port, cfg.host, () => resolve(httpServer.address()))),
     close: () => new Promise(resolve => {
       clearInterval(cleanup); clearInterval(heartbeat);
+      if (ntfyAbort) ntfyAbort.abort();
       for (const client of httpClients.values()) for (const wake of [...client.waiters]) wake();
       for (const ws of wss.clients) { try { ws.terminate(); } catch {} }
       wss.close(() => httpServer.close(() => resolve()));
@@ -638,7 +731,12 @@ function createSignalingServer(options = {}) {
 }
 
 if (require.main === module) {
-  const app = createSignalingServer();
+  const app = createSignalingServer({
+    ntfy: process.env.NTFY_BRIDGE === '0' ? null : {
+      base: process.env.NTFY_BASE || 'https://ntfy.sh',
+      topic: process.env.NTFY_TOPIC || 'duelo-gnarkill-sinalizacao-v49',
+    },
+  });
   app.listen().then(addr => {
     console.log(`[sinalização] ouvindo em ws://${addr.address}:${addr.port}/ws (health em /health)`);
     console.log(`[sinalização] origens permitidas: ${app.config.allowedOrigins.join(', ')}`);
