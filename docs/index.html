@@ -3,42 +3,39 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#fff3f8" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#14161a" />
     <meta name="description" content="Duelo de samurais chibi em 3D cartunesco, nas regras do Bushido Blade: sem barra de vida, um golpe limpo decide. Jogue solo contra a IA ou online na partida rápida e por código de sala." />
     <link rel="icon" href="data:," />
     <title>Duelo do Gnarkill Samurai</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
       body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
       * { box-sizing: border-box; }
       :root{
-        --bg:#fff3f8; --bg2:#ffe7f1; --panel:rgba(255,255,255,.9); --panel2:#ffffff;
-        --ink:#5b3a5e; --ink-dim:#9a7396; --line:#f3c6dc;
-        --crimson:#ff5d7e; --crimson-dk:#e0446b; --bone:#7a4a72; --gold:#ffb84d;
-        --teal:#1fae94; --radius:26px;
+        --bg:#14161a; --bg2:#1b1e1c; --panel:rgba(30,32,28,.94); --panel2:#22241f;
+        --ink:#ece0c4; --ink-dim:#b3a888; --line:#5a4f38;
+        --crimson:#b3402e; --crimson-dk:#93331f; --bone:#c9b98a; --gold:#b9974f;
+        --teal:#93a468; --radius:6px;
       }
       html,body{ background:var(--bg); }
       body{
         margin:0; color:var(--ink);
-        font-family:"M PLUS Rounded 1c", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         font-weight:500;
         background:
-          radial-gradient(760px 420px at 8% -90px, rgba(255,143,171,.55) 0%, transparent 62%),
-          radial-gradient(820px 500px at 92% -70px, rgba(143,197,255,.5) 0%, transparent 62%),
-          radial-gradient(620px 380px at 50% 108%, rgba(201,184,255,.42) 0%, transparent 65%),
-          linear-gradient(180deg, #fff7fb, #ffeaf3 330px, #efe9ff);
+          radial-gradient(760px 420px at 8% -90px, rgba(179,64,46,.55) 0%, transparent 62%),
+          radial-gradient(820px 500px at 92% -70px, rgba(61,90,115,.5) 0%, transparent 62%),
+          radial-gradient(620px 380px at 50% 108%, rgba(125,143,87,.42) 0%, transparent 65%),
+          linear-gradient(180deg, #262922, #1e211b 330px, #101211);
         min-height:100vh;
       }
       .wrap{ max-width:1100px; margin:0 auto; padding:8px 10px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); height:100dvh; min-height:100dvh; display:flex; flex-direction:column; }
       #gameShell{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
       .topbar{ flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 4px 6px; }
-      .logo{ font-weight:800; letter-spacing:.06em; font-size:clamp(.95rem,2.6vw,1.25rem); text-shadow:0 2px 0 #ffffff, 0 5px 16px rgba(255,143,171,.45); white-space:nowrap; }
+      .logo{ font-weight:800; letter-spacing:.06em; font-size:clamp(.95rem,2.6vw,1.25rem); text-shadow:0 2px 0 #ffffff, 0 5px 16px rgba(179,64,46,.45); white-space:nowrap; }
       .logo .red{ color:var(--crimson); }
-      .logo .heart{ color:#ff8fab; }
+      .logo .heart{ color:#b3402e; }
       .tag{ font-size:.72rem; font-weight:800; letter-spacing:.12em; color:var(--ink-dim); white-space:nowrap; }
       @media (max-width:560px){ .tag{ display:none; } }
 
@@ -46,36 +43,36 @@
       .wrap:has(#setupPanel:not(.hidden)) .hud{ display:none; }
       .hud{ display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:center; margin-bottom:8px; }
       .fighter-card{
-        background:linear-gradient(180deg, rgba(255,255,255,.96), rgba(255,240,248,.88));
+        background:linear-gradient(180deg, rgba(255,255,255,.96), rgba(30,32,28,.88));
         border:2px solid var(--line); border-radius:26px;
         padding:6px 14px; min-width:0;
-        box-shadow:0 8px 22px rgba(214,110,155,.2), inset 0 1px 0 #ffffff;
+        box-shadow:0 8px 22px rgba(0,0,0,.2), inset 0 1px 0 #ffffff;
         display:flex; align-items:center; gap:10px; flex-wrap:wrap;
        
       }
       .fighter-card.enemy{ flex-direction:row-reverse; }
-      .fighter-card.enemy{ text-align:right; border-color:#d9cdf5; }
+      .fighter-card.enemy{ text-align:right; border-color:#8a8272; }
       .fighter-card .name{ font-weight:800; font-size:1.02rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .fighter-card .weapon{ color:var(--ink-dim); font-size:.72rem; font-weight:700; }
       .pips{ display:flex; gap:5px; }
       .enemy .pips{ justify-content:flex-end; }
-      .pip{ width:12px; height:12px; border-radius:50%; border:2px solid #f0a8c4; background:#fff; }
+      .pip{ width:12px; height:12px; border-radius:50%; border:2px solid #8a7a52; background:#fff; }
       .pip.won{ background:var(--crimson); border-color:var(--crimson-dk); box-shadow:inset 0 -3px 0 rgba(255,255,255,.45); }
-      .enemy .pip.won{ background:var(--gold); border-color:#e89b2e; }
+      .enemy .pip.won{ background:var(--gold); border-color:#9a7c3a; }
       .chips{ display:flex; flex-wrap:wrap; gap:4px; }
       .enemy .chips{ justify-content:flex-end; }
-      .chip{ font-size:.66rem; font-weight:800; padding:2px 7px; border-radius:999px; border:1.5px solid var(--line); color:var(--ink-dim); background:#fff5fa; }
+      .chip{ font-size:.66rem; font-weight:800; padding:2px 7px; border-radius:999px; border:1.5px solid var(--line); color:var(--ink-dim); background:#23261f; }
       .chip.ok{ display:none; }
-      .chip.hurt{ color:#c22e52; border-color:#ffb3c6; background:#ffe3ec; }
+      .chip.hurt{ color:#c96a4a; border-color:#a86a52; background:#3a2a22; }
       .vs{
         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
       }
       .vs .round{ font-size:.66rem; font-weight:700; color:var(--ink-dim); letter-spacing:.14em; }
-      .vs .timer{ font-size:1.35rem; font-weight:800; color:var(--ink); line-height:1; text-shadow:0 2px 0 #ffd9e8; }
+      .vs .timer{ font-size:1.35rem; font-weight:800; color:var(--ink); line-height:1; text-shadow:0 2px 0 #d9cba6; }
       @media (max-width:560px){ .vs .timer{ font-size:1.15rem; } .fighter-card{ gap:5px 7px; padding:6px 10px; } .fighter-card .name{ font-size:.78rem; } .fighter-card .weapon{ display:none; } .weapon-card .wtag{ font-size:.56rem; letter-spacing:0; } }
 
       /* ---------- Stage 3D ---------- */
-      .stage{ position:relative; flex:1 1 auto; min-height:0; border-radius:34px; overflow:hidden; border:4px solid #2b1b3d; background:#ffd9e8; box-shadow:0 8px 0 rgba(43,27,61,.85), 0 22px 52px rgba(190,90,140,.3); }
+      .stage{ position:relative; flex:1 1 auto; min-height:0; border-radius:34px; overflow:hidden; border:4px solid #101211; background:#d9cba6; box-shadow:0 8px 0 rgba(16,18,17,.85), 0 22px 52px rgba(0,0,0,.3); }
       .stage::after{
         content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
         background:
@@ -89,7 +86,7 @@
         width:42px; height:42px; border-radius:50%; border:2px solid var(--line);
         background:rgba(255,255,255,.85); color:var(--ink); font-size:1.05rem; cursor:pointer;
         display:flex; align-items:center; justify-content:center; padding:0;
-        box-shadow:0 4px 12px rgba(255,143,171,.3);
+        box-shadow:0 4px 12px rgba(179,64,46,.3);
       }
       .icon-btn:hover{ background:#ffffff; }
       #bannerEl{
@@ -100,59 +97,88 @@
       #bannerTitle{
         font-weight:800; color:#ffffff;
         font-size:clamp(23px, 5.2vw, 44px); line-height:1.15;
-        text-shadow:0 3px 0 #ff8fab, 2px 0 0 #ff8fab, -2px 0 0 #ff8fab, 0 -2px 0 #ff8fab, 0 8px 22px rgba(190,80,130,.45);
+        text-shadow:0 3px 0 #b3402e, 2px 0 0 #b3402e, -2px 0 0 #b3402e, 0 -2px 0 #b3402e, 0 8px 22px rgba(90,30,18,.45);
       }
-      #bannerSub{ color:#7a4a72; font-weight:700; font-size:clamp(13px, 2.4vw, 19px); margin-top:6px; text-shadow:0 2px 0 rgba(255,255,255,.9), 0 4px 14px rgba(255,255,255,.8); }
+      #bannerSub{ color:#c9b98a; font-weight:700; font-size:clamp(13px, 2.4vw, 19px); margin-top:6px; text-shadow:0 2px 0 rgba(255,255,255,.9), 0 4px 14px rgba(255,255,255,.8); }
       #centerEl{
         position:absolute; inset:0; z-index:3; display:none; flex-direction:column; align-items:center; justify-content:flex-start;
         text-align:center; padding:11% 14px 0; pointer-events:none;
-        background:radial-gradient(ellipse 62% 46% at center, rgba(255,240,248,.2), transparent 72%);
+        background:radial-gradient(ellipse 62% 46% at center, rgba(30,32,28,.2), transparent 72%);
       }
       #centerEl.show{ display:flex; }
       #centerEl.paused{ pointer-events:auto; cursor:pointer; }
-      #centerTitle{ font-weight:800; color:#ffffff; font-size:clamp(22px, 4.6vw, 40px); text-shadow:0 3px 0 #ff8fab, 2px 0 0 #ff8fab, -2px 0 0 #ff8fab, 0 -2px 0 #ff8fab, 0 8px 22px rgba(190,80,130,.4); }
-      #centerSub{ color:#6d3f68; font-weight:800; font-size:clamp(13px, 2.2vw, 18px); margin-top:10px;
-        background:rgba(255,248,252,.82); border:2px solid rgba(255,180,205,.85); border-radius:999px;
-        padding:4px 16px; box-shadow:0 4px 14px rgba(190,80,130,.18); }
+      #centerTitle{ font-weight:800; color:#ffffff; font-size:clamp(22px, 4.6vw, 40px); text-shadow:0 3px 0 #b3402e, 2px 0 0 #b3402e, -2px 0 0 #b3402e, 0 -2px 0 #b3402e, 0 8px 22px rgba(90,30,18,.4); }
+      #centerSub{ color:#ece0c4; font-weight:800; font-size:clamp(13px, 2.2vw, 18px); margin-top:10px;
+        background:rgba(30,32,28,.82); border:2px solid rgba(185,151,79,.85); border-radius:999px;
+        padding:4px 16px; box-shadow:0 4px 14px rgba(90,30,18,.18); }
+      /* v53: terra nos olhos é grave de verdade — lama opaca cobrindo
+         cerca de 90% da tela de quem foi atingido. Sobra só uma fresta
+         turva nas bordas/inferior (silhuetas borradas, sem leitura de
+         golpe); os botões de toque (z 7) continuam visíveis para o
+         contrajogo de defender no escuro. */
       #blindEl{
         position:absolute; inset:0; z-index:5; display:none; pointer-events:none;
+        overflow:hidden;
         background:
-          radial-gradient(300px 180px at 30% 38%, rgba(120,84,40,.82), transparent 70%),
-          radial-gradient(380px 220px at 70% 58%, rgba(120,84,40,.82), transparent 70%),
-          radial-gradient(240px 140px at 52% 26%, rgba(120,84,40,.75), transparent 70%),
-          rgba(160,116,64,.42);
+          radial-gradient(120% 88% at 50% 42%, rgba(43,29,15,.99) 0 52%, rgba(58,40,20,.97) 68%, rgba(74,52,26,.88) 84%, rgba(92,66,34,.62) 100%),
+          radial-gradient(46% 34% at 18% 24%, rgba(30,20,10,.98), rgba(30,20,10,0) 72%),
+          radial-gradient(52% 40% at 84% 30%, rgba(36,24,12,.98), rgba(36,24,12,0) 74%),
+          radial-gradient(58% 42% at 62% 78%, rgba(48,33,16,.97), rgba(48,33,16,0) 76%),
+          rgba(66,46,22,.94);
+      }
+      #blindEl::before{
+        /* grãos e torrões colados: textura de areia, não véu liso */
+        content:""; position:absolute; inset:-6%;
+        background:
+          radial-gradient(circle at 12% 18%, rgba(146,108,58,.95) 0 3px, transparent 4px),
+          radial-gradient(circle at 78% 12%, rgba(120,86,42,.95) 0 4px, transparent 5px),
+          radial-gradient(circle at 34% 66%, rgba(160,120,66,.9) 0 3px, transparent 4px),
+          radial-gradient(circle at 88% 58%, rgba(104,74,36,.95) 0 5px, transparent 6px),
+          radial-gradient(circle at 55% 38%, rgba(84,58,28,.95) 0 4px, transparent 5px),
+          radial-gradient(circle at 22% 86%, rgba(138,100,52,.9) 0 4px, transparent 5px);
+        background-size:190px 170px, 230px 210px, 170px 190px, 260px 230px, 150px 160px, 210px 180px;
+        opacity:.92;
+      }
+      #blindEl::after{
+        /* escorrido escuro das bordas: fecha a visão periférica */
+        content:""; position:absolute; inset:0;
+        background:
+          linear-gradient(180deg, rgba(26,17,8,.96), rgba(26,17,8,0) 26%),
+          linear-gradient(0deg, rgba(26,17,8,.82), rgba(26,17,8,0) 20%),
+          linear-gradient(90deg, rgba(26,17,8,.9), rgba(26,17,8,0) 18%),
+          linear-gradient(270deg, rgba(26,17,8,.9), rgba(26,17,8,0) 18%);
       }
       #blindEl span{
-        position:absolute; top:9%; left:0; right:0; text-align:center;
+        position:absolute; top:9%; left:0; right:0; text-align:center; z-index:1;
         font-weight:800; color:#ffffff;
         font-size:clamp(17px, 3.4vw, 26px); text-shadow:0 2px 0 #b07a3f, 0 4px 14px rgba(90,60,20,.55);
       }
       #errEl{
         position:absolute; left:10px; bottom:10px; z-index:8; display:none; max-width:86%;
-        background:rgba(255,227,236,.96); border:2px solid #ffb3c6; color:#a11c40;
+        background:rgba(255,227,236,.96); border:2px solid #a86a52; color:#e0a184;
         font-size:.78rem; line-height:1.45; padding:8px 11px; border-radius:14px;
       }
-      .flashfx{ position:absolute; inset:0; z-index:2; pointer-events:none; background:rgba(255,110,160,0); }
+      .flashfx{ position:absolute; inset:0; z-index:2; pointer-events:none; background:rgba(179,64,46,0); }
       #moveEl{
         position:absolute; top:12px; left:50%; transform:translate(-50%,-6px); z-index:6; pointer-events:none;
         font-weight:800; font-size:clamp(13px,2.4vw,18px);
         color:var(--ink); background:rgba(255,255,255,.88); border:2px solid var(--line); border-radius:999px;
         padding:5px 16px; opacity:0; transition:opacity .16s ease, transform .16s ease; white-space:nowrap;
-        box-shadow:0 5px 16px rgba(255,143,171,.35);
+        box-shadow:0 5px 16px rgba(179,64,46,.35);
       }
       #moveEl.show{ opacity:1; transform:translate(-50%,0); }
-      #moveEl.p{ border-color:#ff8fab; color:#c22e52; }
-      #moveEl.e{ border-color:#ffcf87; color:#9a6408; }
+      #moveEl.p{ border-color:#b3402e; color:#c96a4a; }
+      #moveEl.e{ border-color:#cbbd97; color:#9a6408; }
       #cdEl{
         position:absolute; left:10px; top:10px; z-index:6; pointer-events:none; display:none;
         background:rgba(255,255,255,.85); border:2px solid var(--line); border-radius:16px; padding:8px 11px;
-        min-width:152px; box-shadow:0 5px 16px rgba(255,143,171,.28);
+        min-width:152px; box-shadow:0 5px 16px rgba(179,64,46,.28);
       }
       .cd-row{ display:grid; grid-template-columns:76px 1fr; align-items:center; gap:8px; font-size:.72rem; color:var(--ink-dim); font-weight:700; padding:2px 0; border-radius:6px; }
       .cd-row .cd-key{ color:var(--ink); white-space:nowrap; }
-      .cd-bar{ height:9px; border-radius:999px; background:#ffe0ec; overflow:hidden; }
+      .cd-bar{ height:9px; border-radius:999px; background:#3d382a; overflow:hidden; }
       .cd-bar i{ display:block; height:100%; width:100%; background:var(--crimson); border-radius:999px; transform-origin:left center; will-change:transform; }
-      .cd-row.ready .cd-bar i{ background:#2fd3ae; }
+      .cd-row.ready .cd-bar i{ background:#a9b47e; }
       .cd-row.ready .cd-txt{ color:var(--teal); }
       .cd-row .cd-txt{ display:none; }
       .cd-row.denied{ animation:cdshake .22s ease; }
@@ -170,61 +196,61 @@
       .panel{
         margin-top:8px; flex:0 0 auto;
         background:linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,241,248,.92));
-        border:3px solid #46304f;
+        border:3px solid #3a3527;
         border-radius:24px; padding:10px;
-        box-shadow:0 14px 34px rgba(214,110,155,.2), inset 0 1px 0 #ffffff;
+        box-shadow:0 14px 34px rgba(0,0,0,.2), inset 0 1px 0 #ffffff;
        
       }
       .weapons{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
       .weapon-card{
         position:relative; overflow:hidden;
         text-align:center; cursor:pointer; color:var(--ink); width:100%;
-        background:linear-gradient(180deg,#ffffff,#fff4f9); border:3px solid #46304f; border-radius:20px; padding:13px 6px 9px;
-        font-family:inherit; box-shadow:0 5px 16px rgba(214,110,155,.12), inset 0 1px 0 #ffffff;
+        background:linear-gradient(180deg,#ffffff,#262922); border:3px solid #3a3527; border-radius:20px; padding:13px 6px 9px;
+        font-family:inherit; box-shadow:0 5px 16px rgba(0,0,0,.12), inset 0 1px 0 #ffffff;
         transition:border-color .16s ease, box-shadow .16s ease, transform .16s ease;
       }
-      .weapon-card::before{ content:""; position:absolute; inset:0 0 auto; height:7px; border-radius:0 0 12px 12px; background:linear-gradient(90deg,#ff8fab,#ffc9dd); }
-      .weapon-card:nth-child(2)::before{ background:linear-gradient(90deg,#ff9ebb,#7fd8c0); }
-      .weapon-card:nth-child(3)::before{ background:linear-gradient(90deg,#8b5cf6,#ffc94d); }
-      .weapon-card:nth-child(4)::before{ background:linear-gradient(90deg,#3a9bff,#ff6b6b); }
-      .weapon-card:hover{ border-color:#ffabc4; }
-      .weapon-card.sel{ border-color:#2b1b3d; background:linear-gradient(180deg,#ffe7f0,#fff7fb); transform:translateY(-4px);
-        box-shadow:0 0 0 3px var(--gold), 0 6px 0 #2b1b3d, 0 12px 26px rgba(255,93,126,.32), inset 0 1px 0 #ffffff; }
-      .weapon-card .avatar{ display:block; width:54px; height:54px; margin:0 auto 1px; filter:drop-shadow(0 4px 6px rgba(214,110,155,.28)); }
-      .weapon-card .avatar circle, .weapon-card .avatar path, .weapon-card .avatar ellipse, .weapon-card .avatar polygon, .weapon-card .avatar rect{ stroke:#2b1b3d; stroke-width:2.6; stroke-linejoin:round; }
+      .weapon-card::before{ content:""; position:absolute; inset:0 0 auto; height:7px; border-radius:0 0 12px 12px; background:linear-gradient(90deg,#b3402e,#cbbd97); }
+      .weapon-card:nth-child(2)::before{ background:linear-gradient(90deg,#b98a7a,#8a9a63); }
+      .weapon-card:nth-child(3)::before{ background:linear-gradient(90deg,#5a5e52,#b9974f); }
+      .weapon-card:nth-child(4)::before{ background:linear-gradient(90deg,#3d5a73,#b3402e); }
+      .weapon-card:hover{ border-color:#b98a6a; }
+      .weapon-card.sel{ border-color:#101211; background:linear-gradient(180deg,#2a2c24,#262922); transform:translateY(-4px);
+        box-shadow:0 0 0 3px var(--gold), 0 6px 0 #101211, 0 12px 26px rgba(168,58,40,.32), inset 0 1px 0 #ffffff; }
+      .weapon-card .avatar{ display:block; width:54px; height:54px; margin:0 auto 1px; filter:drop-shadow(0 4px 6px rgba(0,0,0,.28)); }
+      .weapon-card .avatar circle, .weapon-card .avatar path, .weapon-card .avatar ellipse, .weapon-card .avatar polygon, .weapon-card .avatar rect{ stroke:#101211; stroke-width:2.6; stroke-linejoin:round; }
       .weapon-card .wname{ font-weight:800; font-size:.95rem; display:block; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .weapon-card .wtag{ color:var(--crimson-dk); font-size:.56rem; font-weight:800; letter-spacing:.05em; display:block; min-height:1.9em; line-height:1.25; }
       .weapon-card .trait{ display:none; }
       .stat{ display:grid; grid-template-columns:27px 1fr; align-items:center; gap:5px; font-size:.54rem; font-weight:800; letter-spacing:.04em; color:var(--ink-dim); margin-top:3px; text-align:left; }
-      .bar{ height:7px; border-radius:999px; background:#ffe0ec; overflow:hidden; }
-      .bar i{ display:block; height:100%; background:linear-gradient(90deg,#ffb84d,#ff8fab); border-radius:999px; box-shadow:inset 0 1px 0 rgba(255,255,255,.65); }
+      .bar{ height:7px; border-radius:999px; background:#3d382a; overflow:hidden; }
+      .bar i{ display:block; height:100%; background:linear-gradient(90deg,#b9974f,#b3402e); border-radius:999px; box-shadow:inset 0 1px 0 rgba(255,255,255,.65); }
       #charSkills{ text-align:center; color:var(--bone); font-size:.7rem; font-weight:800; line-height:1.45; margin-top:8px;
         display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
       #charSkills b{ color:var(--crimson-dk); }
       .lobby-actions{ display:flex; gap:10px; align-items:stretch; margin-top:9px; }
       .diff-wrap{ display:flex; align-items:center; gap:6px; flex:0 0 auto; }
       .diff-lbl{ font-size:.62rem; font-weight:800; letter-spacing:.1em; color:#fff; background:var(--bone);
-        border:2px solid #2b1b3d; border-radius:999px; padding:3px 8px; }
-      .seg{ display:inline-flex; background:#fff0f6; border:2px solid var(--line); border-radius:999px; padding:3px; gap:3px; }
+        border:2px solid #101211; border-radius:999px; padding:3px 8px; }
+      .seg{ display:inline-flex; background:#20231d; border:2px solid var(--line); border-radius:999px; padding:3px; gap:3px; }
       .seg button{
         border:0; background:transparent; color:var(--ink-dim); font-family:inherit; font-weight:800;
         font-size:.8rem; padding:7px 11px; border-radius:999px; cursor:pointer; min-height:38px;
       }
-      .seg button.sel{ background:var(--crimson); color:#fff; box-shadow:0 3px 10px rgba(255,93,126,.4); }
+      .seg button.sel{ background:var(--crimson); color:#fff; box-shadow:0 3px 10px rgba(168,58,40,.4); }
       .cta{
-        background:linear-gradient(180deg,#ffa4bc,#ff5d7e 58%,#ef4770); color:#fff; border:3px solid #2b1b3d; cursor:pointer;
+        background:linear-gradient(180deg,#c96a4a,#a83a28 58%,#93331f); color:#fff; border:3px solid #101211; cursor:pointer;
         font-family:inherit; font-weight:800; font-size:1.05rem; letter-spacing:.05em;
         padding:10px 26px; border-radius:999px; min-height:48px;
-        box-shadow:0 4px 0 #d93a61, 0 12px 26px rgba(255,93,126,.42), inset 0 1px 0 rgba(255,255,255,.75);
-        text-shadow:0 1px 2px rgba(160,30,70,.35);
+        box-shadow:0 4px 0 #7e2a1c, 0 12px 26px rgba(168,58,40,.42), inset 0 1px 0 rgba(255,255,255,.75);
+        text-shadow:0 1px 2px rgba(60,20,12,.35);
       }
-      .cta:hover{ background:linear-gradient(180deg,#ffa4bc,#ff7091); }
-      .cta:active{ transform:translateY(3px); box-shadow:0 1px 0 #e0446b, 0 6px 16px rgba(255,93,126,.35); }
-      .cta.ghost{ background:#ffffff; border:2px solid var(--line); color:var(--ink); box-shadow:0 4px 0 #f3c6dc; letter-spacing:0; font-size:.98rem; text-shadow:none; }
-      .cta.ghost:hover{ border-color:#ffabc4; background:#fff7fb; }
+      .cta:hover{ background:linear-gradient(180deg,#c96a4a,#b84a34); }
+      .cta:active{ transform:translateY(3px); box-shadow:0 1px 0 #93331f, 0 6px 16px rgba(168,58,40,.35); }
+      .cta.ghost{ background:#ffffff; border:2px solid var(--line); color:var(--ink); box-shadow:0 4px 0 #5a4f38; letter-spacing:0; font-size:.98rem; text-shadow:none; }
+      .cta.ghost:hover{ border-color:#b98a6a; background:#262922; }
       #btnStart{ flex:1 1 auto; font-size:1.4rem; letter-spacing:.16em; min-height:58px; border-radius:20px;
-        box-shadow:0 6px 0 #d93a61, 0 16px 32px rgba(255,93,126,.45), inset 0 2px 0 rgba(255,255,255,.8); }
-      #btnStart:active{ box-shadow:0 2px 0 #d93a61, 0 8px 18px rgba(255,93,126,.4); }
+        box-shadow:0 6px 0 #7e2a1c, 0 16px 32px rgba(168,58,40,.45), inset 0 2px 0 rgba(255,255,255,.8); }
+      #btnStart:active{ box-shadow:0 2px 0 #7e2a1c, 0 8px 18px rgba(168,58,40,.4); }
       .row{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; }
       .online-row{ display:flex; gap:8px; margin-top:8px; }
       .online-row .cta{ flex:1 1 0; margin:0; min-height:44px; padding:8px 10px; font-size:.92rem;
@@ -250,24 +276,24 @@
       /* Placas sobre a arena-vitrine do lobby */
       #heroName{
         position:absolute; top:10px; left:10px; z-index:6; pointer-events:none;
-        background:rgba(43,27,61,.72); color:#fff; border:2px solid rgba(255,255,255,.65);
+        background:rgba(16,18,17,.72); color:#fff; border:2px solid rgba(255,255,255,.65);
         border-radius:16px; padding:6px 14px 7px; line-height:1.15;
-        box-shadow:0 6px 18px rgba(43,27,61,.35);
+        box-shadow:0 6px 18px rgba(16,18,17,.35);
       }
       #heroName b{ display:block; font-size:1.12rem; font-weight:800; letter-spacing:.04em; }
-      #heroName span{ display:block; font-size:.64rem; font-weight:800; letter-spacing:.12em; color:#ffd9e8; text-transform:uppercase; }
+      #heroName span{ display:block; font-size:.64rem; font-weight:800; letter-spacing:.12em; color:#d9cba6; text-transform:uppercase; }
       #vsLbl{
         position:absolute; left:50%; bottom:10px; transform:translateX(-50%); z-index:6; pointer-events:none;
-        background:rgba(255,248,252,.9); color:var(--bone); border:2px solid var(--line); border-radius:999px;
+        background:rgba(30,32,28,.9); color:var(--bone); border:2px solid var(--line); border-radius:999px;
         padding:4px 16px; font-size:.78rem; font-weight:800; white-space:nowrap; max-width:calc(100% - 20px);
-        overflow:hidden; text-overflow:ellipsis; box-shadow:0 5px 16px rgba(214,110,155,.3);
+        overflow:hidden; text-overflow:ellipsis; box-shadow:0 5px 16px rgba(0,0,0,.3);
       }
       .stage:has(> .touch.on) #heroName, .stage:has(> .touch.on) #vsLbl{ display:none; }
       /* Dica curta dos ícones, só na primeira luta da sessão */
       #iconHint{
         position:absolute; top:62px; left:50%; transform:translate(-50%,-8px); z-index:8; pointer-events:none;
         max-width:calc(100% - 24px); text-align:center;
-        background:rgba(43,27,61,.82); color:#fff; border:2px solid rgba(255,255,255,.55); border-radius:16px;
+        background:rgba(16,18,17,.82); color:#fff; border:2px solid rgba(255,255,255,.55); border-radius:16px;
         padding:8px 14px; font-size:.78rem; font-weight:700; line-height:1.5;
         opacity:0; transition:opacity .25s ease, transform .25s ease;
       }
@@ -321,16 +347,16 @@
       }
       #joyBase{
         position:absolute; left:16px; bottom:22px; width:132px; height:132px; border-radius:50%;
-        border:2.5px solid rgba(255,143,171,.75);
-        background:radial-gradient(circle, rgba(255,255,255,.10) 0 42%, rgba(255,240,248,.34) 72%, rgba(255,255,255,.5));
-        box-shadow:inset 0 0 0 10px rgba(255,255,255,.22), 0 6px 22px rgba(214,110,155,.3);
+        border:2.5px solid rgba(179,64,46,.75);
+        background:radial-gradient(circle, rgba(255,255,255,.10) 0 42%, rgba(30,32,28,.34) 72%, rgba(255,255,255,.5));
+        box-shadow:inset 0 0 0 10px rgba(255,255,255,.22), 0 6px 22px rgba(0,0,0,.3);
        
       }
-      #joyBase.active{ border-color:rgba(255,93,126,.95); }
+      #joyBase.active{ border-color:rgba(168,58,40,.95); }
       #joyBase.shunpo{ animation:joyShunpo .38s ease-out; }
       @keyframes joyShunpo{
-        0%{ box-shadow:0 0 0 0 rgba(255,93,126,.8), inset 0 0 0 10px rgba(255,255,255,.22); border-color:#ffffff; }
-        100%{ box-shadow:0 0 0 30px rgba(255,93,126,0), inset 0 0 0 10px rgba(255,255,255,.22); }
+        0%{ box-shadow:0 0 0 0 rgba(168,58,40,.8), inset 0 0 0 10px rgba(255,255,255,.22); border-color:#ffffff; }
+        100%{ box-shadow:0 0 0 30px rgba(168,58,40,0), inset 0 0 0 10px rgba(255,255,255,.22); }
       }
       .joy-dir{
         position:absolute; font-size:.72rem; color:rgba(194,46,82,.75);
@@ -343,11 +369,11 @@
       #joyKnob{
         position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px;
         border-radius:50%; border:2.5px solid rgba(255,255,255,.9);
-        background:radial-gradient(circle at 35% 30%, rgba(255,196,214,.95), rgba(255,125,156,.78) 58%, rgba(255,93,126,.85));
-        box-shadow:0 4px 16px rgba(214,110,155,.45), inset 0 0 0 6px rgba(255,255,255,.25);
+        background:radial-gradient(circle at 35% 30%, rgba(58,44,34,.95), rgba(147,51,31,.78) 58%, rgba(168,58,40,.85));
+        box-shadow:0 4px 16px rgba(0,0,0,.45), inset 0 0 0 6px rgba(255,255,255,.25);
         will-change:transform; pointer-events:none;
       }
-      #joyBase.active #joyKnob{ background:radial-gradient(circle at 35% 30%, rgba(255,214,228,1), rgba(255,143,171,.9) 58%, rgba(255,93,126,.95)); }
+      #joyBase.active #joyKnob{ background:radial-gradient(circle at 35% 30%, rgba(201,106,74,1), rgba(179,64,46,.9) 58%, rgba(168,58,40,.95)); }
       .action-cluster{
         position:absolute; right:12px; bottom:12px;
         display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:auto;
@@ -356,10 +382,10 @@
       .main-actions{ display:grid; grid-template-columns:repeat(3,58px); grid-template-rows:58px 58px; gap:8px; }
       .tbtn{
         position:relative; overflow:hidden;
-        border:2.5px solid rgba(255,143,171,.8); background:rgba(255,255,255,.55); color:#7a3a63;
+        border:2.5px solid rgba(179,64,46,.8); background:rgba(255,255,255,.55); color:#7a3a63;
         border-radius:50%; width:58px; height:58px; padding:0; cursor:pointer;
         display:flex; align-items:center; justify-content:center;
-        box-shadow:0 4px 14px rgba(214,110,155,.28), inset 0 1px 0 rgba(255,255,255,.8);
+        box-shadow:0 4px 14px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.8);
        
         user-select:none; -webkit-user-select:none; touch-action:none;
         -webkit-tap-highlight-color:transparent;
@@ -368,27 +394,27 @@
         fill:none; stroke:currentColor; stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round;
         filter:drop-shadow(0 1px 2px rgba(255,255,255,.85)); }
       .tbtn svg .fill{ fill:currentColor; stroke:none; }
-      .tbtn.atk{ border-color:rgba(255,93,126,.9); background:rgba(255,196,214,.62); color:#c22e52; }
-      .tbtn:active, .tbtn.held{ background:rgba(255,125,156,.85); border-color:#ffffff; color:#ffffff; }
+      .tbtn.atk{ border-color:rgba(168,58,40,.9); background:rgba(58,44,34,.62); color:#c96a4a; }
+      .tbtn:active, .tbtn.held{ background:rgba(147,51,31,.85); border-color:#ffffff; color:#ffffff; }
       .tbtn:active svg, .tbtn.held svg{ filter:none; }
       /* Recarga: varredura escura cobrindo o botão, abrindo conforme recarrega */
       .tbtn::after{
         content:""; position:absolute; inset:0; border-radius:50%; z-index:2; pointer-events:none; opacity:0;
-        background:conic-gradient(rgba(43,27,61,.42) calc(100% - var(--cdp,100%)), rgba(43,27,61,0) 0);
+        background:conic-gradient(rgba(16,18,17,.42) calc(100% - var(--cdp,100%)), rgba(16,18,17,0) 0);
       }
       .tbtn.cooling::after{ opacity:1; }
       .tbtn.cooling svg{ opacity:.55; }
       .tbtn.denied{ animation:cdshake .22s ease; }
       #btnAtkS{
         width:74px; height:74px; border-width:3px;
-        border-color:rgba(194,46,82,.95); color:#a11c40;
-        background:radial-gradient(circle at 35% 30%, rgba(255,240,248,.95), rgba(255,171,196,.8) 62%, rgba(255,125,156,.85));
+        border-color:rgba(194,46,82,.95); color:#e0a184;
+        background:radial-gradient(circle at 35% 30%, rgba(30,32,28,.95), rgba(120,52,38,.8) 62%, rgba(147,51,31,.85));
       }
       #btnAtkS svg{ width:64%; height:64%; }
       #btnAtkS.ready{ animation:specialReady 1.15s ease-in-out infinite; }
       @keyframes specialReady{
-        0%,100%{ box-shadow:0 0 0 0 rgba(255,93,126,.55), 0 6px 20px rgba(255,93,126,.45); }
-        50%{ box-shadow:0 0 0 9px rgba(255,93,126,0), 0 6px 26px rgba(255,93,126,.7); }
+        0%,100%{ box-shadow:0 0 0 0 rgba(168,58,40,.55), 0 6px 20px rgba(168,58,40,.45); }
+        50%{ box-shadow:0 0 0 9px rgba(168,58,40,0), 0 6px 26px rgba(168,58,40,.7); }
       }
       #btnDirt{ width:54px; height:54px; color:#8a5a2b; border-color:rgba(190,140,80,.85); background:rgba(255,244,226,.6); }
       #btnDirt svg{ width:56%; height:56%; margin-bottom:9px; }
@@ -442,7 +468,7 @@
         position:fixed; inset:0; z-index:60;
         display:flex; flex-direction:column; align-items:center; gap:6px;
         padding:max(env(safe-area-inset-top, 0px), 6px) max(env(safe-area-inset-right, 0px), 0px) max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px), 0px) max(env(safe-area-inset-left, 0px), 0px);
-        background:radial-gradient(700px 420px at 50% -80px, #ffd9e8 0%, transparent 60%), linear-gradient(180deg, #fff6fa, #ffeef6);
+        background:radial-gradient(700px 420px at 50% -80px, #d9cba6 0%, transparent 60%), linear-gradient(180deg, #1c1f1a, #22261f);
         touch-action:none;
       }
       body.immersive #gameShell .hud{
@@ -470,11 +496,11 @@
       #onlinePanel{ text-align:center; }
       #netStatus{ font-weight:800; color:var(--bone); font-size:.95rem; line-height:1.5; }
       #netCodeBox{ margin-top:6px; }
-      #netCode{ font-size:clamp(2rem,9vw,3rem); font-weight:800; letter-spacing:.3em; color:var(--crimson-dk); line-height:1.1; text-shadow:0 2px 0 #ffd9e8; }
+      #netCode{ font-size:clamp(2rem,9vw,3rem); font-weight:800; letter-spacing:.3em; color:var(--crimson-dk); line-height:1.1; text-shadow:0 2px 0 #d9cba6; }
       .net-code-lbl{ font-size:.7rem; font-weight:800; letter-spacing:.14em; color:var(--ink-dim); }
       #netPlayers{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:8px; }
-      .net-player{ font-size:.8rem; font-weight:800; padding:5px 12px; border-radius:999px; border:2px solid var(--line); background:#fff5fa; color:var(--ink-dim); }
-      .net-player.ready{ color:#0d7a64; border-color:#8fe3cf; background:#e6fbf4; }
+      .net-player{ font-size:.8rem; font-weight:800; padding:5px 12px; border-radius:999px; border:2px solid var(--line); background:#23261f; color:var(--ink-dim); }
+      .net-player.ready{ color:#a9b47e; border-color:#7d8f57; background:#2c3324; }
       #onlinePanel .row{ justify-content:center; }
       #onlinePanel .cta{ margin-left:0; }
       .weapon-card.taken{ opacity:.55; cursor:not-allowed; }
@@ -487,14 +513,14 @@
         position:absolute; top:60px; right:10px; z-index:6; display:none; pointer-events:none;
         background:rgba(255,255,255,.88); border:2px solid var(--line); border-radius:999px;
         padding:4px 12px; font-size:.72rem; font-weight:800; color:var(--bone);
-        box-shadow:0 4px 14px rgba(255,143,171,.3);
+        box-shadow:0 4px 14px rgba(179,64,46,.3);
       }
-      #netHud .dot{ color:#1fae94; }
-      #netHud.bad .dot{ color:#e0446b; }
+      #netHud .dot{ color:#93a468; }
+      #netHud.bad .dot{ color:#93331f; }
       #netOverlay{
         position:absolute; inset:0; z-index:9; display:none; flex-direction:column;
         align-items:center; justify-content:center; text-align:center; padding:20px;
-        background:rgba(255,240,248,.82);
+        background:rgba(30,32,28,.82);
       }
       #netOverlay.show{ display:flex; }
       #netOverlayTitle{ font-weight:800; font-size:clamp(20px,4.6vw,34px); color:var(--ink); }
@@ -518,7 +544,7 @@
          no centro, no rosa do jogo. */
       #loginScreen{
         position:fixed; inset:0; z-index:90; overflow:hidden;
-        background:#070b1d;
+        background:#101211;
         display:flex; align-items:center; justify-content:center;
         padding:max(env(safe-area-inset-top, 0px), 12px) 12px
           max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px), 12px);
@@ -536,14 +562,14 @@
       .login-shade{
         position:absolute; inset:0; z-index:2; pointer-events:none;
         background:
-          radial-gradient(ellipse 78% 58% at center, rgba(5,8,24,.1), rgba(5,8,24,.5) 82%),
-          linear-gradient(180deg, rgba(5,8,24,.28), transparent 26%, transparent 74%, rgba(5,8,24,.42));
+          radial-gradient(ellipse 78% 58% at center, rgba(10,11,10,.1), rgba(10,11,10,.5) 82%),
+          linear-gradient(180deg, rgba(10,11,10,.28), transparent 26%, transparent 74%, rgba(10,11,10,.42));
       }
       .login-window{
         position:relative; z-index:3; width:min(92vw, 384px);
         max-height:100%; overflow-y:auto;
-        background:linear-gradient(180deg, rgba(27,21,52,.88), rgba(12,14,34,.93));
-        border:2px solid rgba(255,143,171,.62); border-radius:26px;
+        background:linear-gradient(180deg, rgba(24,26,22,.88), rgba(16,18,16,.93));
+        border:2px solid rgba(179,64,46,.62); border-radius:26px;
         padding:22px 22px 18px; text-align:center; color:#ffffff;
         box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.16);
       }
@@ -560,10 +586,10 @@
         text-shadow:0 3px 14px rgba(0,0,0,.6);
       }
       .login-logo .red{ color:var(--crimson); }
-      .login-logo .heart{ color:#ff8fab; }
+      .login-logo .heart{ color:#b3402e; }
       .login-sub{
         margin-top:3px; font-size:.68rem; font-weight:800;
-        letter-spacing:.22em; color:#cdbcf5;
+        letter-spacing:.22em; color:#b3a888;
       }
       .login-tabs{
         display:flex; gap:4px; margin-top:16px; padding:4px;
@@ -571,18 +597,18 @@
         border-radius:999px;
       }
       .login-tabs button{
-        flex:1 1 0; border:0; background:transparent; color:#d9cdf5;
+        flex:1 1 0; border:0; background:transparent; color:#8a8272;
         font-family:inherit; font-weight:800; font-size:.92rem;
         padding:9px 6px; border-radius:999px; cursor:pointer; min-height:42px;
       }
       .login-tabs button.sel{
-        background:linear-gradient(180deg,#ffa4bc,#ff5d7e 58%,#ef4770);
-        color:#ffffff; box-shadow:0 4px 14px rgba(255,93,126,.45);
+        background:linear-gradient(180deg,#c96a4a,#a83a28 58%,#93331f);
+        color:#ffffff; box-shadow:0 4px 14px rgba(168,58,40,.45);
       }
       .login-field{ display:block; text-align:left; margin-top:13px; }
       .login-field span{
         display:block; font-size:.72rem; font-weight:800;
-        letter-spacing:.14em; color:#cdbcf5; margin:0 0 5px 6px;
+        letter-spacing:.14em; color:#b3a888; margin:0 0 5px 6px;
       }
       .login-field input{
         width:100%; min-height:50px; border-radius:16px;
@@ -592,21 +618,21 @@
         padding:10px 14px; outline:none;
       }
       .login-field input::placeholder{ color:rgba(255,255,255,.38); font-weight:500; }
-      .login-field input:focus{ border-color:#ff8fab; background:rgba(255,255,255,.12); }
+      .login-field input:focus{ border-color:#b3402e; background:rgba(255,255,255,.12); }
       .login-field input:disabled{ opacity:.55; }
-      .login-hint{ margin-top:9px; font-size:.74rem; font-weight:700; color:#b9a8e8; line-height:1.45; }
+      .login-hint{ margin-top:9px; font-size:.74rem; font-weight:700; color:#a99a78; line-height:1.45; }
       .login-error{
         margin-top:12px; padding:9px 12px; border-radius:14px;
-        background:rgba(255,93,126,.16); border:2px solid rgba(255,143,171,.7);
+        background:rgba(168,58,40,.16); border:2px solid rgba(179,64,46,.7);
         color:#ffd3df; font-size:.86rem; font-weight:800; line-height:1.45;
       }
       .login-status{
         margin-top:12px; display:flex; align-items:center; justify-content:center; gap:9px;
-        color:#e6dcff; font-size:.86rem; font-weight:800; line-height:1.4;
+        color:#ece0c4; font-size:.86rem; font-weight:800; line-height:1.4;
       }
       .login-spinner{
         flex:0 0 auto; width:18px; height:18px; border-radius:50%;
-        border:3px solid rgba(255,255,255,.28); border-top-color:#ff8fab;
+        border:3px solid rgba(255,255,255,.28); border-top-color:#b3402e;
         animation:login-spin .8s linear infinite;
       }
       @keyframes login-spin{ to{ transform:rotate(360deg); } }
@@ -615,7 +641,7 @@
       .login-main:disabled{ opacity:.6; cursor:default; }
       .login-or{
         display:flex; align-items:center; gap:12px; margin:15px 2px 0;
-        color:#9a8ac9; font-size:.74rem; font-weight:800; letter-spacing:.18em;
+        color:#8a7f63; font-size:.74rem; font-weight:800; letter-spacing:.18em;
       }
       .login-or::before, .login-or::after{
         content:""; flex:1 1 auto; height:2px; border-radius:2px;
@@ -634,26 +660,26 @@
       #profileBar{
         display:flex; align-items:center; gap:9px; margin-bottom:8px;
         padding:6px 6px 6px 7px; border-radius:999px;
-        background:linear-gradient(180deg,#33204d,#241638);
-        border:2px solid #46304f; color:#ffffff;
-        box-shadow:0 6px 16px rgba(43,27,61,.28), inset 0 1px 0 rgba(255,255,255,.14);
+        background:linear-gradient(180deg,#22241e,#171a16);
+        border:2px solid #3a3527; color:#ffffff;
+        box-shadow:0 6px 16px rgba(16,18,17,.28), inset 0 1px 0 rgba(255,255,255,.14);
       }
       .profile-avatar{
         flex:0 0 auto; width:32px; height:32px; border-radius:50%;
         display:flex; align-items:center; justify-content:center;
-        background:linear-gradient(180deg,#ffa4bc,#ff5d7e);
+        background:linear-gradient(180deg,#c96a4a,#a83a28);
         border:2px solid rgba(255,255,255,.65);
         font-weight:800; font-size:.95rem; color:#ffffff;
-        text-shadow:0 1px 2px rgba(160,30,70,.45);
+        text-shadow:0 1px 2px rgba(60,20,12,.45);
       }
-      #profileBar.guest .profile-avatar{ background:linear-gradient(180deg,#8d7bb8,#5f4a8a); }
+      #profileBar.guest .profile-avatar{ background:linear-gradient(180deg,#6e6a5c,#45483e); }
       .profile-main{ flex:1 1 auto; min-width:0; line-height:1.18; }
       .profile-main b{
         display:block; font-size:.92rem; font-weight:800;
         white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
       }
       .profile-main span{
-        display:block; font-size:.7rem; font-weight:800; color:#ffd9e8;
+        display:block; font-size:.7rem; font-weight:800; color:#d9cba6;
         white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
       }
       .profile-btn{
@@ -673,7 +699,7 @@
       }
       #rankingScreen{
         position:fixed; inset:0; z-index:85;
-        background:rgba(20,12,34,.62);
+        background:rgba(10,11,10,.62);
         display:flex; align-items:center; justify-content:center;
         padding:max(env(safe-area-inset-top, 0px), 14px) 14px
           max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px), 14px);
@@ -681,8 +707,8 @@
       .ranking-window{
         width:min(94vw, 430px); max-height:100%; overflow-y:auto;
         background:linear-gradient(180deg, rgba(255,255,255,.97), rgba(255,241,248,.95));
-        border:3px solid #46304f; border-radius:24px; padding:16px;
-        box-shadow:0 24px 60px rgba(43,27,61,.45);
+        border:3px solid #3a3527; border-radius:24px; padding:16px;
+        box-shadow:0 24px 60px rgba(16,18,17,.45);
       }
       .ranking-head{ display:flex; align-items:center; gap:10px; }
       .ranking-head h2{ flex:1 1 auto; margin:0; font-size:1.25rem; font-weight:800; }
@@ -695,13 +721,13 @@
       .rank-list{ margin-top:10px; display:flex; flex-direction:column; gap:5px; }
       .rank-row{
         display:grid; grid-template-columns:38px 1fr auto; align-items:center; gap:9px;
-        padding:8px 11px; border-radius:15px; background:#fff7fb;
+        padding:8px 11px; border-radius:15px; background:#262922;
         border:2px solid transparent;
       }
-      .rank-row:nth-child(even){ background:#fff0f6; }
-      .rank-row.me{ border-color:var(--gold); box-shadow:0 0 0 2px rgba(255,184,77,.45); }
+      .rank-row:nth-child(even){ background:#20231d; }
+      .rank-row.me{ border-color:var(--gold); box-shadow:0 0 0 2px rgba(185,151,79,.45); }
       .rank-pos{ font-weight:800; font-size:1rem; text-align:center; color:var(--bone); }
-      .rank-row:nth-child(1) .rank-pos{ color:#d9940d; font-size:1.15rem; }
+      .rank-row:nth-child(1) .rank-pos{ color:#b9974f; font-size:1.15rem; }
       .rank-row:nth-child(2) .rank-pos{ color:#8a8f9c; }
       .rank-row:nth-child(3) .rank-pos{ color:#b06a35; }
       .rank-name{ min-width:0; line-height:1.2; }
@@ -711,12 +737,437 @@
       .rank-pts b{ display:block; font-weight:800; color:var(--crimson-dk); }
       .rank-pts span{ display:block; font-size:.68rem; font-weight:800; color:var(--ink-dim); }
 
+    
+      /* ============================================================
+         v54 — Sekiro × RPG 16-bit
+         Lobby, login, perfil, ranking, online e HUD no mesmo clima
+         da arena nova: tinta sumi, papel washi envelhecido,
+         vermelhão gasto, dourado velho, musgo/bambu, madeira e
+         pedra. Janelas de menu de RPG clássico: moldura dupla,
+         cantos quase retos, textura de papel em gradiente leve.
+         Só CSS: layout, tamanhos e comportamento intactos.
+         ============================================================ */
+      :root{
+        --sumi:#101211; --sumi2:#1b1e1c; --washi:#ece0c4; --washi2:#d9cba6;
+        --vermilion:#b3402e; --vermilion-dk:#7e2a1c; --gold-old:#b9974f;
+        --moss:#7d8f57; --wood:#5a4230; --stone:#8a8272;
+        --serif:Georgia,"Hiragino Mincho ProN","Yu Mincho","Times New Roman",serif;
+        --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+      }
+      body{
+        background:
+          radial-gradient(760px 420px at 8% -90px, rgba(125,143,87,.20) 0%, transparent 62%),
+          radial-gradient(820px 500px at 92% -70px, rgba(61,90,115,.22) 0%, transparent 62%),
+          radial-gradient(620px 380px at 50% 108%, rgba(179,64,46,.14) 0%, transparent 65%),
+          repeating-linear-gradient(0deg, rgba(236,224,196,.022) 0 2px, transparent 2px 5px),
+          linear-gradient(180deg, #191c19, #14161a 340px, #101211);
+      }
+      .logo{ font-family:var(--serif); letter-spacing:.14em; color:var(--washi);
+        text-shadow:2px 2px 0 #000, 0 4px 14px rgba(0,0,0,.6); }
+      .logo .red{ color:var(--vermilion); }
+      .logo .heart{ color:var(--gold-old); font-size:.72em; vertical-align:.18em; }
+      .tag{ color:var(--stone); font-family:var(--mono); letter-spacing:.22em; }
+
+      /* Janela de RPG: tinta sumi, moldura dupla dourado/washi */
+      .panel, .ranking-window{
+        background:
+          repeating-linear-gradient(0deg, rgba(236,224,196,.03) 0 2px, transparent 2px 6px),
+          linear-gradient(180deg, rgba(34,37,31,.97), rgba(22,24,21,.97));
+        border:3px solid var(--sumi); border-radius:6px;
+        outline:2px solid rgba(185,151,79,.55); outline-offset:-7px;
+        box-shadow:0 6px 0 rgba(0,0,0,.55), 0 18px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(236,224,196,.14);
+        color:var(--washi);
+      }
+      .stage{
+        border:3px solid var(--sumi); border-radius:6px; background:#23281f;
+        outline:2px solid rgba(185,151,79,.45); outline-offset:-8px;
+        box-shadow:0 6px 0 rgba(0,0,0,.6), 0 22px 52px rgba(0,0,0,.55);
+      }
+      .stage::after{
+        background:
+          linear-gradient(180deg, rgba(16,18,17,.16), transparent 22%, transparent 78%, rgba(16,18,17,.28)),
+          radial-gradient(ellipse at center, transparent 58%, rgba(16,18,17,.32) 100%);
+      }
+
+      /* ---------- HUD de batalha: placas de tinta ---------- */
+      .fighter-card{
+        background:linear-gradient(180deg, rgba(34,37,31,.96), rgba(22,24,21,.96));
+        border:2px solid var(--sumi); border-radius:5px;
+        outline:1.5px solid rgba(185,151,79,.5); outline-offset:-5px;
+        box-shadow:0 4px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(236,224,196,.12);
+        color:var(--washi);
+      }
+      .fighter-card.enemy{ border-color:var(--sumi); }
+      .fighter-card .name{ font-family:var(--serif); letter-spacing:.05em; }
+      .fighter-card .weapon{ color:var(--stone); font-family:var(--mono); }
+      .pip{ width:11px; height:11px; border-radius:2px; transform:rotate(45deg);
+        border:2px solid var(--gold-old); background:rgba(16,18,17,.7); }
+      .pip.won{ background:var(--vermilion); border-color:#e0a184; box-shadow:none; }
+      .enemy .pip.won{ background:var(--gold-old); border-color:#d9cba6; }
+      .chip{ border-radius:3px; border:1.5px solid #5a4f38; color:var(--washi2);
+        background:rgba(16,18,17,.55); font-family:var(--mono); }
+      .chip.hurt{ color:#f0c9b8; border-color:var(--vermilion); background:rgba(126,42,28,.55); }
+      .vs .round{ color:var(--stone); font-family:var(--mono); }
+      .vs .timer{ font-family:var(--serif); color:var(--washi); text-shadow:2px 2px 0 #000; }
+      .icon-btn{
+        border-radius:5px; border:2px solid var(--sumi);
+        background:rgba(27,30,28,.82); color:var(--washi);
+        box-shadow:0 3px 0 rgba(0,0,0,.55), inset 0 0 0 1.5px rgba(185,151,79,.45);
+      }
+      .icon-btn:hover{ background:rgba(43,46,39,.9); }
+      #bannerTitle, #centerTitle{
+        font-family:var(--serif); letter-spacing:.06em; color:var(--washi);
+        text-shadow:3px 3px 0 var(--vermilion-dk), 6px 6px 0 rgba(0,0,0,.5), 0 10px 26px rgba(0,0,0,.6);
+      }
+      #bannerSub{ color:var(--washi); text-shadow:1px 1px 0 #000, 0 4px 14px rgba(0,0,0,.7); }
+      #centerEl{ background:radial-gradient(ellipse 62% 46% at center, rgba(16,18,17,.28), transparent 72%); }
+      #centerSub{
+        color:#2a2419; background:linear-gradient(180deg,#f0e4c8,#d9cba6);
+        border:2px solid var(--sumi); border-radius:4px;
+        box-shadow:0 3px 0 rgba(0,0,0,.55), inset 0 0 0 1.5px rgba(90,66,48,.5);
+      }
+      #errEl{ background:rgba(58,26,20,.96); border:2px solid var(--vermilion);
+        color:#f0c9b8; border-radius:4px; }
+      .flashfx{ background:rgba(179,64,46,0); }
+      #moveEl{
+        color:var(--washi); background:rgba(22,24,21,.9);
+        border:2px solid var(--sumi); border-radius:4px;
+        outline:1.5px solid rgba(185,151,79,.5); outline-offset:-5px;
+        box-shadow:0 4px 0 rgba(0,0,0,.5); font-family:var(--serif); letter-spacing:.04em;
+      }
+      #moveEl.p{ border-color:var(--sumi); color:#f0c9b8; }
+      #moveEl.e{ border-color:var(--sumi); color:#d9cba6; }
+      #heroName{
+        background:rgba(16,18,17,.78); color:var(--washi);
+        border:2px solid var(--sumi); border-radius:5px;
+        outline:1.5px solid rgba(185,151,79,.55); outline-offset:-5px;
+        box-shadow:0 4px 0 rgba(0,0,0,.5);
+      }
+      #heroName b{ font-family:var(--serif); letter-spacing:.07em; }
+      #heroName span{ color:var(--gold-old); font-family:var(--mono); }
+      #vsLbl{
+        background:rgba(22,24,21,.88); color:var(--washi2);
+        border:2px solid var(--sumi); border-radius:4px;
+        box-shadow:0 3px 0 rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(185,151,79,.4);
+        font-family:var(--mono);
+      }
+      #iconHint{
+        background:rgba(16,18,17,.9); color:var(--washi);
+        border:2px solid var(--sumi); border-radius:5px;
+        outline:1.5px solid rgba(185,151,79,.5); outline-offset:-5px;
+      }
+      #netHud{
+        background:rgba(22,24,21,.9); border:2px solid var(--sumi); border-radius:4px;
+        color:var(--washi2); box-shadow:0 3px 0 rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(185,151,79,.4); font-family:var(--mono);
+      }
+      #netHud .dot{ color:#a9b47e; }
+      #netHud.bad .dot{ color:#e07a5a; }
+      #netOverlay{ background:rgba(13,14,13,.84); }
+      #netOverlayTitle{ font-family:var(--serif); letter-spacing:.05em; color:var(--washi);
+        text-shadow:2px 2px 0 var(--vermilion-dk), 4px 4px 0 rgba(0,0,0,.5); }
+      #netOverlaySub{ color:var(--washi2); }
+
+      /* ---------- Perfil: barra de madeira e tinta ---------- */
+      #profileBar{
+        border-radius:5px; border:2px solid var(--sumi);
+        background:linear-gradient(180deg,#2e2a20,#1e201b);
+        outline:1.5px solid rgba(185,151,79,.5); outline-offset:-5px;
+        box-shadow:0 4px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(236,224,196,.14);
+        color:var(--washi);
+      }
+      .profile-avatar{
+        border-radius:4px; border:2px solid var(--sumi);
+        background:linear-gradient(180deg,#c04a34,#93331f);
+        box-shadow:inset 0 0 0 1.5px rgba(236,224,196,.45);
+        font-family:var(--serif); text-shadow:1px 1px 0 rgba(0,0,0,.5);
+      }
+      #profileBar.guest .profile-avatar{ background:linear-gradient(180deg,#5c6055,#3c4038); }
+      .profile-main b{ font-family:var(--serif); letter-spacing:.04em; }
+      .profile-main span{ color:var(--gold-old); font-family:var(--mono); font-weight:700; font-size:.64rem; letter-spacing:-.02em; }
+      .profile-btn{
+        border-radius:4px; border:2px solid var(--sumi);
+        background:rgba(236,224,196,.1); color:var(--washi);
+        box-shadow:0 2px 0 rgba(0,0,0,.55), inset 0 0 0 1.5px rgba(185,151,79,.4);
+      }
+      .profile-btn:hover{ background:rgba(236,224,196,.2); }
+
+      /* ---------- Cards de personagem: fichas de papel washi ---------- */
+      .weapon-card{
+        color:#2a2419; border:3px solid var(--sumi); border-radius:5px;
+        background:
+          radial-gradient(120px 60px at 85% 0%, rgba(160,128,80,.20), transparent 70%),
+          repeating-linear-gradient(0deg, rgba(90,66,48,.05) 0 2px, transparent 2px 6px),
+          linear-gradient(180deg,#f0e4c8,#ddcda8);
+        box-shadow:0 4px 0 rgba(0,0,0,.55), inset 0 0 0 2px rgba(90,66,48,.45);
+      }
+      .weapon-card::before{ height:6px; border-radius:0;
+        background:repeating-linear-gradient(90deg,#93331f 0 8px,#7e2a1c 8px 16px); }
+      .weapon-card:nth-child(2)::before{
+        background:repeating-linear-gradient(90deg,#8a6a58 0 8px,#6e7a52 8px 16px); }
+      .weapon-card:nth-child(3)::before{
+        background:repeating-linear-gradient(90deg,#b9974f 0 8px,#4c4f4a 8px 16px); }
+      .weapon-card:nth-child(4)::before{
+        background:repeating-linear-gradient(90deg,#3d5a73 0 8px,#93331f 8px 16px); }
+      .weapon-card:hover{ border-color:var(--sumi); }
+      .weapon-card.sel{
+        border-color:var(--sumi);
+        background:
+          radial-gradient(120px 60px at 85% 0%, rgba(179,64,46,.16), transparent 70%),
+          repeating-linear-gradient(0deg, rgba(90,66,48,.05) 0 2px, transparent 2px 6px),
+          linear-gradient(180deg,#f6ecd2,#e6d7b4);
+        box-shadow:0 0 0 2px var(--gold-old), 0 6px 0 rgba(0,0,0,.6),
+          inset 0 0 0 2px rgba(147,51,31,.55);
+      }
+      .weapon-card .avatar{ filter:drop-shadow(0 3px 3px rgba(42,36,25,.4)); }
+      .weapon-card .avatar circle, .weapon-card .avatar path, .weapon-card .avatar ellipse,
+      .weapon-card .avatar polygon, .weapon-card .avatar rect{ stroke:#1c1a14; }
+      .weapon-card .wname{ font-family:var(--serif); letter-spacing:.03em; }
+      .weapon-card .wtag{ color:#7e2a1c; font-family:var(--mono); }
+      .stat{ color:#6b5a3e; font-family:var(--mono); }
+      .bar{ height:7px; border-radius:1px; background:rgba(42,36,25,.22);
+        box-shadow:inset 0 0 0 1px rgba(42,36,25,.4); }
+      .bar i{ border-radius:0;
+        background:repeating-linear-gradient(90deg,#b9974f 0 6px,#a3833f 6px 8px);
+        box-shadow:none; }
+      .weapon-card.taken{ opacity:.5; }
+      .weapon-card.taken::after{ background:var(--gold-old); color:#2a2419;
+        font-family:var(--mono); }
+      #charSkills{ color:var(--washi2); }
+      #charSkills b{ color:#e0a184; }
+
+      /* ---------- Botões: placas de RPG ---------- */
+      .cta{
+        background:linear-gradient(180deg,#c04a34,#a83a28 58%,#93331f);
+        color:#f6ecd2; border:3px solid var(--sumi); border-radius:5px;
+        font-family:var(--serif); letter-spacing:.1em;
+        box-shadow:0 4px 0 #4d1c11, 0 10px 22px rgba(0,0,0,.45),
+          inset 0 0 0 1.5px rgba(236,224,196,.4);
+        text-shadow:1px 1px 0 rgba(0,0,0,.55);
+      }
+      .cta:hover{ background:linear-gradient(180deg,#c8563e,#b3402e); }
+      .cta:active{ box-shadow:0 1px 0 #4d1c11, 0 5px 14px rgba(0,0,0,.4),
+        inset 0 0 0 1.5px rgba(236,224,196,.4); }
+      .cta.ghost{
+        background:linear-gradient(180deg,#33362d,#262922);
+        border:2px solid var(--sumi); color:var(--washi);
+        box-shadow:0 4px 0 rgba(0,0,0,.6), inset 0 0 0 1.5px rgba(185,151,79,.45);
+        text-shadow:1px 1px 0 rgba(0,0,0,.5);
+      }
+      .cta.ghost:hover{ border-color:var(--sumi);
+        background:linear-gradient(180deg,#3c4036,#2c2f28); }
+      #btnStart{
+        border-radius:5px; letter-spacing:.22em;
+        box-shadow:0 6px 0 #4d1c11, 0 14px 28px rgba(0,0,0,.5),
+          inset 0 0 0 2px rgba(236,224,196,.45);
+      }
+      #btnStart:active{ box-shadow:0 2px 0 #4d1c11, 0 8px 18px rgba(0,0,0,.45),
+        inset 0 0 0 2px rgba(236,224,196,.45); }
+      .diff-lbl{
+        color:var(--washi); background:var(--wood); border:2px solid var(--sumi);
+        border-radius:3px; font-family:var(--mono);
+        box-shadow:inset 0 0 0 1.5px rgba(236,224,196,.3);
+      }
+      .seg{
+        background:rgba(16,18,17,.6); border:2px solid var(--sumi);
+        border-radius:5px; box-shadow:inset 0 0 0 1.5px rgba(185,151,79,.35);
+      }
+      .seg button{ border-radius:3px; color:var(--stone); font-family:var(--serif);
+        letter-spacing:.04em; }
+      .seg button.sel{
+        background:linear-gradient(180deg,#c04a34,#93331f); color:#f6ecd2;
+        box-shadow:0 2px 0 #4d1c11, inset 0 0 0 1.5px rgba(236,224,196,.4);
+        text-shadow:1px 1px 0 rgba(0,0,0,.5);
+      }
+      .join-box input{
+        border:2px solid var(--sumi); border-radius:5px;
+        background:linear-gradient(180deg,#f0e4c8,#ddcda8); color:#2a2419;
+        font-family:var(--mono);
+        box-shadow:inset 0 0 0 2px rgba(90,66,48,.4), 0 3px 0 rgba(0,0,0,.5);
+      }
+      .join-box input::placeholder{ color:#8a7a5c; }
+      .join-box input:focus{ border-color:var(--sumi);
+        box-shadow:inset 0 0 0 2px rgba(147,51,31,.65), 0 3px 0 rgba(0,0,0,.5); }
+      .hint{ color:var(--stone); }
+      .hint b{ color:var(--washi2); font-family:var(--mono); }
+      #resultPanel .big{ font-family:var(--serif); letter-spacing:.06em; color:var(--washi);
+        text-shadow:2px 2px 0 var(--vermilion-dk), 4px 4px 0 rgba(0,0,0,.5); }
+      #resultPanel p{ color:var(--washi2); font-family:var(--mono); }
+
+      /* ---------- Painel online / sala ---------- */
+      #netStatus{ color:var(--washi); font-family:var(--serif); letter-spacing:.03em; }
+      #netCode{ color:#e0a184; font-family:var(--mono);
+        text-shadow:2px 2px 0 #000, 0 0 22px rgba(179,64,46,.35); }
+      .net-code-lbl{ color:var(--stone); font-family:var(--mono); }
+      .net-player{
+        border-radius:4px; border:2px solid var(--sumi);
+        background:rgba(16,18,17,.55); color:var(--washi2);
+        box-shadow:inset 0 0 0 1.5px rgba(185,151,79,.35);
+      }
+      .net-player.ready{ color:#cfe0ae; border-color:var(--sumi);
+        background:rgba(60,72,44,.6); }
+      #netDiag, #netBuild{ color:var(--stone); font-family:var(--mono); }
+
+      /* ---------- Joystick + botões-ícone: tinta e washi ---------- */
+      #joyBase{
+        border:2.5px solid rgba(236,224,196,.65);
+        background:radial-gradient(circle, rgba(16,18,17,.08) 0 42%, rgba(16,18,17,.30) 72%, rgba(16,18,17,.42));
+        box-shadow:inset 0 0 0 10px rgba(236,224,196,.10), 0 6px 22px rgba(0,0,0,.45);
+      }
+      #joyBase.active{ border-color:rgba(224,161,132,.95); }
+      #joyBase.shunpo{ animation-name:joyShunpoV54; }
+      @keyframes joyShunpoV54{
+        0%{ box-shadow:0 0 0 0 rgba(224,161,132,.8), inset 0 0 0 10px rgba(236,224,196,.10); border-color:#f6ecd2; }
+        100%{ box-shadow:0 0 0 30px rgba(224,161,132,0), inset 0 0 0 10px rgba(236,224,196,.10); }
+      }
+      .joy-dir{ color:rgba(236,224,196,.8); text-shadow:0 1px 4px rgba(0,0,0,.8); }
+      #joyKnob{
+        border:2.5px solid rgba(246,236,210,.9);
+        background:radial-gradient(circle at 35% 30%, rgba(201,106,74,.95), rgba(147,51,31,.85) 58%, rgba(126,42,28,.92));
+        box-shadow:0 4px 16px rgba(0,0,0,.5), inset 0 0 0 6px rgba(236,224,196,.18);
+      }
+      #joyBase.active #joyKnob{
+        background:radial-gradient(circle at 35% 30%, rgba(224,140,100,1), rgba(179,64,46,.92) 58%, rgba(147,51,31,.97));
+      }
+      .tbtn{
+        border:2.5px solid rgba(236,224,196,.6);
+        background:rgba(22,24,21,.48); color:var(--washi);
+        box-shadow:0 4px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(236,224,196,.25);
+      }
+      .tbtn svg{ filter:drop-shadow(0 1px 2px rgba(0,0,0,.8)); }
+      .tbtn.atk{ border-color:rgba(224,161,132,.85);
+        background:rgba(90,36,24,.55); color:#f0c9b8; }
+      .tbtn:active, .tbtn.held{
+        background:rgba(147,51,31,.9); border-color:#f6ecd2; color:#f6ecd2; }
+      .tbtn::after{
+        background:conic-gradient(rgba(10,11,10,.55) calc(100% - var(--cdp,100%)), rgba(10,11,10,0) 0);
+      }
+      #btnAtkS{
+        border-color:rgba(185,151,79,.95); color:#f0dfae;
+        background:radial-gradient(circle at 35% 30%, rgba(90,66,32,.85), rgba(58,44,22,.8) 62%, rgba(42,34,18,.88));
+      }
+      #btnAtkS.ready{ animation-name:specialReadyV54; }
+      @keyframes specialReadyV54{
+        0%,100%{ box-shadow:0 0 0 0 rgba(185,151,79,.6), 0 6px 20px rgba(0,0,0,.5); }
+        50%{ box-shadow:0 0 0 9px rgba(185,151,79,0), 0 6px 26px rgba(185,151,79,.55); }
+      }
+      #btnDirt{ color:#d9bd8f; border-color:rgba(185,151,79,.8);
+        background:rgba(58,46,28,.55); }
+      .dirt-pips i{ background:#c9a05e; border-color:rgba(16,18,17,.7); }
+      @media (prefers-reduced-motion: reduce){
+        #joyBase.shunpo, #btnAtkS.ready{ animation:none; }
+      }
+
+      /* ---------- Modo vertical: fundo de tinta ---------- */
+      body.immersive #gameShell{
+        background:
+          radial-gradient(700px 420px at 50% -80px, rgba(125,143,87,.18) 0%, transparent 60%),
+          linear-gradient(180deg, #191c19, #101211);
+      }
+      body.immersive #gameShell .stage{ outline:none; }
+
+      /* ---------- Login: janela de tinta sobre a arte sóbria ---------- */
+      #loginScreen{ background:#101211; }
+      .login-art-blur{ filter:saturate(.55) brightness(.62) sepia(.22); }
+      .login-art{ filter:saturate(.68) brightness(.84) sepia(.18) contrast(1.04); }
+      .login-shade{
+        background:
+          radial-gradient(ellipse 78% 58% at center, rgba(13,14,13,.12), rgba(13,14,13,.62) 82%),
+          linear-gradient(180deg, rgba(13,14,13,.4), transparent 26%, transparent 74%, rgba(13,14,13,.55));
+      }
+      .login-window{
+        background:
+          repeating-linear-gradient(0deg, rgba(236,224,196,.03) 0 2px, transparent 2px 6px),
+          linear-gradient(180deg, rgba(30,32,28,.94), rgba(18,20,18,.96));
+        border:3px solid var(--sumi); border-radius:6px;
+        outline:2px solid rgba(185,151,79,.6); outline-offset:-8px;
+        color:var(--washi);
+        box-shadow:0 8px 0 rgba(0,0,0,.55), 0 24px 60px rgba(0,0,0,.65),
+          inset 0 1px 0 rgba(236,224,196,.14);
+      }
+      #btnLoginClose{
+        border-radius:4px; border:2px solid var(--sumi);
+        background:rgba(236,224,196,.1); color:var(--washi);
+        box-shadow:inset 0 0 0 1.5px rgba(185,151,79,.45);
+      }
+      .login-logo{ font-family:var(--serif); letter-spacing:.06em; font-size:clamp(1.08rem,5vw,1.42rem); color:var(--washi);
+        text-shadow:2px 2px 0 #000, 0 4px 14px rgba(0,0,0,.65); }
+      .login-logo .red{ color:#c04a34; }
+      .login-logo .heart{ color:var(--gold-old); font-size:.72em; vertical-align:.18em; }
+      .login-sub{ color:var(--stone); font-family:var(--mono); letter-spacing:.26em; }
+      .login-tabs{
+        background:rgba(16,18,17,.65); border:2px solid var(--sumi);
+        border-radius:5px; box-shadow:inset 0 0 0 1.5px rgba(185,151,79,.35);
+      }
+      .login-tabs button{ border-radius:3px; color:var(--stone);
+        font-family:var(--serif); letter-spacing:.06em; }
+      .login-tabs button.sel{
+        background:linear-gradient(180deg,#c04a34,#93331f); color:#f6ecd2;
+        box-shadow:0 2px 0 #4d1c11, inset 0 0 0 1.5px rgba(236,224,196,.4);
+        text-shadow:1px 1px 0 rgba(0,0,0,.5);
+      }
+      .login-field span{ color:var(--gold-old); font-family:var(--mono); }
+      .login-field input{
+        border-radius:5px; border:2px solid var(--sumi);
+        background:linear-gradient(180deg,#f0e4c8,#ddcda8); color:#2a2419;
+        box-shadow:inset 0 0 0 2px rgba(90,66,48,.4);
+      }
+      .login-field input::placeholder{ color:#8a7a5c; }
+      .login-field input:focus{ border-color:var(--sumi);
+        background:linear-gradient(180deg,#f6ecd2,#e6d7b4);
+        box-shadow:inset 0 0 0 2px rgba(147,51,31,.65); }
+      .login-hint{ color:var(--stone); }
+      .login-error{
+        border-radius:4px; background:rgba(126,42,28,.4);
+        border:2px solid var(--vermilion); color:#f0c9b8;
+      }
+      .login-status{ color:var(--washi2); }
+      .login-spinner{ border-color:rgba(236,224,196,.25); border-top-color:var(--gold-old); }
+      .login-or{ color:var(--stone); font-family:var(--mono); }
+      .login-or::before, .login-or::after{
+        background:repeating-linear-gradient(90deg, rgba(185,151,79,.6) 0 6px, transparent 6px 10px);
+        height:2px; border-radius:0;
+      }
+      .login-guest{
+        border-radius:5px; border:2px solid var(--sumi);
+        background:linear-gradient(180deg,#33362d,#262922); color:var(--washi);
+        font-family:var(--serif); letter-spacing:.06em;
+        box-shadow:0 4px 0 rgba(0,0,0,.6), inset 0 0 0 1.5px rgba(185,151,79,.45);
+        text-shadow:1px 1px 0 rgba(0,0,0,.5);
+      }
+      .login-guest:hover{ background:linear-gradient(180deg,#3c4036,#2c2f28); }
+
+      /* ---------- Ranking: pergaminho de honra ---------- */
+      #rankingScreen{ background:rgba(10,11,10,.72); }
+      .ranking-head h2{ font-family:var(--serif); letter-spacing:.08em; color:var(--washi);
+        text-shadow:2px 2px 0 #000; }
+      #btnRankingClose{
+        border-radius:4px; border:2px solid var(--sumi);
+        background:rgba(236,224,196,.1); color:var(--washi);
+        box-shadow:inset 0 0 0 1.5px rgba(185,151,79,.45);
+      }
+      .ranking-note{ color:var(--washi2); }
+      .rank-row{
+        border-radius:4px; background:rgba(236,224,196,.06);
+        border:2px solid transparent; color:var(--washi);
+      }
+      .rank-row:nth-child(even){ background:rgba(236,224,196,.11); }
+      .rank-row.me{ border-color:var(--gold-old);
+        box-shadow:inset 0 0 0 1.5px rgba(185,151,79,.5); background:rgba(185,151,79,.14); }
+      .rank-pos{ color:var(--stone); font-family:var(--mono); }
+      .rank-row:nth-child(1) .rank-pos{ color:var(--gold-old); }
+      .rank-row:nth-child(2) .rank-pos{ color:#b9bcb2; }
+      .rank-row:nth-child(3) .rank-pos{ color:#b98a5e; }
+      .rank-name b{ font-family:var(--serif); letter-spacing:.03em; }
+      .rank-name span{ color:var(--stone); font-family:var(--mono); }
+      .rank-pts b{ color:#e0a184; font-family:var(--mono); }
+      .rank-pts span{ color:var(--stone); font-family:var(--mono); }
+
     </style>
   </head>
   <body>
     <div class="wrap">
       <div class="topbar">
-        <div class="logo"><span class="heart">♡</span> <span class="red">GNARKILL</span> SAMURAI <span class="heart">♡</span></div>
+        <div class="logo"><span class="heart">◆</span> <span class="red">GNARKILL</span> SAMURAI <span class="heart">◆</span></div>
         <div class="tag">UM GOLPE DECIDE TUDO</div>
       </div>
 
@@ -913,7 +1364,7 @@
       <div class="login-shade" aria-hidden="true"></div>
       <form class="login-window" id="loginForm" novalidate>
         <button type="button" id="btnLoginClose" aria-label="Voltar ao lobby">✕</button>
-        <div class="login-logo"><span class="heart">♡</span> <span class="red">GNARKILL</span> SAMURAI <span class="heart">♡</span></div>
+        <div class="login-logo"><span class="heart">◆</span> <span class="red">GNARKILL</span> SAMURAI <span class="heart">◆</span></div>
         <div class="login-sub">DUELO · UM GOLPE DECIDE TUDO</div>
         <div class="login-tabs" role="tablist" aria-label="Entrar ou criar conta">
           <button type="button" id="tabLogin" class="sel" role="tab" aria-selected="true">Entrar</button>
@@ -1071,7 +1522,7 @@ function makeFighter(isPlayer, charKey, x, z){
     weapon:WEAPONS[ch.weapon], weaponKey:ch.weapon,
     x:x, z:z, airY:0, vy:0, airborne:false, crouch:false,
     vx:0, vz:0, kx:0, kz:0, /* velocidade com inércia + empurrão (knockback) que decai */
-    buf:{}, bufferedLow:false, poseCur:null, legCurL:0, legCurR:0, moveAmt:0, crouchAmt:0, landT:0, leanCur:0, rollCur:0, trailAcc:0,
+    buf:{}, bufferedLow:false, poseCur:null, legCurL:0, legCurR:0, moveAmt:0, crouchAmt:0, landT:0, leanCur:0, rollCur:0, trailAcc:0, hoverAmt:0, hoverY:0, /* v53: levitação do Gnarkill (só visual) */
     state:'idle', stateT:0, /* idle|atk|guard|stagger|dead|thrown */
     atkType:'V', atkSpecial:false, atkThrows:false, fxAcc:0, atkHitDone:false, atkWhoosh:false, atkWhiffFx:false, guardHeld:false, guardPressT:-9999,
     atkKey:'1V', atkHeight:'mid', atkZone:'torso', atkLow:false, atkMove:null, atkDirX:1, atkDirZ:0, atkStep:0, atkWindMult:1, lastShunpoT:-9999,
@@ -1985,9 +2436,9 @@ function killFighter(f, how){
   f.state = 'dead'; f.deadT = 0; f.fallen = false;
   slowmoTarget = 0.18; slowmoT = 720; shake = 10; flashRed = 0.5;
   sfx('flesh'); soulPuff(f.x, 0.95, f.z, 1.55);
-  sparks(f.x, 1.0, f.z, '#ff8fab', 30, 3.4, { size:0.22, life:650 });
-  if (typeof impactBurst === 'function') impactBurst(f.x, 1.0, f.z, '#ff5d7e', 1.35);
-  if (typeof dustPuff === 'function') dustPuff(f.x, 0.18, f.z, '#e8b7c9', 14, 1.7);
+  sparks(f.x, 1.0, f.z, '#c04a34', 30, 3.4, { size:0.22, life:650 });
+  if (typeof impactBurst === 'function') impactBurst(f.x, 1.0, f.z, '#93331f', 1.35);
+  if (typeof dustPuff === 'function') dustPuff(f.x, 0.18, f.z, '#b98a6a', 14, 1.7);
   endRound(foe(f), how);
 }
 function resolveHit(att, def){
@@ -2104,7 +2555,7 @@ function resolveHit(att, def){
   hitstop(); def.combo = 0; def.bufferedAtk = null;
   sfx('flesh'); shake = Math.max(shake, att.charId === 'rei' ? 7 : 5);
   def.hitFlash = 160;
-  sparks(def.x, hy, def.z, '#ff8fab', 12, 2.2);
+  sparks(def.x, hy, def.z, '#c04a34', 12, 2.2);
   /* Rei super forte NÃO PARA: ferido no braço/perna no meio do próprio
      golpe, ele completa o corte mesmo assim (só perder a arma o interrompe) */
   var armored = def.charId === 'rei' && def.state === 'atk';
@@ -3853,12 +4304,12 @@ function talentChargeFx(f, tm, dt){
     var py = 0.18 + Math.random()*1.15;
     var tx = -Math.sin(a)*1.55, tz = Math.cos(a)*1.55;
     spawn(souls, px, py, pz,
-      ['#ff4d6d','#b388ff','#ff8fab','#ffd9a0'][Math.floor(Math.random()*4)], 1, 0.2, 0,
+      ['#c04a34','#b9974f','#ece0c4','#93331f'][Math.floor(Math.random()*4)], 1, 0.2, 0,
       { vx:tx + (cx-px)*1.35, vy:0.85 + Math.random()*0.75, vz:tz + (cz-pz)*1.35,
         jitter:0.14, life:620, size:0.31, alpha:0.9, drag:0.35, grav:-0.08,
         swirl:2.3, pull:1.15, centerX:cx, centerZ:cz, grow:0.35, spin:2.4, color2:'#ffffff' });
     if (Math.random() < 0.48){
-      starBurst(px, py, pz, '#ff8fab', 1, 0.35,
+      starBurst(px, py, pz, '#b9974f', 1, 0.35,
         { vx:tx*0.7, vy:0.7, vz:tz*0.7, jitter:0.12, life:540, size:0.2, drag:0.5, grav:0.02 });
     }
   }
@@ -3875,7 +4326,7 @@ function talentReleaseFx(f){
   soulPuff(x, y, z, 1.25);
   sparks(x, y, z, '#ff2e63', 30, 3.4,
     { dirX:f.atkDirX, dirZ:f.atkDirZ, spread:1.05, size:0.22, life:620, color2:'#b388ff' });
-  starBurst(x, y, z, '#ff8fab', 16, 2.5, { size:0.3, life:760 });
+  starBurst(x, y, z, '#b9974f', 16, 2.5, { size:0.3, life:760 });
   spawnGlow(x, y, z, '#ff2e63', 1.95, 430, 0.68);
   spawnRing(f.x, 0.05, f.z, '#ff4d6d', 2.55, 650, 0.62, 'ground');
   spawnRing(x, y, z, '#b388ff', 1.65, 520, 0.66, 'billboard');
@@ -5039,9 +5490,12 @@ function buildFighterMesh(f){
    - Carrega assíncrono depois da cena pronta; enquanto não
      chega (ou se falhar), o Gnarkill procedural é o fallback
      e nada trava login/lobby.
-   - Parado/andar/correr na luta: clips Idle/Walking/Running
-     do GLB com crossfade e timeScale casado com a velocidade
-     real do deslocamento (pé de apoio sem deslizar).
+   - v53: os clips Idle/Walking/Running do GLB NÃO mandam mais
+     no corpo. O Idle do Meshy torcia o Gnarkill como quem olha
+     para trás e ele não corre: parado e se movendo, quem dirige
+     os ossos é a pose desenhada do jogo em modo levitação baixa
+     (flutua, pende para a direção do deslize, pernas penduradas
+     sob o manto, olhar no rival). Velocidade/gameplay intactos.
    - Ataques (vertical/horizontal/agachado/combo de 3),
      aparo, especial Colheita de Almas, shunpo, terra nos
      olhos, ferimentos, queda/morte e idle do lobby: o mesmo
@@ -5057,7 +5511,7 @@ function buildFighterMesh(f){
    ============================================================ */
 var MESHY_SCALE = 1.14; /* 1,90 do GLB -> ~2,17 em pé; na guarda assentada lê igual aos outros */
 var meshyGltf = null, meshyLoadStarted = false;
-window.GnarkillMeshy = { status:'aguardando', triangles:13017, vertices:10347, attached:0 };
+window.GnarkillMeshy = { status:'aguardando', triangles:13017, vertices:10347, attached:0, clipWeight:0, hover:0 };
 
 function scheduleMeshyLoad(){
   if (meshyLoadStarted) return;
@@ -5078,9 +5532,9 @@ function loadMeshyModel(){
        na prática): o GLTFLoader do Three embutido lê como está,
        sem decoder extra — conferido no arquivo otimizado */
     new THREE.GLTFLoader().parse(bytes.buffer, '', function(gltf){
-      var names = {};
-      (gltf.animations || []).forEach(function(a){ names[a.name] = true; });
-      if (!names.Idle || !names.Walking || !names.Running) throw new Error('clips');
+      /* v53: clips do GLB são opcionais — a pose do jogo dirige o
+         modelo (levitação), então modelo sem Idle/Walking/Running
+         continua servindo em vez de cair no fallback */
       meshyGltf = gltf;
       window.GnarkillMeshy.status = 'pronto';
       maybeAttachMeshy(P); maybeAttachMeshy(E);
@@ -5173,15 +5627,15 @@ function maybeAttachMeshy(f){
   }
 }
 
-/* Quanto do corpo é procedural (1) x clip do GLB (0) */
+/* Quanto do corpo é procedural (1) x clip do GLB (0).
+   v53: sempre 1. O Idle do Meshy deixava o Gnarkill meio olhando
+   para trás e Walking/Running faziam ele correr — e ele levita.
+   Parado, deslizando, atacando, aparando, cego, ferido ou no
+   lobby: a pose desenhada do jogo dirige todos os ossos, com o
+   olhar no rival e a flutuação baixa do syncFighter. Os clips
+   ficam carregados com peso 0 (mixer não toca nos ossos). */
 function meshyProcTarget(f){
-  if (phase !== 'fight') return 1; /* lobby/intro/fim de round: pose desenhada */
-  if (f.state === 'atk' || f.state === 'guard' || f.state === 'stagger' ||
-      f.state === 'dead' || f.state === 'thrown') return 1;
-  if (f.dashT > 0 || f.airborne || f.crouch) return 1; /* shunpo/pulo/agachar */
-  if (f.blindT > 0) return 0.65; /* terra nos olhos: cabeça sacode */
-  if (f.armCrip || f.dropped || f.legCrip) return f.moving ? 0.5 : 0.75; /* ferimento lê no corpo */
-  return 0; /* parado/andar/correr: Idle/Walking/Running do GLB */
+  return 1;
 }
 
 var _mq1 = null, _mq2 = null, _mq3 = null, _mq4 = null, _mv1 = null, _mv2 = null, _mv3 = null, _mv4 = null, _me1 = null;
@@ -5250,6 +5704,7 @@ function syncMeshyFighter(f, pt, pose, atkPhase, now, rawDt){
   mz.proc += (target - mz.proc) * (dt > 0 ? 1 - Math.exp(-rate * dt) : 1);
   if (Math.abs(target - mz.proc) < 0.002) mz.proc = target;
   var proc = mz.proc, loco = 1 - proc;
+  if (f.isPlayer){ window.GnarkillMeshy.clipWeight = loco; window.GnarkillMeshy.hover = f.hoverAmt || 0; }
 
   /* clips do GLB: crossfade por velocidade e timeScale casado
      com o deslocamento (pé de apoio do Walking ~0,74 u/s e do
@@ -5348,9 +5803,11 @@ function syncMeshyFighter(f, pt, pose, atkPhase, now, rawDt){
     meshyAimBone(bones.LeftFoot, bones.LeftToeBase, d, gQ, proc);
   }
 
-  /* pé plantado: proporções do modelo são outras, então o
-     corpo assenta pelo dedo mais baixo (sem afundar nem
-     flutuar) quando a pose desenhada manda e está no chão */
+  /* Assentamento pelo dedo mais baixo: proporções do modelo são
+     outras, então o corpo assenta sem afundar. Na levitação
+     (v53) o alvo sobe junto com f.hoverY — a ponta do pé paira
+     baixo sobre o chão e acompanha a flutuação, em vez de o
+     assentamento cancelar o hover plantando o pé. */
   var liftTarget = 0;
   if (proc > 0.65 && !f.airborne && f.state !== 'dead' && !(pose.hop > 0.02)){
     mz.root.updateWorldMatrix(true, true);
@@ -5362,9 +5819,10 @@ function syncMeshyFighter(f, pt, pose, atkPhase, now, rawDt){
       g.worldToLocal(_mv1);
       if (_mv1.y < minToeY) minToeY = _mv1.y;
     });
+    var hoverClear = (f.hoverY || 0) * 0.72; /* dedo ~0,23 acima do chão no idle: levita baixo, mas lê */
     if (minToeY < Infinity)
-      liftTarget = Math.max(-0.07, Math.min(0.24,
-        mz.rootLift + (groundLocalY + 0.055) - minToeY));
+      liftTarget = Math.max(-0.07, Math.min(0.34,
+        mz.rootLift + (groundLocalY + 0.055 + hoverClear) - minToeY));
   }
   mz.rootLift += (liftTarget - mz.rootLift) * (dt > 0 ? 1 - Math.exp(-14 * dt) : 1);
   mz.root.position.y = mz.rootLift;
@@ -5792,12 +6250,33 @@ function syncFighter(f, now, rawDt){
   var landSquash = f.landT > 0 ? Math.sin((1 - f.landT/190) * Math.PI) * 0.07 : 0;
   var bob = (f.state === 'idle' && !f.airborne) ? Math.sin(now/460 + (f.isPlayer?0:2)) * 0.02 : 0;
   var guardDrop = f.state === 'dead' ? 0 : (f.charId === 'rei' ? 0 : 0.055); /* Rei ereto no tonbo; os outros assentados na guarda */
+  /* v53 — Gnarkill levita baixo: parado ele só flutua (sobe/desce
+     devagar, manto e penas acompanhando pelo tecido/pose), e ao se
+     mover ele não corre — desliza pendendo para a direção, pernas
+     penduradas sob o manto. Só leitura visual: velocidade, hitbox,
+     shunpo e rede intactos. Atacando/cambaleando/morto/agachado o
+     hover assenta para a coreografia ler plantada; na guarda fica
+     um resto de flutuação. Vale igual no modelo Meshy e no
+     fallback procedural. */
+  var hoverTarget = 0;
+  if (f.charId === 'gnarkill' && !f.airborne && !f.crouch && f.dashT <= 0){
+    if (f.state === 'idle') hoverTarget = 1;
+    else if (f.state === 'guard') hoverTarget = 0.45;
+  }
+  if (f.hoverAmt == null) f.hoverAmt = 0;
+  f.hoverAmt += (hoverTarget - f.hoverAmt) *
+    (rawDt > 0 ? 1 - Math.exp(-(hoverTarget > f.hoverAmt ? 5.5 : 10) * rawDt/1000) : 0);
+  if (Math.abs(hoverTarget - f.hoverAmt) < 0.002) f.hoverAmt = hoverTarget;
+  var hover = f.hoverAmt, hoverPh = f.isPlayer ? 0 : 2.1;
+  f.hoverY = hover * (0.25 + Math.sin(now/620 + hoverPh) * 0.045
+    + (f.moving ? Math.sin(now/330 + hoverPh) * 0.018 * f.moveAmt : 0));
   /* Tai sabaki: o corpo sai da linha de lado sem mudar a hitbox */
   var sideOff = (f.state === 'atk' || f.state === 'guard' || !f.moving) ? (pose.side || 0) : 0;
   var walkBob = (f.moving && !f.airborne && f.state === 'idle')
-    ? Math.abs(Math.cos(f.walkPhase)) * 0.075 * f.moveAmt : 0; /* sobe e desce a cada passo longo */
+    ? Math.abs(Math.cos(f.walkPhase)) * 0.075 * f.moveAmt * (1 - hover) : 0; /* passo longo; levitando, sem quique de passo */
   g.position.set(f.x + Math.cos(f.yaw) * sideOff,
-    f.airY + (pose.hop || 0) - f.crouchAmt * 0.24 - (pose.drop || 0) * 0.55 - landSquash - guardDrop + bob + walkBob,
+    f.airY + (pose.hop || 0) - f.crouchAmt * 0.24 - (pose.drop || 0) * 0.55 - landSquash - guardDrop
+      + bob * (1 - hover) + walkBob + f.hoverY,
     f.z - Math.sin(f.yaw) * sideOff);
   var targetYaw = f.dashT > 0
     ? Math.atan2(f.dashVX, f.dashVZ) /* no shunpo o corpo aponta pra onde some */
@@ -5816,20 +6295,23 @@ function syncFighter(f, now, rawDt){
   if (f.moving && spdNow > 0.4 && f.state === 'idle' && f.dashT <= 0){
     var moveYaw = Math.atan2(f.vx, f.vz);
     var md = ((moveYaw - f.yaw + Math.PI*3) % (Math.PI*2)) - Math.PI;
-    moveTwist = Math.max(-1.05, Math.min(1.05, md)) * 0.55 * f.moveAmt;
+    /* levitando ele não gira o quadril para o passo: encara o rival
+       e quem mostra a direção é o corpo pendendo (lean/roll abaixo) */
+    moveTwist = Math.max(-1.05, Math.min(1.05, md)) * 0.55 * f.moveAmt * (1 - 0.72 * hover);
   }
   if (f.moveTwistCur == null) f.moveTwistCur = 0;
   f.moveTwistCur += (moveTwist - f.moveTwistCur) * (rawDt > 0 ? 1 - Math.exp(-7 * rawDt/1000) : 0);
   var twistAmp = f.state === 'atk' ? (f.atkType === 'S' ? 1.34 : 1.18) : 1;
   if (pt.hips){
     pt.hips.rotation.y = (pose.twist || 0) * 0.38 * twistAmp + f.moveTwistCur;
-    pt.hips.rotation.z = (f.moving && !f.airborne && f.state === 'idle')
-      ? Math.sin(f.walkPhase) * 0.12 * f.moveAmt : 0; /* balanço do quadril no passo longo */
-    pt.hips.rotation.x = (f.state === 'atk' ? (pose.lean || 0) * 0.3 : 0);
+    pt.hips.rotation.z = ((f.moving && !f.airborne && f.state === 'idle')
+      ? Math.sin(f.walkPhase) * 0.12 * f.moveAmt * (1 - hover) : 0)
+      - f.rollCur * 0.45 * hover; /* quadril pende junto no deslize */
+    pt.hips.rotation.x = (f.state === 'atk' ? (pose.lean || 0) * 0.3 : f.leanCur * 0.4 * hover);
   }
   if (pt.torsoG){
     pt.torsoG.rotation.y = (pose.twist || 0) * 0.85 * twistAmp + f.moveTwistCur * 0.35
-      - ((f.moving && f.state === 'idle') ? Math.sin(f.walkPhase) * 0.16 * f.moveAmt : 0);
+      - ((f.moving && f.state === 'idle') ? Math.sin(f.walkPhase) * 0.16 * f.moveAmt * (1 - hover) : 0);
   }
   var pitch = 0;
   if (f.state === 'dead'){ var fp = Math.min(1, f.deadT/550); pitch = -(1-Math.pow(1-fp,2)) * 1.5; }
@@ -5838,8 +6320,12 @@ function syncFighter(f, now, rawDt){
   var fwdX = Math.sin(f.yaw), fwdZ = Math.cos(f.yaw);
   var velF = f.vx * fwdX + f.vz * fwdZ;
   var velS = f.vx * fwdZ - f.vz * fwdX;
-  var leanT = Math.max(-0.18, Math.min(f.dashT > 0 ? 0.46 : 0.3, velF * 0.085)); /* corpo inclinando no avanço */
-  var rollT = Math.max(f.dashT > 0 ? -0.32 : -0.24, Math.min(f.dashT > 0 ? 0.32 : 0.24, -velS * 0.07));
+  /* levitando, a inclinação é o movimento: pende bem mais para a
+     frente/lado do deslize (sem pernas correndo para contar) */
+  var leanT = Math.max(-0.18 - 0.2*hover, Math.min(f.dashT > 0 ? 0.46 : 0.3 + 0.14*hover,
+    velF * (0.085 + 0.065*hover))); /* corpo inclinando no avanço */
+  var rollT = Math.max(f.dashT > 0 ? -0.32 : -0.24 - 0.2*hover,
+    Math.min(f.dashT > 0 ? 0.32 : 0.24 + 0.2*hover, -velS * (0.07 + 0.065*hover)));
   var lk = rawDt > 0 ? 1 - Math.exp(-6 * rawDt/1000) : 0;
   f.leanCur += (leanT - f.leanCur) * lk;
   f.rollCur += (rollT - f.rollCur) * lk;
@@ -5866,14 +6352,23 @@ function syncFighter(f, now, rawDt){
   else if (f.crouch){ legLT = 0.88; legRT = -0.78; } /* agachar em afundo: pernas abertas e claras */
   else if (f.legCrip){ legLT = 0.25; legRT = sw * 0.4; }
   else { legLT = sw; legRT = -sw; }
+  if (hover > 0.01 && !f.airborne && !f.crouch){
+    /* pernas penduradas sob o manto: joelho mole, ponta para baixo,
+       arrastando um fio atrás da direção do deslize e balançando
+       devagar com a flutuação — nada de passada de corrida */
+    var trail = Math.max(-0.34, Math.min(0.34, velF * 0.075));
+    var dangleSway = Math.sin(now/680 + hoverPh) * 0.055;
+    legLT = lerp(legLT, 0.16 - trail + dangleSway, hover);
+    legRT = lerp(legRT, -0.10 - trail - dangleSway, hover);
+  }
   var legK = rawDt > 0 ? 1 - Math.exp(-13 * rawDt/1000) : 0;
   f.legCurL += (legLT - f.legCurL) * legK;
   f.legCurR += (legRT - f.legCurR) * legK;
   pt.legL.rotation.x = f.legCurL;
   pt.legR.rotation.x = f.legCurR;
   /* Pernas levemente abertas: vão de luz entre elas em qualquer pose */
-  pt.legL.rotation.z = 0.055 + (f.crouch ? 0.05 : 0);
-  pt.legR.rotation.z = -0.055 - (f.crouch ? 0.05 : 0);
+  pt.legL.rotation.z = 0.055 + (f.crouch ? 0.05 : 0) - velS * 0.03 * hover;
+  pt.legR.rotation.z = -0.055 - (f.crouch ? 0.05 : 0) - velS * 0.03 * hover;
   /* Joelho dobra na perna que avança, no agachar, no ar e na base do golpe */
   var kneeLT, kneeRT;
   if (f.airborne){ kneeLT = 1.0; kneeRT = 0.42; }
@@ -5884,6 +6379,10 @@ function syncFighter(f, now, rawDt){
     kneeLT = 0.06 + Math.max(0, -Math.cos(f.walkPhase)) * (0.62 + 1.05 * f.moveAmt);
     kneeRT = 0.06 + Math.max(0, Math.cos(f.walkPhase)) * (0.62 + 1.05 * f.moveAmt);
   } else { kneeLT = 0.08 + guardDrop * 1.6; kneeRT = 0.08 + guardDrop * 1.6; }
+  if (hover > 0.01 && !f.airborne && !f.crouch){
+    kneeLT = lerp(kneeLT, 0.62, hover);
+    kneeRT = lerp(kneeRT, f.legCrip ? 0.28 : 0.84, hover); /* perna aleijada pende mais reta */
+  }
   if (f.kneeCurL == null){ f.kneeCurL = kneeLT; f.kneeCurR = kneeRT; }
   var kneeK = rawDt > 0 ? 1 - Math.exp(-15 * rawDt/1000) : 0;
   f.kneeCurL += (kneeLT - f.kneeCurL) * kneeK;
@@ -5893,17 +6392,26 @@ function syncFighter(f, now, rawDt){
   /* Pé acompanha o chão: calcanhar no apoio, ponta empurrando na saída */
   if (pt.footL && pt.footR){
     var footBase = f.airborne ? 0.55 : f.crouch ? -0.5 : 0;
-    pt.footL.rotation.x = footBase - f.legCurL * 0.55 - f.kneeCurL * 0.45
-      + (f.moving && !f.airborne ? Math.max(0, Math.sin(f.walkPhase)) * 0.58 * f.moveAmt : 0);
-    pt.footR.rotation.x = footBase - f.legCurR * 0.55 - f.kneeCurR * 0.45
-      + (f.moving && !f.airborne ? Math.max(0, -Math.sin(f.walkPhase)) * 0.58 * f.moveAmt : 0);
+    pt.footL.rotation.x = footBase - f.legCurL * 0.55 - f.kneeCurL * 0.45 + hover * 0.6
+      + (f.moving && !f.airborne ? Math.max(0, Math.sin(f.walkPhase)) * 0.58 * f.moveAmt * (1 - hover) : 0);
+    pt.footR.rotation.x = footBase - f.legCurR * 0.55 - f.kneeCurR * 0.45 + hover * 0.6
+      + (f.moving && !f.airborne ? Math.max(0, -Math.sin(f.walkPhase)) * 0.58 * f.moveAmt * (1 - hover) : 0);
   }
   /* Poeirinha 2D no passo e na aterrissagem: o chão confirma o movimento */
-  if (phase === 'fight' && !f.airborne && f.moving && f.moveAmt > 0.55){
+  if (phase === 'fight' && !f.airborne && f.moving && f.moveAmt > 0.55 && hover < 0.5){
     var stepSign = Math.sin(f.walkPhase) > 0 ? 1 : -1;
     if (f._stepSign != null && stepSign !== f._stepSign)
       dustPuff(f.x, 0.07, f.z, '#e8c9a8', 4, 0.65);
     f._stepSign = stepSign;
+  }
+  if (phase === 'fight' && hover > 0.7 && !f.airborne){
+    /* sem pé no chão, quem denuncia o deslize é a poeira soprada
+       de leve sob o manto (e a sombra deslizando junto) */
+    f._hoverFxT = (f._hoverFxT || 0) + rawDt;
+    if (f._hoverFxT > (f.moving ? 430 : 950)){
+      f._hoverFxT = 0;
+      dustPuff(f.x, 0.05, f.z, '#9a8a72', f.moving ? 3 : 2, 0.38);
+    }
   }
   if (f._wasAir && !f.airborne && phase === 'fight'){
     dustPuff(f.x, 0.08, f.z, '#e8c9a8', 11, 1.25);
@@ -5929,7 +6437,7 @@ function syncFighter(f, now, rawDt){
               (1 + 0.12*f.shunpoAmt) * (1 - sq*0.55));
   var shProg = f.dashT > 0 ? 1 - Math.max(0, f.dashT) / SHUNPO_TIME : 1;
   g.visible = !(phase === 'fight' && f.dashT > 0 && shProg > 0.16 && shProg < 0.86);
-  pt.armS.rotation.x = pose.arm + ((f.moving && f.state === 'idle' && !f.airborne) ? sw * 0.5 : 0)
+  pt.armS.rotation.x = pose.arm + ((f.moving && f.state === 'idle' && !f.airborne) ? sw * 0.5 * (1 - hover) : 0)
     + (f.state === 'stagger' ? Math.sin(now/70) * 0.22 : 0);
   pt.armS.rotation.z = (pose.armZ || 0) + (pose.twist || 0) * 0.1;
   pt.swordYaw.rotation.y = pose.yaw;
@@ -5939,12 +6447,17 @@ function syncFighter(f, now, rawDt){
     : f.state === 'atk' || f.state === 'guard' || f.state === 'stagger' || f.state === 'thrown' || !f.moving
     ? (pose.armB || 0) + (f.state === 'stagger' ? Math.sin(now/70 + 2) * 0.3 : 0)
     : -sw * 1.18 - 0.22; /* braço livre balança contra a perna do mesmo lado, bem visível */
+  if (hover > 0.01 && f.state === 'idle' && !f.airborne)
+    /* mão livre solta atrás do deslize, balançando com a flutuação */
+    pt.armB.rotation.x = lerp(pt.armB.rotation.x,
+      (pose.armB || 0) + velF * 0.05 + Math.sin(now/760 + hoverPh) * 0.07, hover);
   pt.armB.rotation.z = (f.armCrip || f.dropped) ? 0.55 : (pose.armBZ !== undefined ? pose.armBZ : 0.12);
   /* Cotovelos da forma: recolhidos no furikaburi, esticados no kiri,
      hikite na mão livre — andando, balanço natural */
   var elbowT = inForm || f.state === 'stagger' ? (pose.elbow || 0) : -0.42 - f.moveAmt * 0.18;
   var elbowBT = inForm || f.state === 'stagger' ? (pose.elbowB || 0)
-              : f.moving ? -0.3 - Math.max(0, sw) * 0.65 : -0.34;
+              : f.moving ? -0.3 - Math.max(0, sw) * 0.65 * (1 - hover) : -0.34;
+  if (hover > 0.01 && f.state === 'idle') elbowBT = lerp(elbowBT, pose.elbowB || 0, hover);
   if (f.elbowCur == null){ f.elbowCur = elbowT; f.elbowBCur = elbowBT; }
   var elbowK = rawDt > 0 ? 1 - Math.exp(-(atkPhase === 'active' ? 34 : 14) * rawDt/1000) : 0;
   f.elbowCur += (elbowT - f.elbowCur) * elbowK;
@@ -6084,9 +6597,9 @@ function syncFighter(f, now, rawDt){
   }
   if (pt.shadowBlob){
     pt.shadowBlob.position.set(f.x, 0.026, f.z);
-    var shadowScale = Math.max(0.55, 1 - f.airY*0.17);
+    var shadowScale = Math.max(0.55, 1 - f.airY*0.17 - (f.hoverY || 0)*0.55);
     pt.shadowBlob.scale.set(shadowScale * 1.18, shadowScale * 0.82, 1); /* elipse chapada de desenho */
-    pt.shadowBlob.material.opacity = Math.max(0.1, 0.3 - f.airY*0.07) * (f.dashT > 0 ? 0.45 : 1);
+    pt.shadowBlob.material.opacity = Math.max(0.1, 0.3 - f.airY*0.07 - (f.hoverY || 0)*0.32) * (f.dashT > 0 ? 0.45 : 1);
   }
   if (pt.aura){
     pt.aura.position.set(f.x, 0.038, f.z);
@@ -6279,61 +6792,122 @@ function makeSpecialMesh(kind){
 }
 
 /* ---------- Cenário externo translúcido na borda ----------
-   As cerejeiras, o torii, as lápides, as lanternas e as florzinhas
-   ficam num anel logo fora da arena. Quando o Gnarkill anda até o
-   canto do mapa, a câmera vai parar atrás desse anel e a copa das
-   árvores, bem na altura da câmera, escondia a arena e os
-   personagens. Correção: ao chegar perto da borda, TODOS os objetos
-   externos do mapa ficam com apenas 10% de visibilidade de uma vez —
+   Cerejeiras/pinheiros, torii, lápides, lanternas, flores, pedras,
+   bambu e vegetação ficam num anel logo fora da arena. Quando a luta
+   vai para a borda/canto, a câmera para atrás desse anel e a copa
+   das árvores, bem na altura da câmera, escondia arena e lutadores.
+   Correção (aprovada: 10% de visibilidade, tudo junto): perto da
+   borda TODOS os objetos externos desvanecem até 10% de uma vez —
    sem depender de qual árvore está na linha da câmera — e voltam ao
-   normal ao sair do canto. É um jogo de precisão: no canto, a arena
-   e os lutadores têm que estar totalmente claros. */
+   normal ao sair. É jogo de precisão: no canto, arena e lutadores
+   totalmente claros.
+
+   v53 — lapidação do bug "às vezes a árvore não some":
+   1) O gatilho era só o raio do jogador (6,4→7,8). Mas quem entra
+      no anel primeiro é a CÂMERA, ~4,7 atrás dele: com o lutador a
+      5,5 do centro recuando, a câmera já estava dentro das árvores
+      (raio ~10) com o cenário ainda opaco tampando a luta. Agora o
+      alvo considera também o raio da câmera (10,4→11,9).
+   2) Registro à prova de esquecimento: guarda as raízes e revarre
+      de tempos em tempos — filho adicionado depois, Points/Line e
+      material em array entram também; material já clonado não é
+      clonado de novo (a base de opacidade nunca é relida de um
+      material já desvanecido, que era um caminho para travar).
+   3) depthWrite original é guardado e restaurado (brilhos aditivos
+      não passam a escrever profundidade ao voltar do fade) e a
+      sombra projetada do cenário some junto no ghost (árvore a 10%
+      não pode projetar sombra cheia sobre a arena).
+   4) Nada de retorno antecipado que pule material recém-registrado:
+      aplica sempre que o fade muda ou a lista cresce. */
 var externalMats = []; /* materiais de todo o cenário externo: desvanecem juntos */
+var externalRoots = []; /* raízes registradas: revarridas p/ filho tardio não escapar */
+var externalObjs = []; /* objetos com sombra p/ desligar no ghost */
 var externalSeenSrc = [], externalSeenClone = []; /* material compartilhado vira um clone só */
 var sceneryFade = 1; /* opacidade atual do cenário externo: 1 = normal, 0.1 = no canto */
+window.SceneryFade = { fade:1, target:1, mats:0, roots:0 };
 function registerExternalProp(obj){
+  if (!obj) return obj;
+  if (externalRoots.indexOf(obj) < 0) externalRoots.push(obj);
   obj.traverse(function(o){
-    if (!o.isMesh && !o.isSprite) return;
-    var idx = externalSeenSrc.indexOf(o.material);
-    if (idx < 0){
-      var cl = o.material.clone(); /* clone: desvanece sem afetar quem não é cenário externo */
-      /* transparente desde o nascimento, com a opacidade mandando:
-         alternar a flag no meio da luta pode não entrar no passe de
-         transparência a tempo e a árvore continua tampando a tela */
-      cl.transparent = true;
-      externalSeenSrc.push(o.material);
-      externalSeenClone.push(cl);
-      externalMats.push({ mat:cl, base:(cl.opacity == null ? 1 : cl.opacity) });
-      idx = externalSeenClone.length - 1;
-    }
-    o.material = externalSeenClone[idx];
+    if (!o.isMesh && !o.isSprite && !o.isPoints && !o.isLine) return;
+    if (o.userData._extFade) return; /* já registrado: nunca reclonar */
+    o.userData._extFade = true;
+    o.frustumCulled = false; /* instância espalhada pelo anel não some por bounding sphere da origem */
+    externalObjs.push({ obj:o, cast:!!o.castShadow });
+    var mats = Array.isArray(o.material) ? o.material : [o.material];
+    var cloned = mats.map(function(src){
+      if (!src) return src;
+      if (src.userData && src.userData._extClone) return src;
+      var idx = externalSeenSrc.indexOf(src);
+      if (idx < 0){
+        var cl = src.clone(); /* clone: desvanece sem afetar quem não é cenário externo */
+        /* transparente desde o nascimento, com a opacidade mandando:
+           alternar a flag no meio da luta pode não entrar no passe de
+           transparência a tempo e a árvore continua tampando a tela */
+        cl.transparent = true;
+        cl.userData._extClone = true;
+        externalSeenSrc.push(src);
+        externalSeenClone.push(cl);
+        externalMats.push({ mat:cl,
+          base:(cl.opacity == null ? 1 : cl.opacity),
+          depthWrite: cl.depthWrite !== false });
+        idx = externalSeenClone.length - 1;
+      }
+      return externalSeenClone[idx];
+    });
+    o.material = Array.isArray(o.material) ? cloned : cloned[0];
   });
+  window.SceneryFade.mats = externalMats.length;
+  window.SceneryFade.roots = externalRoots.length;
+  return obj;
 }
 function updateExternalFade(rawDt){
   if (!externalMats.length) return;
-  /* Distância do Gnarkill ao centro: a arena vai até ARENA_R (8.6).
-     Começa a desvanecer a 6.4 — quando a câmera, atrás dele, entra no
-     anel das árvores — e chega aos 10% de visibilidade a 7.8, antes
-     de encostar no canto, para a vista já estar livre ao chegar lá. */
+  /* revarredura barata (2x/s): qualquer filho tardio de uma raiz
+     externa entra no fade em vez de ficar opaco no canto */
+  updateExternalFade._scanT = (updateExternalFade._scanT || 0) + Math.max(0, rawDt);
+  if (updateExternalFade._scanT > 500){
+    updateExternalFade._scanT = 0;
+    for (var ri=0; ri<externalRoots.length; ri++) registerExternalProp(externalRoots[ri]);
+  }
+  /* Gatilho duplo: raio do jogador (arena até ARENA_R 8,6; começa
+     6,4, 10% a 7,8) OU raio da câmera entrando no anel das árvores
+     (começa 10,4, 10% a 11,9) — o que vier primeiro. Na vitrine do
+     lobby a câmera é de lado e perto do centro: sem fade. */
   var pr = Math.sqrt(P.x*P.x + P.z*P.z);
-  var t = Math.max(0, Math.min(1, (pr - 6.4) / 1.4));
+  var tp = Math.max(0, Math.min(1, (pr - 6.4) / 1.4));
+  var cr = camera ? Math.sqrt(camera.position.x*camera.position.x +
+                              camera.position.z*camera.position.z) : 0;
+  var tc = phase === 'attract' ? 0
+    : Math.max(0, Math.min(1, (cr - 10.4) / 1.5));
+  var t = Math.max(tp, tc);
   t = t * t * (3 - 2 * t); /* suaviza a entrada e a saída da transparência */
-  var target = 1 - 0.9 * t; /* 1 no centro da arena, 0.1 (10% visível) no canto do mapa */
+  var target = 1 - 0.9 * t; /* 1 no centro, 0.1 (10% visível) na borda/canto */
+  window.SceneryFade.target = target;
   if (rawDt > 0){
     /* desvanece rápido (a luta não pode esperar), volta devagar (sem piscar) */
     var rate = target < sceneryFade ? 9 : 4.5;
     sceneryFade += (target - sceneryFade) * (1 - Math.exp(-rate * rawDt/1000));
     if (Math.abs(sceneryFade - target) < 0.005) sceneryFade = target;
   } else sceneryFade = target;
-  if (sceneryFade === target && updateExternalFade._applied === target) return;
+  window.SceneryFade.fade = sceneryFade;
+  if (updateExternalFade._applied === sceneryFade &&
+      updateExternalFade._appliedCount === externalMats.length) return;
   updateExternalFade._applied = sceneryFade;
+  updateExternalFade._appliedCount = externalMats.length;
   var ghost = sceneryFade < 0.999;
   for (var i=0;i<externalMats.length;i++){
     var m = externalMats[i];
     /* translúcido não escreve profundidade: o que está atrás dele
-       (arena, lutadores, outras árvores) aparece através */
-    m.mat.depthWrite = !ghost;
+       (arena, lutadores, outras árvores) aparece através; de volta
+       ao normal, restaura o depthWrite de nascimento de cada um */
+    m.mat.depthWrite = ghost ? false : m.depthWrite;
     m.mat.opacity = m.base * sceneryFade;
+  }
+  if (updateExternalFade._ghost !== ghost){
+    updateExternalFade._ghost = ghost;
+    for (var oi=0; oi<externalObjs.length; oi++)
+      externalObjs[oi].obj.castShadow = ghost ? false : externalObjs[oi].cast;
   }
 }
 
@@ -6500,6 +7074,17 @@ function render3D(rawDt){
     render3D._blind = blindShow;
     blindEl.style.display = blindShow ? 'block' : 'none';
   }
+  if (blindShow){
+    /* v53: cobre ~90% opaco do primeiro ao penúltimo instante;
+       só nos últimos 420ms a lama clareia, avisando que a visão volta.
+       Local de quem foi cegado (P.blindT já vem sincronizado no
+       online) — protocolo e duração intactos. */
+    var blindOp = Math.round(Math.min(1, P.blindT / 420) * 50) / 50;
+    if (render3D._blindOp !== blindOp){
+      render3D._blindOp = blindOp;
+      blindEl.style.opacity = blindOp;
+    }
+  }
   /* recarga vive no botão-ícone; o painel de texto aposentou */
   var fsShow = (phase === 'fight' || phase === 'intro' || phase === 'roundEnd' || phase === 'paused' || immersive);
   if (render3D._fsShow !== fsShow){
@@ -6509,7 +7094,7 @@ function render3D(rawDt){
   var flashA = flashRed > 0 ? Math.round(flashRed * 32) / 100 : 0;
   if (render3D._flashA !== flashA){
     render3D._flashA = flashA;
-    flashEl.style.background = 'rgba(255,110,160,' + flashA + ')';
+    flashEl.style.background = 'rgba(179,64,46,' + flashA + ')';
   }
   renderer.render(scene, camera);
 }
@@ -6525,7 +7110,7 @@ function initGL(){
   renderer.shadowMap.type = THREE.PCFShadowMap; /* sombra projetada dura, de desenho */
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22; /* pastel luminoso; as faixas continuam chapadas */
+  renderer.toneMappingExposure = 1.14; /* fim de tarde sóbrio; as faixas continuam chapadas */
   glBox.appendChild(renderer.domElement);
   /* Se o aparelho perder o contexto WebGL (ex.: ao trocar de app),
      pede a restauração em vez de deixar a arena congelada no último frame */
@@ -6542,36 +7127,40 @@ function initGL(){
   });
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xffc9dd);
-  scene.fog = new THREE.Fog(0xe6c3e4, 31, 86);
+  /* v53 — tema Sekiro/Onimusha: campo de duelo japonês sóbrio no
+     fim da tarde, névoa leve, vegetação e pedra gasta. A leitura
+     chibi e o orçamento de instancing da v50 ficam; muda a paleta
+     e entra vegetação/pedra nova no anel externo (tudo no fade). */
+  scene.background = new THREE.Color(0x8fa3a0);
+  scene.fog = new THREE.Fog(0xa8b3a4, 23, 74); /* névoa leve de fim de tarde */
   camera = new THREE.PerspectiveCamera(55, 16/9, 0.1, 220);
   camPos = new THREE.Vector3(-8.4, 2.5, 0.6);
   camLook = new THREE.Vector3(0, 1.0, 0);
 
-  /* Céu de fim de tarde: azul no topo, lavanda no meio, rosa e
-     dourado no horizonte, com brilho do sol e estrelinhas surgindo */
+  /* Céu de fim de tarde sóbrio: índigo-ardósia no topo, cinza
+     esverdeado no meio, âmbar gasto no horizonte */
   var skyCanvas = document.createElement('canvas'); skyCanvas.width = 2048; skyCanvas.height = 1024;
   var skyCtx = skyCanvas.getContext('2d');
   skyCtx.scale(2, 2);
   /* Faixas horizontais chapadas, como fundo pintado de desenho animado:
      cada faixa é uma cor só, com a fronteira bem marcada */
-  var skyBands = [[0,'#3f9be0'],[150,'#63aee8'],[238,'#8fb4ec'],[312,'#b49ae6'],
-                  [372,'#e79bd2'],[420,'#ff9fc6'],[462,'#ffc48f'],[492,'#ffe3ba']];
+  var skyBands = [[0,'#2e3d4e'],[150,'#44586a'],[238,'#63798a'],[312,'#8a9a96'],
+                  [372,'#b3a88f'],[420,'#d9b183'],[462,'#eec493'],[492,'#f7ddae']];
   skyBands.forEach(function(b, bi){
     skyCtx.fillStyle = b[1];
     skyCtx.fillRect(0, b[0], 1024, (bi + 1 < skyBands.length ? skyBands[bi+1][0] : 512) - b[0]);
   });
   /* Sol desenhado: disco chapado com aro de tinta e halo em anéis */
-  skyCtx.fillStyle = 'rgba(255,214,170,.5)';
+  skyCtx.fillStyle = 'rgba(255,196,130,.42)';
   skyCtx.beginPath(); skyCtx.arc(735, 352, 118, 0, 6.283); skyCtx.fill();
-  skyCtx.fillStyle = 'rgba(255,232,196,.75)';
+  skyCtx.fillStyle = 'rgba(255,220,170,.66)';
   skyCtx.beginPath(); skyCtx.arc(735, 352, 82, 0, 6.283); skyCtx.fill();
-  skyCtx.fillStyle = '#fff6d6';
+  skyCtx.fillStyle = '#ffedc4';
   skyCtx.beginPath(); skyCtx.arc(735, 352, 54, 0, 6.283); skyCtx.fill();
-  skyCtx.strokeStyle = 'rgba(43,27,61,.55)'; skyCtx.lineWidth = 5;
+  skyCtx.strokeStyle = 'rgba(52,44,34,.5)'; skyCtx.lineWidth = 4;
   skyCtx.beginPath(); skyCtx.arc(735, 352, 54, 0, 6.283); skyCtx.stroke();
   skyCtx.fillStyle = 'rgba(255,255,255,.85)';
-  for (var ssi=0; ssi<150; ssi++){
+  for (var ssi=0; ssi<70; ssi++){
     var ssx = Math.random()*1024, ssy = Math.random()*215;
     var ssr = Math.random()*1.7 + 0.45;
     skyCtx.globalAlpha = 0.25 + Math.random()*0.65;
@@ -6584,8 +7173,8 @@ function initGL(){
     new THREE.MeshBasicMaterial({ map:skyTex, side:THREE.BackSide, fog:false }));
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight(0xd9ecff, 0x8a6aa8, 0.85));
-  var moonLight = new THREE.DirectionalLight(0xffdfae, 2.05);
+  scene.add(new THREE.HemisphereLight(0xc4d6d2, 0x46523f, 0.82));
+  var moonLight = new THREE.DirectionalLight(0xffc98a, 2.0); /* sol baixo, quente */
   moonLight.position.set(10, 15, 6);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(window.innerWidth < 760 ? 768 : 1024,
@@ -6596,10 +7185,10 @@ function initGL(){
   moonLight.shadow.bias = -0.00035;
   moonLight.shadow.normalBias = 0.025;
   scene.add(moonLight);
-  var rim = new THREE.DirectionalLight(0xff8fab, 0.75);
+  var rim = new THREE.DirectionalLight(0xc96f52, 0.62); /* contraluz avermelhado gasto */
   rim.position.set(-7, 5, -11);
   scene.add(rim);
-  var fill = new THREE.DirectionalLight(0xa8d8ff, 0.34);
+  var fill = new THREE.DirectionalLight(0x9fb8c4, 0.32);
   fill.position.set(-9, 7, 9);
   scene.add(fill);
 
@@ -6626,25 +7215,25 @@ function initGL(){
     return tex;
   }
   var groundTex = canvasTexture(1024, function(g, size){
-    g.fillStyle = '#6fd3a2'; g.fillRect(0, 0, size, size);
+    g.fillStyle = '#4d6b4a'; g.fillRect(0, 0, size, size); /* musgo fechado */
     /* Manchas de cor chapada com borda marcada, fundo de desenho */
     for (var i=0;i<200;i++){
       var x = Math.random()*size, y = Math.random()*size, r = 14 + Math.random()*52;
-      g.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,.15)' : (i % 3 === 1 ? 'rgba(31,122,104,.22)' : 'rgba(255,183,213,.2)');
+      g.fillStyle = i % 3 === 0 ? 'rgba(214,224,178,.13)' : (i % 3 === 1 ? 'rgba(28,52,34,.3)' : 'rgba(112,96,58,.2)');
       g.beginPath(); g.ellipse(x, y, r, r*0.62, Math.random()*3.14, 0, 6.283); g.fill();
     }
     g.lineCap = 'round';
     for (var gi=0;gi<2600;gi++){
       var gx = Math.random()*size, gy = Math.random()*size;
-      g.strokeStyle = gi % 4 === 0 ? 'rgba(255,255,255,.42)' : 'rgba(23,102,86,.46)';
+      g.strokeStyle = gi % 4 === 0 ? 'rgba(196,214,150,.4)' : 'rgba(24,48,30,.5)';
       g.lineWidth = 1.1;
       g.beginPath(); g.moveTo(gx, gy);
       g.quadraticCurveTo(gx + (Math.random()-0.5)*5, gy - 5 - Math.random()*6,
                          gx + (Math.random()-0.5)*8, gy - 8 - Math.random()*8);
       g.stroke();
     }
-    var flowerCols = ['#ffffff','#ffd9e8','#fff3c9','#e6dcff'];
-    for (var fi2=0;fi2<150;fi2++){
+    var flowerCols = ['#e8e4d2','#d9c9a8','#c9a0a8','#f2ead2'];
+    for (var fi2=0;fi2<80;fi2++){
       g.fillStyle = flowerCols[fi2 % flowerCols.length];
       g.globalAlpha = 0.55 + Math.random()*0.4;
       g.beginPath(); g.arc(Math.random()*size, Math.random()*size, 1.4 + Math.random()*2.1, 0, 6.283); g.fill();
@@ -6658,15 +7247,15 @@ function initGL(){
   var arenaTex = canvasTexture(1024, function(g, size){
     var c = size/2;
     /* Pedra em anéis de cor chapada, do centro pra borda */
-    [['#ffb894',512],['#ffcfae',430],['#ffe3c2',320],['#fff3dc',190]].forEach(function(ring){
+    [['#8d8574',512],['#9c937e',430],['#aaa086',320],['#b8ad94',190]].forEach(function(ring){
       g.fillStyle = ring[0];
       g.beginPath(); g.arc(c, c, ring[1], 0, 6.283); g.fill();
     });
-    g.fillStyle = '#ffb894';
+    g.fillStyle = '#8d8574';
     g.fillRect(0, 0, size, 6); g.fillRect(0, size-6, size, 6);
     g.fillRect(0, 0, 6, size); g.fillRect(size-6, 0, 6, size);
     /* Juntas das pedras: traço grosso de tinta, igual ao resto */
-    g.strokeStyle = 'rgba(70,48,79,.38)'; g.lineWidth = 5;
+    g.strokeStyle = 'rgba(44,48,38,.5)'; g.lineWidth = 5; /* junta escura com musgo */
     [118, 205, 292, 379, 466].forEach(function(r){
       g.beginPath(); g.arc(c, c, r, 0, 6.283); g.stroke();
     });
@@ -6680,7 +7269,7 @@ function initGL(){
     /* Manchinhas e pétalas caídas sobre a pedra */
     for (var pi2=0;pi2<900;pi2++){
       var pa2 = Math.random()*6.283, pr2 = Math.sqrt(Math.random())*492;
-      g.fillStyle = pi2 % 3 === 0 ? 'rgba(255,93,126,.28)' : 'rgba(176,104,86,.2)';
+      g.fillStyle = pi2 % 3 === 0 ? 'rgba(201,138,154,.3)' : (pi2 % 3 === 1 ? 'rgba(74,96,58,.32)' : 'rgba(96,84,62,.26)');
       g.beginPath();
       g.ellipse(c + Math.cos(pa2)*pr2, c + Math.sin(pa2)*pr2,
                 2 + Math.random()*6, 1.2 + Math.random()*3, Math.random()*3.14, 0, 6.283);
@@ -6691,13 +7280,13 @@ function initGL(){
       g.strokeStyle = color; g.lineWidth = width;
       g.beginPath(); g.arc(c, c, r, 0, 6.283); g.stroke();
     }
-    paintedRing(488, 22, '#ef4770');
-    paintedRing(460, 7, '#ffffff');
-    paintedRing(338, 14, '#1fae94');
-    paintedRing(238, 9, '#8b5cf6');
-    paintedRing(132, 11, '#ff5d7e');
+    paintedRing(488, 22, '#9e3b32'); /* vermelhão gasto do limite */
+    paintedRing(460, 7, '#e8e0cc');
+    paintedRing(338, 14, '#4a5d68');
+    paintedRing(238, 9, '#6b7256');
+    paintedRing(132, 11, '#8a4a3a');
     /* Marcas ao redor, como runas de jardim */
-    g.fillStyle = 'rgba(140,52,96,.78)';
+    g.fillStyle = 'rgba(58,52,40,.8)';
     for (var ri2=0;ri2<36;ri2++){
       var ra = ri2/36*Math.PI*2;
       g.save();
@@ -6711,30 +7300,26 @@ function initGL(){
   var disc = new THREE.Mesh(new THREE.CircleGeometry(9.4, 64),
     new THREE.MeshToonMaterial({ map:arenaTex, gradientMap:toonGradient() }));
   disc.rotation.x = -Math.PI/2; disc.position.y = 0.012; disc.receiveShadow = true; scene.add(disc);
-  var arenaRim = new THREE.Mesh(new THREE.TorusGeometry(9.38, 0.11, 14, 96), toonMatShared(0xff8fab));
+  var arenaRim = new THREE.Mesh(new THREE.TorusGeometry(9.38, 0.11, 14, 96), toonMatShared(0x5d5a4e)); /* aro de pedra escura */
   arenaRim.rotation.x = Math.PI/2; arenaRim.position.y = 0.035; arenaRim.scale.z = 0.55;
   arenaRim.castShadow = true; arenaRim.receiveShadow = true; outlined(arenaRim, 1.025); scene.add(arenaRim);
   var arenaGlow = new THREE.Mesh(new THREE.TorusGeometry(8.92, 0.028, 8, 80),
-    new THREE.MeshBasicMaterial({ color:0xffd9e8, transparent:true, opacity:0.82,
+    new THREE.MeshBasicMaterial({ color:0xe8c98f, transparent:true, opacity:0.34,
       blending:THREE.AdditiveBlending, depthWrite:false }));
   arenaGlow.rotation.x = Math.PI/2; arenaGlow.position.y = 0.045; scene.add(arenaGlow);
-  var heartShape = new THREE.Shape();
-  heartShape.moveTo(0, -0.9);
-  heartShape.bezierCurveTo(-1.3, 0.1, -0.85, 1.15, -0.4, 1.15);
-  heartShape.bezierCurveTo(-0.12, 1.15, 0, 0.9, 0, 0.62);
-  heartShape.bezierCurveTo(0, 0.9, 0.12, 1.15, 0.4, 1.15);
-  heartShape.bezierCurveTo(0.85, 1.15, 1.3, 0.1, 0, -0.9);
-  var centerHeart = new THREE.Mesh(new THREE.ShapeGeometry(heartShape),
-    new THREE.MeshBasicMaterial({ color:0xff8fab, transparent:true, opacity:0.42, depthWrite:false }));
-  centerHeart.rotation.x = -Math.PI/2; centerHeart.position.y = 0.032;
+  /* ensō de tinta no centro da pedra, aberto num lado */
+  var centerHeart = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.075, 8, 48, Math.PI * 1.72),
+    new THREE.MeshBasicMaterial({ color:0x3a3f36, transparent:true, opacity:0.55, depthWrite:false }));
+  centerHeart.rotation.x = -Math.PI/2; centerHeart.rotation.z = 0.7;
+  centerHeart.position.y = 0.032; centerHeart.scale.z = 0.35;
   scene.add(centerHeart);
 
   /* Pedrinhas luminosas e tufos de grama fora da arena; tudo entra
      no fade de 10% quando o lutador encosta no canto do mapa. */
   var orbGroup = new THREE.Group();
   var orbBase = [], orbBaseOut = [], orbBall = [];
-  var orbCols = [0xffd9e8, 0xc9f5e8, 0xfff3c9];
-  var orbGlowCols = [0xff8fab, 0x5fd3ba, 0xffc94d];
+  var orbCols = [0xf2ddae, 0xe8d9b8, 0xf7e8c4];
+  var orbGlowCols = [0xe0a458, 0xd98f4a, 0xe8b86a];
   for (var oi=0; oi<12; oi++){
     var oa = oi/12*Math.PI*2 + 0.13;
     var ox = Math.cos(oa)*9.92, oz = Math.sin(oa)*9.92;
@@ -6744,11 +7329,11 @@ function initGL(){
     orbBall.push({ p:[ox, 0.27, oz], c:orbCols[oi % 3] });
     var orbGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex,
       color: orbGlowCols[oi % 3],
-      transparent:true, opacity:0.42, depthWrite:false, blending:THREE.AdditiveBlending }));
+      transparent:true, opacity:0.36, depthWrite:false, blending:THREE.AdditiveBlending }));
     orbGlow.position.set(ox, 0.27, oz); orbGlow.scale.set(0.62, 0.62, 1); orbGroup.add(orbGlow);
   }
   registerExternalProp(instancedMesh(softCyl(0.17, 0.23, 0.17, 18),
-    toonMatShared(0xd9c2e8), orbBase, true));
+    toonMatShared(0x7a7668), orbBase, true));
   registerExternalProp(instancedMesh(softCyl(0.17, 0.23, 0.17, 18),
     propOutlineMat, orbBaseOut));
   registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.108, 18, 14),
@@ -6758,7 +7343,7 @@ function initGL(){
   registerExternalProp(orbGroup);
 
   var grassGeo = softCone(0.052, 0.4, 8);
-  var grass = new THREE.InstancedMesh(grassGeo, toonMatShared(0x2fae82), 340);
+  var grass = new THREE.InstancedMesh(grassGeo, toonMatShared(0x3d6644), 340);
   var grassM = new THREE.Matrix4(), grassQ = new THREE.Quaternion(),
       grassE = new THREE.Euler(), grassV = new THREE.Vector3(), grassS = new THREE.Vector3();
   for (var gi2=0; gi2<340; gi2++){
@@ -6767,7 +7352,7 @@ function initGL(){
     grassE.set((Math.random()-0.5)*0.42, Math.random()*Math.PI, (Math.random()-0.5)*0.42);
     grassQ.setFromEuler(grassE);
     grassV.set(Math.cos(ga)*gr, 0.16*gs, Math.sin(ga)*gr);
-    grassS.set(gs, gs*(0.85 + Math.random()*0.7), gs);
+    grassS.set(gs, gs*(1.05 + Math.random()*0.95), gs); /* capim mais alto, de campo abandonado */
     grassM.compose(grassV, grassQ, grassS);
     grass.setMatrixAt(gi2, grassM);
   }
@@ -6781,7 +7366,7 @@ function initGL(){
     var pScale = (0.52 - psi*0.018) / 0.52;
     var pItem = { p:[(psi % 2 ? 0.28 : -0.28), 0.045, -12.7 + psi*0.48],
       e:[0, psi*0.37, 0], s:[pScale, 1, pScale * 0.72],
-      c:(psi % 2 ? 0xe6dcff : 0xffd9e8) };
+      c:(psi % 2 ? 0x8d8a7c : 0x9c9787) };
     pathStones.push(pItem);
     var pb = outlineBold(1.05);
     pathOut.push({ p:pItem.p, e:pItem.e,
@@ -6794,7 +7379,7 @@ function initGL(){
     propOutlineMat, pathOut));
 
   /* florzinhas ao redor da arena */
-  var petalCols = [0xff9ebb, 0xffffff, 0xffd166, 0xc9b8ff, 0xa8d8ff];
+  var petalCols = [0xd9b8bc, 0xe8e4d2, 0xd9c07a, 0xc9a0a8, 0xe2dcc8];
   var flowerStems = [], flowerPetals = [], flowerHearts = [];
   for (var fi=0; fi<34; fi++){
     var fa = Math.random()*Math.PI*2, fr = 9.9 + Math.random()*4.6;
@@ -6810,32 +7395,22 @@ function initGL(){
     flowerHearts.push({ p:[fx, 0.35*fScale, fz], s:[fScale, fScale, fScale] });
   }
   registerExternalProp(instancedMesh(new THREE.CapsuleGeometry(0.023, 0.24, 4, 8),
-    toonMatShared(0x5fbfa8), flowerStems));
+    toonMatShared(0x3d6644), flowerStems));
   registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.072, 14, 11),
     new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
     flowerPetals, true));
   registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.057, 14, 11),
-    toonMatShared(0xffd166), flowerHearts));
+    toonMatShared(0xc9a24d), flowerHearts));
 
-  /* lua sorridente e estrelinhas */
-  var moon = new THREE.Mesh(new THREE.CircleGeometry(3.2, 36),
-    new THREE.MeshBasicMaterial({ color:0xfff7dd, side:THREE.DoubleSide, fog:false }));
+  /* lua pálida subindo no fim da tarde e estrelinhas discretas */
+  var moon = new THREE.Mesh(new THREE.CircleGeometry(2.7, 36),
+    new THREE.MeshBasicMaterial({ color:0xf2ead2, side:THREE.DoubleSide, fog:false }));
   moon.position.set(-15, 13.5, -36); scene.add(moon);
   var moonFace = new THREE.Group(); moonFace.position.copy(moon.position); scene.add(moonFace);
-  var moonInk = new THREE.MeshBasicMaterial({ color:0x8a6a4a, fog:false });
-  [-1, 1].forEach(function(sd){
-    var eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), moonInk);
-    eye.position.set(sd*1.05, 0.35, 0.12); eye.scale.set(0.7, 1.15, 0.4); moonFace.add(eye);
-    var cheek = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12),
-      new THREE.MeshBasicMaterial({ color:0xffb7d5, transparent:true, opacity:0.8, fog:false }));
-    cheek.position.set(sd*1.75, -0.45, 0.1); cheek.scale.set(1.25, 0.6, 0.3); moonFace.add(cheek);
-  });
-  var moonRim = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.09, 10, 48),
-    new THREE.MeshBasicMaterial({ color:0x2b1b3d, fog:false }));
+  var moonRim = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.045, 8, 48),
+    new THREE.MeshBasicMaterial({ color:0x8a8474, fog:false }));
   moonRim.position.z = 0.05; moonFace.add(moonRim);
-  var smile = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.09, 10, 26, Math.PI), moonInk);
-  smile.position.set(0, -0.25, 0.12); smile.rotation.z = Math.PI; moonFace.add(smile);
-  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex, color:0xffd9e8, transparent:true, opacity:0.4, depthWrite:false, fog:false }));
+  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex, color:0xe8dcc0, transparent:true, opacity:0.3, depthWrite:false, fog:false }));
   glow.position.copy(moon.position); glow.scale.set(17, 17, 1); scene.add(glow);
   var starGeo = new THREE.BufferGeometry();
   var starPos = new Float32Array(320*3), starCol = new Float32Array(320*3);
@@ -6848,19 +7423,20 @@ function initGL(){
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
-  var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ vertexColors:true, size:3.2, sizeAttenuation:false, map:starTex, transparent:true, opacity:0.9, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }));
+  var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ vertexColors:true, size:2.4, sizeAttenuation:false, map:starTex, transparent:true, opacity:0.55, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }));
   scene.add(stars);
 
-  /* arco-íris pastel atrás do torii */
-  var rainbowCols = [0xffa8c4, 0xffc48f, 0xffe29a, 0xa9e8c9, 0xa8d8ff, 0xc9b8ff];
-  rainbowCols.forEach(function(c, i){
-    var arc = new THREE.Mesh(new THREE.TorusGeometry(17 - i*0.62, 0.31, 10, 72, Math.PI),
-      new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:0.8, depthWrite:false, fog:false }));
-    arc.position.set(0, -0.5, -32);
-    scene.add(arc);
+  /* faixas de névoa baixa ao fundo, atrás do torii e das montanhas */
+  [[0,1.6,-27,44,4.6,.20],[-19,1.2,-19,30,3.6,.16],[19,1.3,-18,30,3.8,.16],
+   [0,1.4,27,44,4.4,.15],[-26,1.2,10,28,3.4,.13],[26,1.2,10,28,3.4,.13]].forEach(function(mb){
+    var mistBand = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex,
+      color:0xd8dcc8, transparent:true, opacity:mb[5], depthWrite:false, fog:false }));
+    mistBand.position.set(mb[0], mb[1], mb[2]);
+    mistBand.scale.set(mb[3], mb[4], 1);
+    scene.add(mistBand);
   });
 
-  /* nuvenzinhas fofas com barriguinha rosada do pôr do sol */
+  /* nuvens baixas de fim de tarde, cinza-azuladas */
   var cloudShades = [], cloudPuffs = [];
   [[-22,11,-30,1.2],[18,13,-34,1.5],[30,10,-14,1],[-32,12,-8,1.1],[8,15,-40,1.7],[-12,14,34,1.3],[24,12,28,1.1]].forEach(function(cl){
     [[0,-0.34,0,1.72],[-1.45,-0.48,0,1.18],[1.45,-0.48,0,1.22]].forEach(function(b){
@@ -6873,16 +7449,16 @@ function initGL(){
     });
   });
   instancedMesh(new THREE.SphereGeometry(1, 22, 16),
-    new THREE.MeshBasicMaterial({ color:0xffa8c9, fog:false }), cloudShades);
+    new THREE.MeshBasicMaterial({ color:0x7d8b96, fog:false }), cloudShades);
   instancedMesh(new THREE.SphereGeometry(1, 22, 16),
-    new THREE.MeshBasicMaterial({ color:0xfff8fb, fog:false }), cloudPuffs);
+    new THREE.MeshBasicMaterial({ color:0xd9d5c4, fog:false }), cloudPuffs);
 
-  /* montanhas lavanda facetadas, com neve e névoa na base */
+  /* montanhas ardósia facetadas, topo pálido e névoa na base */
   var mountCones = [], mountOut = [], mountCaps = [], mountCapOut = [];
   [[-30,-38,16,11],[2,-44,20,14],[30,-36,15,10],[-42,-8,17,12],[42,-6,18,11],[8,44,19,12],[-26,38,15,10]].forEach(function(m, mi){
     var capH = m[3] * 0.34;
     mountCones.push({ p:[m[0], m[3]/2 - 0.5, m[1]], e:[0, mi*0.43, 0],
-      s:[m[2], m[3], m[2]], c:(mi % 2 ? 0x9480d4 : 0xa894e0) });
+      s:[m[2], m[3], m[2]], c:(mi % 2 ? 0x4c5e66 : 0x5a6d6a) });
     var mb = outlineBold(1.012);
     mountOut.push({ p:mountCones[mi].p, e:mountCones[mi].e,
       s:[m[2]*mb, m[3]*mb, m[2]*mb] });
@@ -6891,8 +7467,8 @@ function initGL(){
     var cb = outlineBold(1.03);
     mountCapOut.push({ p:mountCaps[mi].p, e:mountCaps[mi].e,
       s:[m[2]*0.37*cb, capH*cb, m[2]*0.37*cb] });
-    var mist = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex, color:0xffd9e8,
-      transparent:true, opacity:0.22, depthWrite:false, fog:false }));
+    var mist = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex, color:0xd8dcc8,
+      transparent:true, opacity:0.2, depthWrite:false, fog:false }));
     mist.position.set(m[0], 1.15, m[1] + m[2]*0.28);
     mist.scale.set(m[2]*1.55, 3.4, 1);
     scene.add(mist);
@@ -6901,12 +7477,12 @@ function initGL(){
     new THREE.MeshBasicMaterial({ color:0xffffff }), mountCones);
   instancedMesh(softCone(1, 1, 28), propOutlineMat, mountOut);
   instancedMesh(softCone(1, 1, 28),
-    new THREE.MeshBasicMaterial({ color:0xffffff }), mountCaps);
+    new THREE.MeshBasicMaterial({ color:0xcfd2c2 }), mountCaps);
   instancedMesh(softCone(1, 1, 28), propOutlineMat, mountCapOut);
 
-  /* torii rosa-choque pastel */
-  var toriiMat = toonMatShared(0xf45d84);
-  var toriiTrim = toonMatShared(0xffffff);
+  /* torii de vermelhão gasto pelo tempo, detalhes em madeira escura */
+  var toriiMat = toonMatShared(0x9e3b32);
+  var toriiTrim = toonMatShared(0x4a3428);
   var torii = new THREE.Group();
   function tbox(w, h, d, x, y, z, mat){
     var m = new THREE.Mesh(softBox(w * 1.03, h * 1.18, d * 1.12), mat || toriiMat); /* viga almofada */
@@ -6923,7 +7499,7 @@ function initGL(){
   });
   tbox(3.2, 0.11, 0.42, 0, 3.96, 0, toriiTrim);
   tbox(0.24, 0.5, 0.24, 0, 3.0, 0);
-  var plaque = new THREE.Mesh(softCyl(0.24, 0.24, 0.08, 28), toonMatShared(0xffd166));
+  var plaque = new THREE.Mesh(softCyl(0.24, 0.24, 0.08, 28), toonMatShared(0xb08a3e));
   plaque.rotation.x = Math.PI/2; plaque.position.set(0, 3.02, 0.2);
   plaque.castShadow = true; outlined(plaque, 1.06); torii.add(plaque);
   [-1.7, 1.7].forEach(function(x){
@@ -6934,7 +7510,7 @@ function initGL(){
     var base = new THREE.Mesh(softCyl(0.285, 0.33, 0.25, 20), toriiTrim);
     base.position.set(x, 0.12, 0); base.castShadow = true; outlined(base, 1.05); torii.add(base);
     /* Lanterninha pendurada em cada pilar */
-    var cord = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.38, 4, 8), toonMatShared(0x6b4a7a));
+    var cord = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.38, 4, 8), toonMatShared(0x3a2e24));
     cord.position.set(x, 3.02, 0.34); torii.add(cord);
     var paperLamp = new THREE.Mesh(new THREE.SphereGeometry(0.172, 20, 15),
       new THREE.MeshToonMaterial({ color:0xffe9c9, emissive:0xffb35c, emissiveIntensity:0.8, gradientMap:toonGradient() }));
@@ -6947,7 +7523,7 @@ function initGL(){
   /* Shide: papeizinhos em zigue-zague sob a viga */
   [-1.05, -0.52, 0.52, 1.05].forEach(function(x){
     for (var shi=0; shi<3; shi++){
-      var paper = new THREE.Mesh(softBox(0.14, 0.22, 0.045), toriiTrim);
+      var paper = new THREE.Mesh(softBox(0.14, 0.22, 0.045), toonMatShared(0xe8e0cc));
       paper.position.set(x + (shi % 2 ? 0.055 : -0.055), 3.08 - shi*0.17, 0.22);
       paper.rotation.z = shi % 2 ? -0.42 : 0.42;
       torii.add(paper);
@@ -6957,14 +7533,14 @@ function initGL(){
   scene.add(torii);
   registerExternalProp(torii);
 
-  /* lápides redondinhas em cores pastel, ao redor da arena */
+  /* lápides de pedra gasta com musgo, ao redor da arena */
   var stoneShape = new THREE.Shape();
   stoneShape.moveTo(-0.27, 0); stoneShape.lineTo(-0.27, 0.42);
   stoneShape.quadraticCurveTo(-0.27, 0.8, 0, 0.8);
   stoneShape.quadraticCurveTo(0.27, 0.8, 0.27, 0.42);
   stoneShape.lineTo(0.27, 0); stoneShape.closePath();
   var stoneGeo = new THREE.ExtrudeGeometry(stoneShape, { depth:0.14, bevelEnabled:true, bevelThickness:0.04, bevelSize:0.04, bevelSegments:3, curveSegments:16 });
-  var stoneCols = [0xd9d2f2, 0xffd9e8, 0xcfe8dd, 0xfff0d6, 0xd9ecff];
+  var stoneCols = [0x8d8a7c, 0x7c7f72, 0x9c9787, 0x84806e, 0x767a6c];
   var tombStones = [], tombOut = [], tombMoss = [], tombMarks = [],
       tombDeco = [], tombMini = [];
   var _tmG = new THREE.Matrix4(), _tmL = new THREE.Matrix4(),
@@ -7003,18 +7579,18 @@ function initGL(){
     tombStones, true));
   registerExternalProp(instancedMesh(stoneGeo, propOutlineMat, tombOut));
   registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.24, 16, 11),
-    toonMatShared(0x7fd8ae), tombMoss));
+    toonMatShared(0x4a6644), tombMoss));
   registerExternalProp(instancedMesh(new THREE.TorusGeometry(0.1, 0.018, 8, 20),
-    toonMatShared(0x9a7396), tombMarks));
+    toonMatShared(0x4c4a3e), tombMarks));
   registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.092, 14, 11),
-    toonMatShared(0xff9ebb), tombDeco, true));
+    toonMatShared(0x5d7a52), tombDeco, true)); /* tufo de musgo no topo */
   registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.057, 14, 11),
-    toonMatShared(0xffd166), tombMini));
+    toonMatShared(0x6b7256), tombMini));
 
   /* Lanternas de pedra fora da arena, com luz quentinha de verdade.
      Antes ficavam dentro do círculo e a da frente tampava a luta. */
-  var lantMat = toonMatShared(0xd9c2e8);
-  var lantCap = toonMatShared(0xff9ebb);
+  var lantMat = toonMatShared(0x7a7668);
+  var lantCap = toonMatShared(0x4c554e);
   [[-7.6,-7.6],[7.6,-7.6],[-7.6,7.6],[7.6,7.6]].forEach(function(lp, li){
     var lg = new THREE.Group();
     var base = new THREE.Mesh(softCyl(0.21, 0.28, 0.53, 18), lantMat);
@@ -7029,7 +7605,7 @@ function initGL(){
     lampGlow.position.y = 0.78; lampGlow.scale.set(1.05, 1.05, 1); lg.add(lampGlow);
     var cap = new THREE.Mesh(softCone(0.42, 0.3, 20), lantCap);
     cap.position.y = 1.06; outlined(cap, 1.06); lg.add(cap);
-    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 11), toonMatShared(0xffc94d));
+    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 11), toonMatShared(0x5d5a4e));
     knob.position.y = 1.24; lg.add(knob);
     if (li < 2){
       var point = new THREE.PointLight(0xffb35c, 3.6, 7.5, 1.8);
@@ -7041,9 +7617,14 @@ function initGL(){
     registerExternalProp(lg);
   });
 
-  /* cerejeiras de algodão-doce */
-  var trunkMat = toonMatShared(0xa9745f);
-  var canopyCols = [0xff9fc6, 0xffb7d5, 0xff83ad, 0xffc9dd];
+  /* árvores do campo: cerejeira empoeirada, pinheiro fechado e
+     bordo avermelhado, alternando no anel (Sekiro/Onimusha) */
+  var trunkMat = toonMatShared(0x4a382a);
+  var canopyPalettes = [
+    [0xc98a9a, 0xd9a8b2, 0xb8788a, 0xe2c2c6], /* sakura gasta */
+    [0x33513e, 0x3f6350, 0x2c4636, 0x4a7058], /* pinheiro */
+    [0xa85a3c, 0xbc6c44, 0x96502f, 0xc98a52]  /* bordo */
+  ];
   var blossomPts = [];
   var treeTrunks = [], treeTrunkOut = [], treeBranches = [],
       treePuffs = [], treePuffOut = [];
@@ -7060,11 +7641,12 @@ function initGL(){
     [[0,2.75,0,1.05],[-0.75,2.4,0.2,0.78],[0.75,2.45,-0.15,0.82],[0.15,3.25,-0.3,0.72],[-0.2,2.5,0.65,0.66],
      [-0.45,3.05,0.35,0.58],[0.55,3.0,0.42,0.6],[0,2.28,-0.55,0.62]].forEach(function(b, bi2){
       var pfb = outlineBold(1.04);
+      var canopyCols = canopyPalettes[tIdx % canopyPalettes.length];
       treePuffs.push({ p:[tp[0]+b[0], b[1], tp[1]+b[2]],
         s:[b[3], b[3]*0.82, b[3]], c:canopyCols[(tIdx + bi2) % canopyCols.length] });
       treePuffOut.push({ p:[tp[0]+b[0], b[1], tp[1]+b[2]],
         s:[b[3]*pfb, b[3]*0.82*pfb, b[3]*pfb] });
-      for (var bl=0; bl<5; bl++){
+      for (var bl=0; bl<(tIdx % 3 === 1 ? 2 : 5); bl++){ /* pinheiro: menos pontos claros */
         var ba = Math.random()*6.283, bb = Math.random()*3.14;
         blossomPts.push([
           tp[0] + b[0] + Math.cos(ba)*Math.sin(bb)*b[3]*0.96,
@@ -7075,14 +7657,14 @@ function initGL(){
       }
     });
     /* Lanterninha pendurada num galho de cada cerejeira */
-    var hangCord = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.32, 4, 8), toonMatShared(0x6b4a7a));
+    var hangCord = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.32, 4, 8), toonMatShared(0x3a2e24));
     hangCord.position.set(0.72, 2.02, 0.34); tg.add(hangCord);
     var hangLamp = new THREE.Mesh(new THREE.SphereGeometry(0.132, 18, 14),
-      new THREE.MeshToonMaterial({ color:0xffe9c9, emissive:0xff9ebb, emissiveIntensity:0.75, gradientMap:toonGradient() }));
+      new THREE.MeshToonMaterial({ color:0xffe9c9, emissive:0xe0a458, emissiveIntensity:0.75, gradientMap:toonGradient() }));
     hangLamp.position.set(0.72, 1.78, 0.34); hangLamp.scale.y = 1.16;
     hangLamp.castShadow = true; tg.add(hangLamp);
-    var hangGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex, color:0xffb7d5,
-      transparent:true, opacity:0.46, depthWrite:false, blending:THREE.AdditiveBlending }));
+    var hangGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex, color:0xe8b86a,
+      transparent:true, opacity:0.42, depthWrite:false, blending:THREE.AdditiveBlending }));
     hangGlow.position.copy(hangLamp.position); hangGlow.scale.set(0.68, 0.68, 1); tg.add(hangGlow);
     tg.position.set(tp[0], 0, tp[1]);
     scene.add(tg);
@@ -7102,7 +7684,7 @@ function initGL(){
     propOutlineMat, treePuffOut));
   var blossoms = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 12, 9),
-    new THREE.MeshToonMaterial({ color:0xfff0f6, emissive:0xff8fab, emissiveIntensity:0.22, gradientMap:toonGradient() }),
+    new THREE.MeshToonMaterial({ color:0xe8d5d2, emissive:0xc98a9a, emissiveIntensity:0.14, gradientMap:toonGradient() }),
     blossomPts.length);
   var blossomM = new THREE.Matrix4();
   blossomPts.forEach(function(bp, bi3){
@@ -7114,11 +7696,116 @@ function initGL(){
   scene.add(blossoms);
   registerExternalProp(blossoms);
 
+  /* v53 — vegetação e pedra do campo (Sekiro/Onimusha): rochas
+     gastas, musgo no chão, arbustos, capim alto, bambuzal ao fundo
+     e pilares de pedra quebrados. Tudo instanced (9 draw calls,
+     geometria leve) e registrado no fade externo: perto da borda
+     desvanecem junto até 10%, sem tampar a precisão. Posições com
+     semente fixa para a composição não mudar a cada abertura, e
+     fora do caminho do torii. */
+  var vegSeed = 1234567;
+  function vegRand(){ vegSeed = (vegSeed * 1103515245 + 12345) % 2147483648; return vegSeed / 2147483648; }
+  function vegSpot(rMin, rMax){
+    for (var tries=0; tries<12; tries++){
+      var a = vegRand() * Math.PI * 2, r = rMin + vegRand() * (rMax - rMin);
+      var x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (z < -8.8 && Math.abs(x) < 2.1) continue; /* caminho do torii livre */
+      return [x, z, a];
+    }
+    return [rMax, 0, 0];
+  }
+  var rockItems = [], rockOut = [];
+  var rockCols = [0x7c7f72, 0x8d8a7c, 0x6e7264, 0x99937f];
+  for (var rki=0; rki<30; rki++){
+    var rk = vegSpot(10.1, 15.5);
+    var rsx = 0.3 + vegRand() * 0.65, rsy = 0.22 + vegRand() * 0.42, rsz = 0.3 + vegRand() * 0.55;
+    var rke = [vegRand()*0.5, vegRand()*Math.PI*2, vegRand()*0.5];
+    rockItems.push({ p:[rk[0], rsy*0.32, rk[1]], e:rke, s:[rsx, rsy, rsz], c:rockCols[rki % rockCols.length] });
+    var rkb = outlineBold(1.05);
+    rockOut.push({ p:[rk[0], rsy*0.32, rk[1]], e:rke, s:[rsx*rkb, rsy*rkb, rsz*rkb] });
+  }
+  registerExternalProp(instancedMesh(new THREE.DodecahedronGeometry(1, 0),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient(), flatShading:true }),
+    rockItems, true, true));
+  registerExternalProp(instancedMesh(new THREE.DodecahedronGeometry(1, 0),
+    propOutlineMat, rockOut));
+  var mossItems = [];
+  var mossCols = [0x3d5c3a, 0x4a6644, 0x5d7250, 0x354f34];
+  for (var msi=0; msi<46; msi++){
+    var ms = vegSpot(9.7, 16);
+    var mss = 0.5 + vegRand() * 1.1;
+    mossItems.push({ p:[ms[0], 0.016, ms[1]], e:[-Math.PI/2, 0, vegRand()*Math.PI],
+      s:[mss, mss*(0.55 + vegRand()*0.5), 1], c:mossCols[msi % mossCols.length] });
+  }
+  registerExternalProp(instancedMesh(new THREE.CircleGeometry(1, 16),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    mossItems, false, true));
+  var shrubItems = [];
+  var shrubCols = [0x33513e, 0x3f6350, 0x4a5d3a, 0x6b5a34];
+  for (var shi2=0; shi2<42; shi2++){
+    var sh = vegSpot(10.0, 14.5);
+    var shs = 0.34 + vegRand() * 0.48;
+    shrubItems.push({ p:[sh[0], shs*0.52, sh[1]], e:[0, vegRand()*Math.PI*2, 0],
+      s:[shs, shs*0.72, shs], c:shrubCols[shi2 % shrubCols.length] });
+  }
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(1, 11, 8),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    shrubItems, true));
+  var reedItems = [];
+  var reedCols = [0x5d7250, 0x6b7f4a, 0x4a6644, 0x8a8a58];
+  for (var rdi=0; rdi<170; rdi++){
+    var rd = vegSpot(9.85, 15);
+    var rds = 0.7 + vegRand() * 0.9;
+    reedItems.push({ p:[rd[0], 0.34*rds, rd[1]],
+      e:[(vegRand()-0.5)*0.55, vegRand()*Math.PI, (vegRand()-0.5)*0.55],
+      s:[rds, rds*(0.9 + vegRand()*0.8), rds], c:reedCols[rdi % reedCols.length] });
+  }
+  registerExternalProp(instancedMesh(softCone(0.085, 0.85, 7),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    reedItems));
+  var bambooItems = [], bambooLeaf = [];
+  var bambooCols = [0x4a7058, 0x5d8262, 0x3f6350];
+  [-2.5, -1.85, -0.55, 0.35, 1.25, 2.15, 2.95].forEach(function(ba, bci){
+    var br = 13.2 + vegRand() * 3.2;
+    var bx = Math.cos(ba) * br, bz = Math.sin(ba) * br;
+    for (var bsi=0; bsi<7; bsi++){
+      var bh = 3.1 + vegRand() * 1.8;
+      var bpx = bx + (vegRand()-0.5)*1.5, bpz = bz + (vegRand()-0.5)*1.5;
+      bambooItems.push({ p:[bpx, bh/2, bpz],
+        e:[(vegRand()-0.5)*0.09, 0, (vegRand()-0.5)*0.09],
+        s:[1, bh, 1], c:bambooCols[(bci + bsi) % bambooCols.length] });
+      bambooLeaf.push({ p:[bpx + (vegRand()-0.5)*0.5, bh - 0.25 - vegRand()*0.7, bpz + (vegRand()-0.5)*0.5],
+        e:[0, vegRand()*Math.PI*2, 0], s:[0.62, 0.3, 0.62],
+        c:bambooCols[(bci + bsi + 1) % bambooCols.length] });
+    }
+  });
+  registerExternalProp(instancedMesh(new THREE.CylinderGeometry(0.042, 0.058, 1, 7),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    bambooItems, true));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(1, 11, 8),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    bambooLeaf));
+  var pillarItems = [], pillarOut = [];
+  for (var pli=0; pli<10; pli++){
+    var pl = vegSpot(11.0, 15.0);
+    var plh = 0.5 + vegRand() * 1.05;
+    var ple = [(vegRand()-0.5)*0.22, vegRand()*Math.PI, (vegRand()-0.5)*0.22];
+    pillarItems.push({ p:[pl[0], plh*0.42, pl[1]], e:ple, s:[1, plh, 1],
+      c:rockCols[pli % rockCols.length] });
+    var plb = outlineBold(1.05);
+    pillarOut.push({ p:[pl[0], plh*0.42, pl[1]], e:ple, s:[plb, plh*plb, plb] });
+  }
+  registerExternalProp(instancedMesh(new THREE.BoxGeometry(0.42, 1, 0.42),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient(), flatShading:true }),
+    pillarItems, true, true));
+  registerExternalProp(instancedMesh(new THREE.BoxGeometry(0.42, 1, 0.42),
+    propOutlineMat, pillarOut));
+
   /* pétalas caindo, em formato de pétala e cores variadas */
   var pGeo = new THREE.BufferGeometry();
   petalPos = new Float32Array(170*3);
   var petalCol = new Float32Array(170*3);
-  var petalPalette = [[1,0.62,0.78],[1,0.78,0.88],[1,0.94,0.97],[0.9,0.82,1]];
+  var petalPalette = [[0.85,0.62,0.66],[0.9,0.76,0.74],[0.94,0.88,0.8],[0.78,0.52,0.36]];
   for (var pi=0; pi<170; pi++){
     petalPos[pi*3] = Math.random()*25-12.5; petalPos[pi*3+1] = Math.random()*7.5; petalPos[pi*3+2] = Math.random()*25-12.5;
     petalSp.push(0.22 + Math.random()*0.42); petalPh.push(Math.random()*6.28);
@@ -7127,10 +7814,11 @@ function initGL(){
   }
   pGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
   pGeo.setAttribute('color', new THREE.BufferAttribute(petalCol, 3));
-  petalPts = new THREE.Points(pGeo, new THREE.PointsMaterial({ vertexColors:true, size:0.25, map:petalTex, transparent:true, opacity:0.92, depthWrite:false }));
+  petalPts = new THREE.Points(pGeo, new THREE.PointsMaterial({ vertexColors:true, size:0.23, map:petalTex, transparent:true, opacity:0.85, depthWrite:false }));
   petalPts.frustumCulled = false;
   petalPts.renderOrder = 17;
   scene.add(petalPts);
+  registerExternalProp(petalPts); /* v53: pétala perto da câmera também desvanece no canto */
 
   /* tetos de partículas (v50): o anel recicla mais cedo nos
      estouros grandes, sem mudar a leitura dos efeitos */
@@ -8491,7 +9179,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 1000, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v52 · 15/12/2026';
+  var BUILD_ID = 'v54 · 15/12/2026';
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
