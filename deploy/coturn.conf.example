@@ -1,0 +1,19 @@
+# coturn (TURN próprio) — exemplo para VPS. NÃO usar os segredos daqui.
+# Instalar: apt install coturn. Abrir no firewall: 3478 udp/tcp, 5349 tcp,
+# e a faixa de relay 49152-65535 udp.
+listening-port=3478
+tls-listening-port=5349
+fingerprint
+lt-cred-mech
+# Credenciais de curta duração geradas pelo servidor de sinalização
+# (use-auth-secret) são o caminho certo; usuário fixo só para teste:
+# user=duelo:TROCAR-ESTA-SENHA
+realm=turn.SEU-DOMINIO.example
+server-name=turn.SEU-DOMINIO.example
+# external-ip=IP-PUBLICO-DA-VPS
+min-port=49152
+max-port=65535
+no-multicast-peers
+# Limites anti-abuso:
+total-quota=200
+bps-capacity=0

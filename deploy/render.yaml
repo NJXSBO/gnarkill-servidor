@@ -1,0 +1,13 @@
+# Render — Blueprint. plan: free dorme após 15 min sem tráfego (~1 min para acordar);
+# plan: starter (US$ 7/mês) fica sempre acordado.
+services:
+  - type: web
+    name: duelo-gnarkill-sinalizacao
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://muse.ai

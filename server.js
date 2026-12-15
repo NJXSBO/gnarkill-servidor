@@ -1,0 +1,305 @@
+'use strict';
+/**
+ * Servidor de sinalização do Duelo do Gnarkill Samurai.
+ *
+ * Papel dele: ser o "carteiro" confiável. Ele NÃO carrega a luta.
+ * Os dois navegadores trocam offer/answer/ICE por aqui e depois lutam
+ * direto um com o outro via WebRTC (como já provou o código manual).
+ *
+ * Sem banco de dados: salas vivem em memória e expiram sozinhas.
+ * Se o processo reiniciar, as salas somem e os jogadores criam outra —
+ * aceitável para sinalização; a luta em andamento não depende daqui.
+ */
+const http = require('http');
+const crypto = require('crypto');
+const { WebSocketServer, WebSocket } = require('ws');
+
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I/L
+const SIGNAL_KINDS = new Set(['offer', 'answer', 'ice', 'renegotiate']);
+
+function randomCode(len = 6) {
+  let out = '';
+  const bytes = crypto.randomBytes(len);
+  for (let i = 0; i < len; i++) out += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+  return out;
+}
+const randomToken = () => crypto.randomBytes(18).toString('base64url');
+const now = () => Date.now();
+
+function createSignalingServer(options = {}) {
+  const cfg = {
+    port: options.port ?? Number(process.env.PORT || 8080),
+    host: options.host ?? '0.0.0.0',
+    // Origens permitidas (o domínio onde o jogo roda). '*' só para dev/teste.
+    allowedOrigins: options.allowedOrigins ??
+      (process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim()) : ['*']),
+    maxPayloadBytes: options.maxPayloadBytes ?? 64 * 1024, // SDP cabe folgado
+    rateLimitMax: options.rateLimitMax ?? 240,             // msgs por janela
+    rateLimitWindowMs: options.rateLimitWindowMs ?? 10_000,
+    maxRooms: options.maxRooms ?? 500,
+    maxConnectionsPerIp: options.maxConnectionsPerIp ?? 20,
+    roomIdleTtlMs: options.roomIdleTtlMs ?? 30 * 60_000,   // sala vazia/parada expira
+    reconnectGraceMs: options.reconnectGraceMs ?? 90_000,  // segura o lugar ao cair
+    cleanupIntervalMs: options.cleanupIntervalMs ?? 15_000,
+    heartbeatMs: options.heartbeatMs ?? 30_000,
+  };
+
+  const rooms = new Map();       // code -> room
+  const ipConnections = new Map();
+
+  const httpServer = http.createServer((req, res) => {
+    if (req.url === '/health' || req.url === '/') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, service: 'duelo-sinalizacao', rooms: rooms.size }));
+      return;
+    }
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, error: 'not_found' }));
+  });
+
+  const wss = new WebSocketServer({
+    server: httpServer,
+    path: '/ws',
+    maxPayload: cfg.maxPayloadBytes,
+    verifyClient: ({ origin, req }, cb) => {
+      if (cfg.allowedOrigins.includes('*') || (origin && cfg.allowedOrigins.includes(origin))) {
+        return cb(true);
+      }
+      // Clientes sem Origin (testes, curl) só passam se '*' estiver liberado.
+      cb(false, 403, 'origin_not_allowed');
+    },
+  });
+
+  function send(ws, obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+  }
+  function fail(ws, code, message) { send(ws, { type: 'error', code, message }); }
+
+  function publicPeer(slot) {
+    if (!slot) return null;
+    return { role: slot.role, name: slot.name || null, character: slot.character || null,
+             ready: !!slot.ready, connected: !!slot.ws };
+  }
+  function roomState(room) {
+    return { code: room.code, host: publicPeer(room.host), guest: publicPeer(room.guest) };
+  }
+  function peerOf(room, slot) { return slot.role === 'host' ? room.guest : room.host; }
+  function touch(room) { room.lastActivityAt = now(); }
+
+  function makeRoom() {
+    let code;
+    do { code = randomCode(6); } while (rooms.has(code));
+    const room = { code, host: null, guest: null, createdAt: now(), lastActivityAt: now() };
+    rooms.set(code, room);
+    return room;
+  }
+
+  function attach(ws, room, role, meta = {}) {
+    const slot = { role, ws, token: randomToken(), name: meta.name || null,
+                   character: meta.character || null, ready: false, disconnectedAt: null };
+    room[role] = slot;
+    ws.session = { room, slot };
+    touch(room);
+    return slot;
+  }
+
+  function detach(ws, { permanent = false } = {}) {
+    const s = ws.session;
+    if (!s) return;
+    ws.session = null;
+    const { room, slot } = s;
+    if (room[slot.role] !== slot) return; // já substituído numa reconexão
+    slot.ws = null;
+    slot.ready = false;
+    slot.disconnectedAt = now();
+    touch(room);
+    const peer = peerOf(room, slot);
+    if (peer && peer.ws) send(peer.ws, { type: 'peer-disconnected', role: slot.role, room: roomState(room) });
+    if (permanent) room[slot.role] = null;
+  }
+
+  function handleCreate(ws, msg) {
+    if (ws.session) return fail(ws, 'already_in_room', 'Você já está numa sala.');
+    if (rooms.size >= cfg.maxRooms) return fail(ws, 'server_full', 'Servidor lotado, tenta de novo já já.');
+    const room = makeRoom();
+    const slot = attach(ws, room, 'host', msg);
+    send(ws, { type: 'created', code: room.code, role: 'host', token: slot.token, room: roomState(room) });
+  }
+
+  function handleJoin(ws, msg) {
+    if (ws.session) return fail(ws, 'already_in_room', 'Você já está numa sala.');
+    const code = String(msg.code || '').trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room) return fail(ws, 'room_not_found', 'Sala não encontrada. Confere o código.');
+    if (room.guest && (room.guest.ws || now() - (room.guest.disconnectedAt || 0) < cfg.reconnectGraceMs)) {
+      return fail(ws, 'room_full', 'Essa sala já tem dois jogadores.');
+    }
+    const slot = attach(ws, room, 'guest', msg);
+    send(ws, { type: 'joined', code: room.code, role: 'guest', token: slot.token, room: roomState(room) });
+    if (room.host && room.host.ws) {
+      send(room.host.ws, { type: 'peer-joined', role: 'guest', room: roomState(room) });
+    }
+  }
+
+  function handleResume(ws, msg) {
+    if (ws.session) return fail(ws, 'already_in_room', 'Você já está numa sala.');
+    const code = String(msg.code || '').trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room) return fail(ws, 'room_not_found', 'Sala não encontrada. Confere o código.');
+    const slot = [room.host, room.guest].find(s => s && s.token === msg.token);
+    if (!slot) return fail(ws, 'bad_token', 'Reconecção não reconhecida. Entra de novo com o código.');
+    if (slot.ws && slot.ws !== ws) { try { slot.ws.terminate(); } catch {} }
+    slot.ws = ws;
+    slot.disconnectedAt = null;
+    if (msg.character) slot.character = msg.character;
+    ws.session = { room, slot };
+    touch(room);
+    send(ws, { type: 'resumed', code: room.code, role: slot.role, token: slot.token, room: roomState(room) });
+    const peer = peerOf(room, slot);
+    if (peer && peer.ws) send(peer.ws, { type: 'peer-reconnected', role: slot.role, room: roomState(room) });
+  }
+
+  function handleSignal(ws, msg) {
+    const s = ws.session;
+    if (!s) return fail(ws, 'not_in_room', 'Entra numa sala antes de sinalizar.');
+    if (!SIGNAL_KINDS.has(msg.kind)) return fail(ws, 'bad_signal', 'Tipo de sinal inválido.');
+    const peer = peerOf(s.room, s.slot);
+    if (!peer || !peer.ws) return fail(ws, 'peer_absent', 'O rival ainda não entrou (ou caiu).');
+    touch(s.room);
+    // payload é opaco: SDP/ICE do WebRTC, repassado sem interpretação.
+    send(peer.ws, { type: 'signal', from: s.slot.role, kind: msg.kind, payload: msg.payload ?? null });
+  }
+
+  function handleReady(ws, msg) {
+    const s = ws.session;
+    if (!s) return fail(ws, 'not_in_room', 'Entra numa sala antes de marcar pronto.');
+    s.slot.ready = !!msg.ready;
+    if (msg.character) s.slot.character = msg.character;
+    touch(s.room);
+    const state = { type: 'ready-state', room: roomState(s.room),
+                    bothReady: !!(s.room.host?.ready && s.room.guest?.ready) };
+    send(ws, state);
+    const peer = peerOf(s.room, s.slot);
+    if (peer && peer.ws) send(peer.ws, state);
+  }
+
+  function handlePresence(ws, msg) {
+    const s = ws.session;
+    if (!s) return fail(ws, 'not_in_room', 'Entra numa sala antes.');
+    if (msg.character) s.slot.character = msg.character;
+    if (msg.name) s.slot.name = String(msg.name).slice(0, 40);
+    touch(s.room);
+    const peer = peerOf(s.room, s.slot);
+    if (peer && peer.ws) send(peer.ws, { type: 'presence', from: s.slot.role, room: roomState(s.room) });
+    send(ws, { type: 'presence', from: s.slot.role, room: roomState(s.room) });
+  }
+
+  wss.on('connection', (ws, req) => {
+    const ip = req.socket.remoteAddress || 'unknown';
+    const count = (ipConnections.get(ip) || 0) + 1;
+    if (count > cfg.maxConnectionsPerIp) { ws.close(1013, 'too_many_connections'); return; }
+    ipConnections.set(ip, count);
+    ws.isAlive = true;
+    ws.rate = { windowStart: now(), count: 0 };
+    ws.on('pong', () => { ws.isAlive = true; });
+
+    ws.on('message', (data) => {
+      // Rate limit simples por conexão.
+      const t = now();
+      if (t - ws.rate.windowStart >= cfg.rateLimitWindowMs) ws.rate = { windowStart: t, count: 0 };
+      if (++ws.rate.count > cfg.rateLimitMax) {
+        fail(ws, 'rate_limited', 'Mensagens demais. Respira e tenta de novo.');
+        ws.close(1008, 'rate_limited');
+        return;
+      }
+      let msg;
+      try { msg = JSON.parse(data.toString()); }
+      catch { return fail(ws, 'bad_json', 'Mensagem inválida.'); }
+      if (!msg || typeof msg.type !== 'string') return fail(ws, 'bad_message', 'Mensagem sem tipo.');
+
+      switch (msg.type) {
+        case 'create': return handleCreate(ws, msg);
+        case 'join': return handleJoin(ws, msg);
+        case 'resume': return handleResume(ws, msg);
+        case 'signal': return handleSignal(ws, msg);
+        case 'ready': return handleReady(ws, msg);
+        case 'presence': return handlePresence(ws, msg);
+        case 'ping': return send(ws, { type: 'pong', ts: msg.ts ?? null, serverTs: now() });
+        case 'leave': {
+          const s = ws.session;
+          detach(ws, { permanent: true });
+          if (s) {
+            const peer = peerOf(s.room, s.slot);
+            if (peer && peer.ws) send(peer.ws, { type: 'peer-left', role: s.slot.role, room: roomState(s.room) });
+          }
+          return send(ws, { type: 'left' });
+        }
+        default: return fail(ws, 'unknown_type', `Tipo desconhecido: ${msg.type}`);
+      }
+    });
+
+    ws.on('close', () => {
+      ipConnections.set(ip, Math.max(0, (ipConnections.get(ip) || 1) - 1));
+      detach(ws); // segura o lugar pelo grace period para reconexão
+    });
+    ws.on('error', () => { /* close trata a limpeza */ });
+
+    send(ws, { type: 'welcome', service: 'duelo-sinalizacao', version: 1 });
+  });
+
+  // Limpeza: salas paradas e lugares de quem caiu e não voltou.
+  const cleanup = setInterval(() => {
+    const t = now();
+    for (const [code, room] of rooms) {
+      for (const role of ['host', 'guest']) {
+        const slot = room[role];
+        if (slot && !slot.ws && slot.disconnectedAt && t - slot.disconnectedAt > cfg.reconnectGraceMs) {
+          room[role] = null;
+          const peer = peerOf(room, slot);
+          if (peer && peer.ws) send(peer.ws, { type: 'peer-left', role, room: roomState(room) });
+        }
+      }
+      const empty = !room.host && !room.guest;
+      if (empty || t - room.lastActivityAt > cfg.roomIdleTtlMs) {
+        for (const role of ['host', 'guest']) {
+          const slot = room[role];
+          if (slot && slot.ws) { slot.ws.session = null; try { slot.ws.close(1001, 'room_expired'); } catch {} }
+        }
+        rooms.delete(code);
+      }
+    }
+  }, cfg.cleanupIntervalMs);
+  cleanup.unref?.();
+
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.isAlive) { try { ws.terminate(); } catch {} continue; }
+      ws.isAlive = false;
+      try { ws.ping(); } catch {}
+    }
+  }, cfg.heartbeatMs);
+  heartbeat.unref?.();
+
+  return {
+    config: cfg,
+    rooms,
+    httpServer,
+    wss,
+    listen: () => new Promise(resolve => httpServer.listen(cfg.port, cfg.host, () => resolve(httpServer.address()))),
+    close: () => new Promise(resolve => {
+      clearInterval(cleanup); clearInterval(heartbeat);
+      for (const ws of wss.clients) { try { ws.terminate(); } catch {} }
+      wss.close(() => httpServer.close(() => resolve()));
+    }),
+  };
+}
+
+if (require.main === module) {
+  const app = createSignalingServer();
+  app.listen().then(addr => {
+    console.log(`[sinalização] ouvindo em ws://${addr.address}:${addr.port}/ws (health em /health)`);
+    console.log(`[sinalização] origens permitidas: ${app.config.allowedOrigins.join(', ')}`);
+  });
+}
+
+module.exports = { createSignalingServer };
