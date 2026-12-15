@@ -32,7 +32,10 @@ function rowToMatch(r) {
 
 function normalizeDatabaseUrl(raw) {
   let url = String(raw || '').trim();
-  // Tolerância a cópia do painel: aspas em volta ou prefixo "psql ".
+  // Tolerância a cópia do painel do Neon: o bloco colado pode vir com
+  // comentário e "DATABASE_URL=" na frente. Extrai a primeira URL Postgres.
+  const found = url.match(/postgres(?:ql)?:\/\/[^\s'"]+/i);
+  if (found) url = found[0];
   url = url.replace(/^psql\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
   try {
     const u = new URL(url);
