@@ -6908,7 +6908,7 @@ syncHUD(true);
 </script>
 <script>
 /**
- * Sinalização própria — Duelo do Gnarkill Samurai (v50)
+ * Sinalização própria — Duelo do Gnarkill Samurai (v51)
  * =======================================================
  * Um transporte só: WebSocket direto com o servidor próprio
  * (Render Free). É a rota provada em teste real pelo GitHub
@@ -6916,6 +6916,14 @@ syncHUD(true);
  * (código manual, HTTP long-polling, ponte ntfy) saíram na
  * limpeza da v50: se o WebSocket não abrir, o cliente tenta de
  * novo com espera crescente e a tela diz o que está acontecendo.
+ *
+ * v51 (sair e conectar de novo): toda saída é confirmada pelo
+ * servidor (ack 'left'/'queue-cancelled') antes de fechar o
+ * socket e de abrir uma busca nova — sem fantasma na fila/sala
+ * pra parear consigo mesmo. Cada saída avança a geração da
+ * sessão: oferta, resposta, ICE ou timer da partida antiga
+ * morre em silêncio e não contamina a sala nova. Se o ack não
+ * vier, um timeout curto destrava a busca nova mesmo assim.
  *
  * O servidor só apresenta os dois aparelhos (fila da partida
  * rápida, sala por código, offer/answer/ICE); a luta segue
@@ -6965,10 +6973,21 @@ syncHUD(true);
       queue: false, queueWaiting: false, queuePosition: null,
       joinRetries: 0, reconnectTries: 0,
       pendingOffer: null,        // oferta recebida com o módulo pausado
-      pendingIce: {}             // att -> [candidatos antes do remote desc]
+      pendingIce: {},            // att -> [candidatos antes do remote desc]
+      /* v51: geração da sessão + saída confirmada. gen avança a
+         cada leave/cancelamento; continuação assíncrona de
+         geração velha é descartada. leaving/leaveWaiters seguram
+         a busca nova até o servidor confirmar a saída (ou o
+         timeout de segurança vencer). */
+      gen: 0, leaving: false, leaveWaiters: [], leaveAckTimer: null,
+      pendingStart: null, cancelIntent: false, queueJoinSent: false
     };
     var connTimers = [];    // reconnect/ping/join-retry: vivem no pause()
     var attemptTimers = []; // deadlines de tentativa: morrem no pause()
+
+    function genAlive(g) {
+      return g === st.gen && st.started && !st.leftIntentionally && !st.leaving;
+    }
 
     function sig() {
       var s = deps.getSig ? deps.getSig() : null;
@@ -6983,7 +7002,11 @@ syncHUD(true);
     function connected() { return !!(deps.isConnected && deps.isConnected()); }
     function active() { return !deps.isActive || deps.isActive(); }
     function timer(list, fn, ms) {
-      var t = setTimeout(fn, ms);
+      /* v51: timer nasce preso à geração atual; se o jogador sair
+         (gen avança), ele morre em silêncio em vez de disparar
+         renegociação/retry dentro da sala nova */
+      var g = st.gen;
+      var t = setTimeout(function () { if (g === st.gen) fn(); }, ms);
       list.push(t);
       return t;
     }
@@ -6994,6 +7017,79 @@ syncHUD(true);
     function markAnyOk() {
       var s = sig();
       if (s) { s.anyOk = true; s.failShown = false; }
+    }
+
+    /* ---------- v51: saída confirmada + estado zerado ----------
+       O servidor confirma 'leave' com {type:'left'} e
+       'queue-cancel' com {type:'queue-cancelled'}. Mandamos os
+       dois (cobre a corrida fila->matched: se o pareamento
+       aconteceu no caminho, o leave desfaz a sala; se era só
+       fila, o cancel tira da fila) e só fechamos o socket e
+       liberamos a busca nova depois do ack — é isso que impede
+       parear com o próprio fantasma. Sem ack em 2,5s (servidor
+       velho/sem resposta), fecha e libera mesmo assim: a busca
+       nova nunca fica travada pra sempre. */
+    function resetSessionState() {
+      st.inRoom = false; st.peerPresent = false;
+      st.peerCharSeen = null; st.serverBothReady = false;
+      st.code = null; st.role = null; st.token = null;
+      st.queue = false; st.queueWaiting = false; st.queuePosition = null;
+      st.queueJoinSent = false;
+      st.pendingOffer = null; st.pendingIce = {};
+      st.joinRetries = 0; st.lastError = ''; st.serverRttMs = null;
+      st.lastSignalAt = 0;
+    }
+    function finishLeave() {
+      if (!st.leaving) return;
+      st.leaving = false;
+      if (st.leaveAckTimer) { clearTimeout(st.leaveAckTimer); st.leaveAckTimer = null; }
+      if (st.wsOpenTimer) { clearTimeout(st.wsOpenTimer); st.wsOpenTimer = null; }
+      if (st.ws) { try { st.ws.close(); } catch (e) {} st.ws = null; }
+      st.linkOpen = false; st.pingStarted = false;
+      st.wsState = 'off';
+      st.everOpened = false; st.connectStartedAt = 0;
+      st.reconnectTries = 0;
+      st.fallbackNotified = false; st.fallbackScheduled = false;
+      resetSessionState();
+      var waiters = st.leaveWaiters; st.leaveWaiters = [];
+      var pending = st.pendingStart; st.pendingStart = null;
+      var wasCancel = st.cancelIntent; st.cancelIntent = false;
+      waiters.forEach(function (cb) { try { cb(); } catch (e) {} });
+      if (wasCancel) onQueueCancelled();
+      if (pending) startNow(pending.opts);
+    }
+    function requestLeave(opts) {
+      opts = opts || {};
+      /* busca nova pedida durante a saída substitui a anterior;
+         sair de vez (sem pending) cancela qualquer busca guardada */
+      if (!opts.keepPending) st.pendingStart = null;
+      if (opts.cancel) st.cancelIntent = true;
+      if (st.leaving) {
+        if (opts.cb) st.leaveWaiters.push(opts.cb);
+        return;
+      }
+      st.gen++; // tudo da partida antiga morre aqui
+      st.leftIntentionally = true;
+      st.started = false;
+      st.paused = false;
+      clearTimers(attemptTimers);
+      clearTimers(connTimers);
+      if (deps.closeAllPcs) deps.closeAllPcs();
+      if (st.code) clearToken(st.code);
+      if (opts.cb) st.leaveWaiters.push(opts.cb);
+      var wsOpen = st.ws && st.ws.readyState === 1;
+      if (!wsOpen) {
+        /* socket fechado/conectando: o servidor ainda não tem
+           fila/sala nossa neste socket (enterRoom só roda no
+           open) e o fechamento tira qualquer resíduo */
+        st.leaving = true;
+        finishLeave();
+        return;
+      }
+      st.leaving = true;
+      send({ type: 'queue-cancel' });
+      send({ type: 'leave' });
+      st.leaveAckTimer = setTimeout(finishLeave, 2500);
     }
 
     /* ---------- token de reconexão (por sala, não global) ---------- */
@@ -7057,14 +7153,15 @@ syncHUD(true);
     }
 
     function scheduleReconnect() {
-      if (!st.started || st.leftIntentionally) return;
+      if (!st.started || st.leftIntentionally || st.leaving) return;
       st.reconnectTries++;
       var wait = Math.min(8000, 1000 * Math.pow(2, st.reconnectTries - 1));
       timer(connTimers, function () {
-        if (st.started && !st.leftIntentionally && !st.linkOpen) connect();
+        if (st.started && !st.leftIntentionally && !st.leaving && !st.linkOpen) connect();
       }, wait);
     }
     function connect() {
+      if (st.leaving || st.leftIntentionally || !st.started) return;
       if (!urlUsable() || !WSImpl) {
         st.wsState = 'off';
         notifyFallback('sem-ws');
@@ -7092,6 +7189,11 @@ syncHUD(true);
       }, 10000);
       ws.onopen = function () {
         if (st.ws !== ws) return;
+        if (st.leaving || st.leftIntentionally || !st.started) {
+          try { ws.close(); } catch (e) {}
+          if (st.leaving) finishLeave();
+          return;
+        }
         if (st.wsOpenTimer) { clearTimeout(st.wsOpenTimer); st.wsOpenTimer = null; }
         st.wsState = 'open';
         st.reconnectTries = 0;
@@ -7112,6 +7214,8 @@ syncHUD(true);
         if (st.wsOpenTimer) { clearTimeout(st.wsOpenTimer); st.wsOpenTimer = null; }
         st.ws = null;
         st.linkOpen = false;
+        st.queueJoinSent = false; // socket novo precisa entrar na fila de novo
+        if (st.leaving) { finishLeave(); return; }
         if (st.leftIntentionally || !st.started) { st.wsState = 'off'; return; }
         st.wsState = 'reconnecting';
         log('conexão com o servidor caiu — tentando de novo (lugar segurado 90s)');
@@ -7168,6 +7272,7 @@ syncHUD(true);
 
     /* ---------- entrar na sala: resume > create/join ---------- */
     function enterRoom() {
+      if (st.leaving || st.leftIntentionally || !st.started) return;
       var r = role();
       var wantedCode = (deps.code && deps.code()) || st.code;
       var saved = wantedCode ? loadToken(wantedCode) : null;
@@ -7177,6 +7282,10 @@ syncHUD(true);
         // partida rápida: entra na fila; o servidor pareia e manda
         // 'matched' com código/papel/token (fluxo de sala daí em diante).
         // Se o WebSocket cair esperando, a reconexão volta pra fila.
+        // v51: um queue-join por socket — duplicado só gera erro
+        // already_in_room/fila dupla no servidor.
+        if (st.inRoom || st.queueJoinSent) return;
+        st.queueJoinSent = true;
         send({ type: 'queue-join',
                character: deps.character ? deps.character() : undefined, name: pname() });
         return;
@@ -7201,7 +7310,9 @@ syncHUD(true);
     }
 
     function onRoomEntered(msg) {
+      if (st.leaving || st.leftIntentionally || !st.started) return;
       st.inRoom = true;
+      st.queueJoinSent = false;
       st.queueWaiting = false; st.queuePosition = null;
       st.code = msg.code; st.role = msg.role; st.token = msg.token;
       if (deps.setRole) deps.setRole(msg.role); // fila atribui o papel aqui
@@ -7224,6 +7335,16 @@ syncHUD(true);
 
     function onServerMessage(msg) {
       var s = sig();
+      /* v51: ack da saída libera a busca nova; qualquer outra
+         mensagem durante a saída é da sessão antiga e morre aqui */
+      if (msg.type === 'left') { if (st.leaving) finishLeave(); return; }
+      if (msg.type === 'queue-cancelled' && st.leaving) {
+        /* o ack que destrava é o 'left' (vem logo atrás no mesmo
+           socket); este só confirma a fila limpa */
+        st.queueWaiting = false; st.queuePosition = null;
+        return;
+      }
+      if (st.leaving || st.leftIntentionally || !st.started) return;
       switch (msg.type) {
         case 'welcome': break;
         case 'created': case 'joined': case 'resumed':
@@ -7242,6 +7363,7 @@ syncHUD(true);
           break;
         case 'queue-cancelled':
           st.queueWaiting = false; st.queuePosition = null;
+          st.queueJoinSent = false;
           log('busca de partida cancelada');
           onQueueCancelled();
           break;
@@ -7267,6 +7389,17 @@ syncHUD(true);
           break;
         case 'peer-left':
           st.peerPresent = false;
+          /* v51: tentativa com o rival que saiu morre inteira —
+             sem isso a oferta velha bloqueava a nova por até 28s
+             ("tentativa viva") quando outro rival entrava logo */
+          st.pendingIce = {}; st.pendingOffer = null;
+          if (s && !connected()) {
+            if (deps.closeAttemptPc) deps.closeAttemptPc(s, s.pc);
+            s.att = null; s.offerSentAt = 0;
+            s.answerReceivedAt = 0; s.answerAppliedAt = 0;
+            s.answeredGuestSid = null; s.answeringAtt = null;
+            s.answerSentAt = 0;
+          }
           onPeerLeft();
           st.peerCharSeen = null;
           st.serverBothReady = false;
@@ -7306,9 +7439,27 @@ syncHUD(true);
     }
 
     function onServerError(msg) {
+      if (st.leaving || st.leftIntentionally || !st.started) return;
       st.lastError = msg.code || 'erro';
       log('servidor respondeu erro: ' + st.lastError);
       if (msg.code === 'peer_absent') return; // tentativa velha; a nova cobre
+      if (msg.code === 'already_in_room') {
+        /* v51 rede de segurança: resíduo de sala anterior neste
+           socket. Sai com ack e reentra pelo caminho atual
+           (fila/criar/entrar) em vez de travar na espera. */
+        var g = st.gen;
+        var wasQueue = st.queue;
+        st.inRoom = false; st.queueJoinSent = false;
+        send({ type: 'queue-cancel' });
+        send({ type: 'leave' });
+        timer(connTimers, function () {
+          if (genAlive(g) && !st.inRoom) {
+            st.queue = wasQueue;
+            enterRoom();
+          }
+        }, 600);
+        return;
+      }
       if (msg.code === 'room_not_found') {
         // convidado pode ter chegado antes do anfitrião criar (link
         // ?sala=) ou o servidor reiniciou: tenta de novo por ~60s
@@ -7362,8 +7513,13 @@ syncHUD(true);
     /* ---------- negociação WebRTC (mesmos hooks da v44) ---------- */
     function attachIceTrickle(pc, att) {
       if (!pc || !pc.addEventListener) return;
+      var g = st.gen;
       pc.addEventListener('icecandidate', function (ev) {
+        var s = sig();
         if (!ev.candidate || connected() || !st.peerPresent) return;
+        /* v51: candidato de PC/tentativa/sessão antiga não sai */
+        if (!genAlive(g) || !s || s.pc !== pc || s.att !== att) return;
+        if (pc.signalingState === 'closed') return;
         var c = ev.candidate;
         sendSignal('ice', {
           att: att, build: build,
@@ -7386,12 +7542,14 @@ syncHUD(true);
       });
     }
     function onSignal(kind, payload) {
+      if (st.leaving || st.leftIntentionally || !st.started) return;
       var s = sig();
       if (payload.build) onPeerBuild(payload.build);
       if (kind === 'ice') {
+        if (!payload.att || (s && s.deadAtts[payload.att])) return;
         if (!s || !s.pc || payload.att !== s.att || !s.pc.remoteDescription) {
-          (st.pendingIce[payload.att] = st.pendingIce[payload.att] || [])
-            .push(payload.candidate);
+          var list = (st.pendingIce[payload.att] = st.pendingIce[payload.att] || []);
+          if (list.length < 24) list.push(payload.candidate);
           return;
         }
         applyPendingIce(s.pc, payload.att);
@@ -7418,6 +7576,7 @@ syncHUD(true);
     function maybeHostAttempt(why, force) {
       var s = sig();
       if (role() !== 'host' || !s || st.paused || connected() ||
+          st.leaving || st.leftIntentionally || !st.started ||
           !st.inRoom || !st.peerPresent || !active()) return;
       if (!force && s.offerSentAt && !s.answerReceivedAt &&
           Date.now() - s.offerSentAt < 28000) return; // tentativa viva
@@ -7425,11 +7584,15 @@ syncHUD(true);
     }
 
     function startHostAttempt(s, why) {
+      if (st.leaving || st.leftIntentionally || !st.started) return;
+      if (sig() !== s) return; // sig de sessão antiga
+      var g = st.gen;
       if (s.att) // avisa o convidado pra descartar a tentativa velha
         sendSignal('renegotiate', { att: s.att, why: why || '', build: build });
       s.attempt++;
       s.att = deps.randId ? deps.randId(8) : String(Date.now());
       var att = s.att;
+      st.pendingIce = {}; // candidato de tentativa velha não vaza
       s.attemptStartedAt = Date.now();
       s.attMode = deps.modeForAttempt(s.attempt);
       s.offerSentAt = 0; s.answerReceivedAt = 0; s.answerAppliedAt = 0;
@@ -7448,16 +7611,28 @@ syncHUD(true);
         pc, s), VIA);
       if (deps.watchAttemptPc) deps.watchAttemptPc(s, pc, att, function () {
         timer(attemptTimers, function () {
-          if (!connected() && st.peerPresent) startHostAttempt(s, s.lastAttemptError);
+          if (genAlive(g) && sig() === s && !connected() && st.peerPresent)
+            startHostAttempt(s, s.lastAttemptError);
         }, 800);
       });
       pc.createOffer()
-        .then(function (offer) { return pc.setLocalDescription(offer); })
+        .then(function (offer) {
+          if (!genAlive(g) || sig() !== s || s.att !== att ||
+              pc.signalingState === 'closed') return null;
+          return pc.setLocalDescription(offer);
+        })
         .then(function () {
+          if (!genAlive(g) || sig() !== s || s.att !== att ||
+              pc.signalingState === 'closed') return null;
           return deps.waitIce(pc, mode.h === 'relay' ? 11000 : 10000, mode.h, s);
         })
-        .then(function () { return deps.encodeSdp(pc.localDescription.sdp); })
+        .then(function () {
+          if (!genAlive(g) || sig() !== s || s.att !== att ||
+              pc.signalingState === 'closed' || !pc.localDescription) return null;
+          return deps.encodeSdp(pc.localDescription.sdp);
+        })
         .then(function (enc) {
+          if (!enc || !genAlive(g) || sig() !== s) return;
           if (st.paused || connected() || s.att !== att) return;
           var types = pc._iceTypes || {};
           s.publishedTypes = types;
@@ -7465,7 +7640,8 @@ syncHUD(true);
             s.lastAttemptError = 'sem candidato relay no anfitrião (TURN não rendeu)';
             log(s.lastAttemptError);
             timer(attemptTimers, function () {
-              if (!connected() && st.peerPresent) startHostAttempt(s, s.lastAttemptError);
+              if (genAlive(g) && sig() === s && !connected() && st.peerPresent)
+                startHostAttempt(s, s.lastAttemptError);
             }, 1500);
             return;
           }
@@ -7479,42 +7655,50 @@ syncHUD(true);
           setPhase('negotiating');
           // prazo da tentativa: sem resposta em 28s, renegocia do zero
           timer(attemptTimers, function () {
-            if (!connected() && s.att === att && !s.answerReceivedAt &&
-                st.peerPresent && !st.paused)
+            if (genAlive(g) && sig() === s && !connected() && s.att === att &&
+                !s.answerReceivedAt && st.peerPresent && !st.paused)
               startHostAttempt(s, 'resposta do convidado não chegou');
           }, 28000);
         })
         .catch(function (e) {
+          if (!genAlive(g) || sig() !== s || s.att !== att) return;
           s.lastAttemptError = 'oferta falhou: ' + (e && e.message || e);
           timer(attemptTimers, function () {
-            if (!connected() && st.peerPresent) startHostAttempt(s, s.lastAttemptError);
+            if (genAlive(g) && sig() === s && !connected() && st.peerPresent)
+              startHostAttempt(s, s.lastAttemptError);
           }, 2000);
         });
     }
 
     function acceptAnswer(payload) {
+      if (st.leaving || st.leftIntentionally || !st.started) return;
       var s = sig();
       if (!s || !payload.sdp) return;
       if (payload.att !== s.att) { s.staleIgnored = (s.staleIgnored || 0) + 1; return; }
       if (s.answerAppliedAt || s.answeredGuestSid) return;
+      var g = st.gen;
       s.answeredGuestSid = payload.sid || 'guest';
       s.answerReceivedAt = Date.now();
       setPhase('negotiating');
       var pc = s.pc, att = s.att, conn = s.hostConn;
       deps.decodeSdp(payload.sdp).then(function (sdp) {
+        if (!genAlive(g) || sig() !== s || s.att !== att || !pc ||
+            pc.signalingState === 'closed') return null;
         if (deps.candidateTypesFromSdp)
           s.remoteTypes = deps.candidateTypesFromSdp(sdp);
         return pc.setRemoteDescription({ type: 'answer', sdp: sdp });
       }).then(function () {
-        if (s.att !== att) return;
+        if (!genAlive(g) || sig() !== s || s.att !== att) return;
         s.answerAppliedAt = Date.now();
         applyPendingIce(pc, att);
         deps.acceptConn(conn, VIA);
         timer(attemptTimers, function () {
-          if (!connected() && s.att === att && st.peerPresent && !st.paused)
+          if (genAlive(g) && sig() === s && !connected() && s.att === att &&
+              st.peerPresent && !st.paused)
             startHostAttempt(s, 'canal de dados não abriu após a resposta');
         }, 20000);
       }).catch(function (e) {
+        if (!genAlive(g) || sig() !== s || s.att !== att) return;
         s.lastAttemptError = 'resposta inválida: ' + (e && e.message || e);
         s.answeredGuestSid = null;
         if (!connected() && st.peerPresent) startHostAttempt(s, 'resposta inválida');
@@ -7522,8 +7706,10 @@ syncHUD(true);
     }
 
     function answerOffer(payload) {
+      if (st.leaving || st.leftIntentionally || !st.started) return;
       var s = sig();
       if (!s || connected() || st.paused) return;
+      var g = st.gen;
       var att = payload.att;
       if (s.deadAtts[att] || s.answeringAtt === att) return;
       if (s.att === att && s.answerSentAt) return; // já respondi esta
@@ -7539,25 +7725,45 @@ syncHUD(true);
       var pc = deps.makePc(s.attMode.g, s); s.pc = pc;
       attachIceTrickle(pc, att);
       pc.ondatachannel = function (ev) {
+        if (!genAlive(g) || sig() !== s || s.pc !== pc) {
+          try { ev.channel.close(); } catch (e) {}
+          return;
+        }
         deps.acceptConn(deps.shimConn(ev.channel, pc, s), VIA);
       };
       if (deps.watchAttemptPc) deps.watchAttemptPc(s, pc, att, function (why) {
-        killGuestAttempt(s, att, why || s.lastAttemptError);
+        if (genAlive(g) && sig() === s)
+          killGuestAttempt(s, att, why || s.lastAttemptError);
       });
       deps.decodeSdp(payload.sdp).then(function (sdp) {
+        if (!genAlive(g) || sig() !== s || s.att !== att ||
+            pc.signalingState === 'closed') return null;
         if (deps.candidateTypesFromSdp)
           s.remoteTypes = deps.candidateTypesFromSdp(sdp);
         return pc.setRemoteDescription({ type: 'offer', sdp: sdp });
       }).then(function () {
+        if (!genAlive(g) || sig() !== s || s.att !== att ||
+            pc.signalingState === 'closed') return null;
         applyPendingIce(pc, att);
         return pc.createAnswer();
-      }).then(function (ans) { return pc.setLocalDescription(ans); })
+      }).then(function (ans) {
+        if (!ans || !genAlive(g) || sig() !== s || s.att !== att ||
+            pc.signalingState === 'closed') return null;
+        return pc.setLocalDescription(ans);
+      })
         .then(function () {
+          if (!genAlive(g) || sig() !== s || s.att !== att ||
+              pc.signalingState === 'closed') return null;
           return deps.waitIce(pc, s.attMode.g === 'relay' ? 11000 : 10000,
                               s.attMode.g, s);
         })
-        .then(function () { return deps.encodeSdp(pc.localDescription.sdp); })
+        .then(function () {
+          if (!genAlive(g) || sig() !== s || s.att !== att ||
+              pc.signalingState === 'closed' || !pc.localDescription) return null;
+          return deps.encodeSdp(pc.localDescription.sdp);
+        })
         .then(function (enc) {
+          if (!enc || !genAlive(g) || sig() !== s) return;
           if (st.paused || connected() || s.att !== att) return;
           var types = pc._iceTypes || {};
           s.publishedTypes = types;
@@ -7574,18 +7780,21 @@ syncHUD(true);
             ts: Date.now()
           });
           timer(attemptTimers, function () {
-            if (!connected() && s.att === att && !st.paused)
+            if (genAlive(g) && sig() === s && !connected() && s.att === att && !st.paused)
               killGuestAttempt(s, att, 'canal de dados não abriu após a resposta');
           }, 20000);
         })
         .catch(function (e) {
+          if (!genAlive(g) || sig() !== s || s.att !== att) return;
           killGuestAttempt(s, att, 'resposta falhou: ' + (e && e.message || e));
         });
     }
 
     function killGuestAttempt(s, att, why, notify) {
-      if (s.deadAtts[att] || connected()) return;
+      if (st.leaving || st.leftIntentionally || !st.started) return;
+      if (sig() !== s || s.deadAtts[att] || connected()) return;
       s.deadAtts[att] = true;
+      delete st.pendingIce[att];
       s.lastAttemptError = why;
       s.answeringAtt = null;
       s.answerSentAt = 0;
@@ -7596,12 +7805,7 @@ syncHUD(true);
         sendSignal('renegotiate', { att: att, why: why, build: build });
     }
 
-    /* ---------- API pública (glue do jogo) ---------- */
-    return {
-      // startTransport() chama isto. Idempotente e ciente de reconexão:
-      // se já está na sala, só retoma a negociação (host oferece de novo
-      // se o rival está presente; convidado espera a oferta).
-      start: function (opts) {
+    function startNow(opts) {
         st.started = true;
         st.paused = false;
         st.leftIntentionally = false;
@@ -7625,8 +7829,25 @@ syncHUD(true);
           refreshUI();
           return;
         }
-        connect();
+        /* v51: socket aberto mas fora da sala (ex.: voltou da
+           fila cancelada sem fechar): entra já, sem esperar
+           um onopen que não vem */
+        if (st.linkOpen && !st.inRoom) enterRoom();
+        else connect();
         if (!st.linkOpen) notifyFallback('sem-transporte'); // agenda aviso 90s
+    }
+
+    /* ---------- API pública (glue do jogo) ---------- */
+    return {
+      // startTransport() chama isto. Idempotente e ciente de reconexão:
+      // se já está na sala, só retoma a negociação (host oferece de novo
+      // se o rival está presente; convidado espera a oferta).
+      // v51: durante a saída confirmada, a busca nova espera o ack
+      // (a mais recente vence) em vez de abrir socket/fila por cima
+      // do fantasma da sessão anterior.
+      start: function (opts) {
+        if (st.leaving) { st.pendingStart = { opts: opts }; return; }
+        startNow(opts);
       },
       // bindConn() ao abrir o DataChannel: para de negociar, mas MANTÉM
       // o WebSocket e o lugar na sala — se a luta cair, a reconexão
@@ -7635,39 +7856,24 @@ syncHUD(true);
         st.paused = true;
         clearTimers(attemptTimers);
       },
-      // leaveToMenu()/showError(): sai de vez.
-      leave: function () {
-        st.leftIntentionally = true;
-        st.started = false;
-        st.paused = false;
-        clearTimers(attemptTimers);
-        clearTimers(connTimers);
-        if (st.inRoom) send({ type: 'leave' });
-        else if (st.queueWaiting || st.queue) send({ type: 'queue-cancel' });
-        st.queue = false; st.queueWaiting = false; st.queuePosition = null;
-        if (st.code) clearToken(st.code);
-        if (st.wsOpenTimer) { clearTimeout(st.wsOpenTimer); st.wsOpenTimer = null; }
-        if (st.ws) { try { st.ws.close(); } catch (e) {} st.ws = null; }
-        st.linkOpen = false; st.pingStarted = false;
-        st.wsState = 'off';
-        st.everOpened = false; st.connectStartedAt = 0;
-        st.reconnectTries = 0;
-        st.fallbackNotified = false; st.fallbackScheduled = false;
-        st.inRoom = false; st.peerPresent = false;
-        st.code = null; st.token = null; st.pendingOffer = null;
-        st.lastError = '';
+      // leaveToMenu()/showError(): sai de vez, com ack do servidor
+      // antes de fechar o socket (timeout de segurança de 2,5s).
+      leave: function (cb) {
+        requestLeave({ cb: cb });
       },
-      // cancelar a busca da partida rápida (resposta: queue-cancelled)
+      // cancelar a busca da partida rápida: mesma saída confirmada
+      // (queue-cancel + leave cobrem o matched que raced); o
+      // onQueueCancelled dispara quando o servidor confirma.
       cancelQueue: function () {
-        if (st.queueWaiting || st.queue) send({ type: 'queue-cancel' });
+        requestLeave({ cancel: true });
       },
       // espelho pré-conexão (pickChar/toggleReady chamam junto do
       // DataChannel; a verdade da luta segue no onMessage do jogo)
       presence: function (character) {
-        if (st.inRoom) send({ type: 'presence', character: character, name: pname() });
+        if (st.inRoom && !st.leaving) send({ type: 'presence', character: character, name: pname() });
       },
       pronto: function (ready, character) {
-        if (st.inRoom) send({ type: 'ready', ready: !!ready, character: character, name: pname() });
+        if (st.inRoom && !st.leaving) send({ type: 'ready', ready: !!ready, character: character, name: pname() });
       },
       state: function () { return st; },
       diagLines: function () {
@@ -7726,7 +7932,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 1000, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v50 · 15/12/2026';
+  var BUILD_ID = 'v51 · 15/12/2026';
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -7750,6 +7956,11 @@ window.Net = (function(){
     createTries:0, joinTimer:null, openTimer:null, statusTimer:null,
     reconnecting:false, sig:null, via:null, ownSig:null, queueMode:false,
     fastConn:null, peerSid:null, peerBuild:null, peerBye:false, lastInSeq:0,
+    /* v51: geração da sessão (avança a cada saída/busca nova;
+       canal/mensagem/timer de geração velha é ignorado) e
+       registro de TODOS os PeerConnections criados, pra fechar
+       também os perdedores ao sair/cancelar/buscar de novo */
+    gen:0, allPcs:[], requeueTimer:null, searching:false,
     /* latência medida (v34): RTT ida-e-volta amostrado, pipeline
        input->snapshot confirmado pelo ack, compensações aplicadas */
     rttSamples:[], rttAvg:null, rttP95:null, jitter:null, lastRtt:null, peerRtt:null,
@@ -7903,9 +8114,12 @@ window.Net = (function(){
     hud.style.display = on ? 'block' : 'none';
     hud.classList.toggle('bad', !Net.connected || Net.frozen);
     var t = el('netHudText');
-    var resp = perceivedMs();
+    /* v51: HUD mostra o MESMO RTT ida-e-volta nos dois lados,
+       com o mesmo rótulo — comparável entre anfitrião e
+       convidado. A resposta percebida (que só o convidado sente
+       maior, por arquitetura) fica só no diagnóstico. */
     if (t) t.textContent = Net.frozen ? 'Conexão caiu'
-      : ('Online' + (resp != null ? ' · resposta ~' + Math.round(resp) + ' ms' : ''));
+      : ('Online' + (Net.rttAvg != null ? ' · RTT ~' + Math.round(Net.rttAvg) + ' ms' : ''));
   }
   function setOnlineMenu(on){
     var start = el('btnStart');
@@ -7921,6 +8135,7 @@ window.Net = (function(){
   }
   function showError(txt){
     ownLeave();
+    resetSessionState();
     Net.queueMode = false;
     show('btnCancelQueue', false);
     show('btnLeaveRoom', true);
@@ -8220,10 +8435,23 @@ window.Net = (function(){
     lines.push('papel: ' + (Net.role || '?') + ' · sala: ' + (Net.code || '?') +
       ' · conectado: ' + (Net.connected ? 'sim' : 'não') +
       ' · em luta: ' + (Net.inMatch ? 'sim' : 'não'));
-    if (Net.rttAvg != null)
-      lines.push('latência: RTT médio ' + Math.round(Net.rttAvg) + 'ms · p95 ' +
-        Math.round(Net.rttP95 || Net.rttAvg) + 'ms · jitter ' +
-        Math.round(Net.jitter || 0) + 'ms');
+    if (Net.rttAvg != null || Net.peerRtt != null){
+      /* v51: RTT dos dois lados, medido do mesmo jeito
+         (ping/pong ida-e-volta) — comparável. A resposta
+         percebida é estimativa local e NÃO comparável entre
+         anfitrião e convidado (arquitetura host-autoritativo). */
+      lines.push('latência comparável: meu RTT médio ' +
+        (Net.rttAvg != null ? Math.round(Net.rttAvg) + 'ms' : '?') +
+        ' · RTT do rival ' +
+        (Net.peerRtt != null ? Math.round(Net.peerRtt) + 'ms' : 'ainda não reportado') +
+        (Net.rttAvg != null
+          ? ' · meu p95 ' + Math.round(Net.rttP95 || Net.rttAvg) +
+            'ms · jitter ' + Math.round(Net.jitter || 0) + 'ms' : ''));
+      var perc = perceivedMs();
+      if (perc != null)
+        lines.push('resposta percebida estimada (não comparável entre anfitrião/convidado): ~' +
+          Math.round(perc) + 'ms');
+    }
     if (sig) lines.push('tempo tentando: ' +
       Math.round((Date.now() - sig.startedAt) / 1000) + 's');
     if (Net.ownSig) Net.ownSig.diagLines().forEach(function(l){ lines.push(l); });
@@ -8360,9 +8588,16 @@ window.Net = (function(){
   }
   function makePc(mode, sig){
     var pc = new RTCPeerConnection({
-      iceServers:iceServers(), iceCandidatePoolSize:4,
+      /* v51: pool 0 — candidato pré-coletado de PC morto era
+         uma das causas do zero candidatos na reconexão */
+      iceServers:iceServers(), iceCandidatePoolSize:0,
       iceTransportPolicy:mode === 'relay' ? 'relay' : 'all',
       bundlePolicy:'max-bundle'
+    });
+    pc._gen = Net.gen;
+    Net.allPcs.push(pc); /* registro pra fechar TODOS ao sair */
+    pc.addEventListener('connectionstatechange', function(){
+      if (pc.connectionState === 'closed') unregisterPc(pc);
     });
     pc._iceTypes = {};
     pc._mode = mode || 'all';
@@ -8465,10 +8700,60 @@ window.Net = (function(){
     if (!Net.connected && !Net.inMatch) refreshLobbyUI();
     refreshDiag();
   }
+  function unregisterPc(pc){
+    var i = Net.allPcs.indexOf(pc);
+    if (i >= 0) Net.allPcs.splice(i, 1);
+  }
+  /* v51: fecha TODOS os PeerConnections registrados (vencedor,
+     perdedores e canal rápido), exceto o PC guardado. É o que
+     impede PC zumbi de partida antiga de segurar candidatos
+     ICE e travar a reconexão com zero candidatos. */
+  function closeAllPcs(exceptPc){
+    Net.allPcs.slice().forEach(function(pc){
+      if (pc === exceptPc) return;
+      unregisterPc(pc);
+      try { pc.close(); } catch(e){}
+    });
+    if (Net.sig && Net.sig.pc && Net.sig.pc !== exceptPc) Net.sig.pc = null;
+    if (Net.fastConn && Net.fastConn._pc !== exceptPc) Net.fastConn = null;
+    if (Net.conn && Net.conn._pc !== exceptPc) Net.conn = null;
+  }
+  /* v51: estado de sessão zerado entre partidas (personagem do
+     rival, RTT, sequência, snapshot, previsão, inputs). Não roda
+     em revanche nem em reconexão da mesma luta. */
+  function resetSessionState(){
+    Net.gen++;
+    if (Net.requeueTimer){ clearTimeout(Net.requeueTimer); Net.requeueTimer = null; }
+    Net.searching = false;
+    Net.peerChar = null; Net.peerReady = false; Net.myReady = false;
+    Net.peerSid = null; Net.peerBuild = null; Net.peerBye = false;
+    Net.rttSamples = []; Net.rttAvg = null; Net.rttP95 = null;
+    Net.jitter = null; Net.lastRtt = null; Net.peerRtt = null;
+    Net.pipeSamples = []; Net.pipeAvg = null;
+    Net.compParryMs = 0; Net.compAtkMs = 0; Net.interpTau = 30;
+    Net.ping = null;
+    Net.seq = 0; Net.inSeq = 0; Net.lastInSeq = 0;
+    Net.snap = null; Net.snapAt = 0; Net.events = [];
+    Net.remote = { f:0, r:0, guard:false, crouch:false, camX:1, camZ:0,
+                   press:{}, shunpo:null, at:0 };
+    Net.latch = {}; Net.latchShunpo = null;
+    Net.pred = { ox:0, oz:0, oy:0, vx:0, vz:0, atkAt:0, atkType:null,
+                 dashAt:0, jumpAt:0, corrections:0, corrWindowAt:0, corrPerMin:0 };
+    Net.snapCount = 0; Net.snapWindowAt = 0; Net.snapPerSec = 0;
+    Net.snapGapAvg = null; Net.lastSnapAt = 0;
+    Net.inputSent = 0; Net.inputWindowAt = 0; Net.inputPerSec = 0;
+    Net.inputRecv = 0; Net.lastInputSentAt = 0; Net.inputSentAtBySeq = {};
+    Net.frozen = false; Net.reconnecting = false; Net.autoReconTried = false;
+    Net.via = null;
+    if (typeof E !== 'undefined' && E){ E._parryBonusMs = 0; E._atkCompMs = 0; }
+    refreshBuildMark();
+  }
   function closeAttemptPc(sig, pc){
     if (!pc) return;
     if (sig.pc === pc) sig.pc = null;
     if (Net.conn && Net.conn._pc === pc && !Net.connected) Net.conn = null;
+    if (Net.fastConn && Net.fastConn._pc === pc && !Net.connected) Net.fastConn = null;
+    unregisterPc(pc);
     try { pc.close(); } catch(e){}
   }
   /* vigia uma tentativa: ICE failed, disconnected prolongado ou
@@ -8476,8 +8761,10 @@ window.Net = (function(){
      renegociar do zero, em vez de ficar minutos em "connecting" */
   function watchAttemptPc(sig, pc, att, onDead){
     var dead = false;
+    var g = Net.gen;
     function die(why){
       if (dead || sig.stopped || Net.connected || sig.att !== att) return;
+      if (g !== Net.gen || Net.sig !== sig || pc.signalingState === 'closed') return;
       dead = true;
       sig.lastAttemptError = why + ' (tentativa ' + (sig.attempt || '?') + ')';
       logAttempt(sig, 'tentativa ' + (sig.attempt || '?') + ' morreu: ' + why +
@@ -8506,8 +8793,14 @@ window.Net = (function(){
   function shimConn(dc, pc, sig){
     var c = {
       open:false, _h:{}, _pc:pc, _dc:dc, label:dc.label || '',
+      _gen:(pc && pc._gen != null ? pc._gen : Net.gen),
       send:function(m){ try { dc.send(JSON.stringify(m)); } catch(e){} },
-      close:function(){ try { dc.close(); } catch(e){} try { pc.close(); } catch(e){} },
+      close:function(){
+        try { dc.close(); } catch(e){}
+        unregisterPc(pc);
+        try { pc.close(); } catch(e){}
+      },
+      closeDc:function(){ try { dc.close(); } catch(e){} },
       on:function(ev, fn){ (c._h[ev] = c._h[ev] || []).push(fn); },
       _emit:function(ev, arg){ (c._h[ev] || []).slice().forEach(function(f){ f(arg); }); }
     };
@@ -8531,9 +8824,18 @@ window.Net = (function(){
   }
   function acceptConn(conn, via){
     conn._via = via;
+    /* v51: canal de sessão antiga nunca vira a conexão atual */
+    if (conn._gen !== Net.gen){
+      try { conn.close(); } catch(e){}
+      return false;
+    }
     if (conn.label === 'duelo-fast'){ bindFast(conn); return true; }
     if (Net.connected && Net.conn && Net.conn !== conn){
-      try { conn.close(); } catch(e){}
+      /* perdedor fecha inteiro; se divide o PC com o vencedor
+         (canal rápido), fecha só o canal */
+      try {
+        if (conn._pc === Net.conn._pc) conn.closeDc(); else conn.close();
+      } catch(e){}
       return false;
     }
     /* candidato ainda não é a conexão: Net.conn só aponta pra quem
@@ -8546,22 +8848,27 @@ window.Net = (function(){
     if (conn._boundFast) return;
     conn._boundFast = true;
     conn.on('open', function(){
+      if (conn._gen !== Net.gen){ try { conn.close(); } catch(e){} return; }
       if (Net.fastConn && Net.fastConn !== conn && Net.fastConn.open){
-        try { conn.close(); } catch(e){}
+        try {
+          if (Net.conn && conn._pc === Net.conn._pc) conn.closeDc();
+          else conn.close();
+        } catch(e){}
         return;
       }
       Net.fastConn = conn;
       if (Net.sig) logAttempt(Net.sig, 'canal rápido aberto');
     });
-    conn.on('data', onMessage);
+    conn.on('data', function(m){
+      if (conn._gen === Net.gen) onMessage(m);
+    });
     conn.on('close', function(){ if (Net.fastConn === conn) Net.fastConn = null; });
     conn.on('error', function(){ if (Net.fastConn === conn) Net.fastConn = null; });
   }
   function closeLosingPcs(winner){
-    var sig = Net.sig;
-    if (!sig || !sig.pc || winner._pc === sig.pc) return;
-    if (Net.fastConn && Net.fastConn.open && Net.fastConn._pc === sig.pc) return;
-    try { sig.pc.close(); } catch(e){}
+    /* v51: o vencedor fecha TODOS os perdedores registrados,
+       não só o sig.pc — PC de tentativa antiga não sobrevive */
+    closeAllPcs(winner && winner._pc);
   }
   function stopSignaling(){
     if (Net.ownSig) Net.ownSig.pause(); /* para de negociar, mantém sala/token */
@@ -8573,15 +8880,31 @@ window.Net = (function(){
   }
   function stopTransport(){
     stopSignaling();
-    if (Net.sig && Net.sig.pc && !Net.connected){
-      try { Net.sig.pc.close(); } catch(e){}
-    }
-    if (Net.conn){ try { Net.conn.close(); } catch(e){} Net.conn = null; }
-    if (Net.fastConn && !Net.connected) Net.fastConn = null;
+    /* v51: sair/cancelar/buscar de novo fecha todos os PCs,
+       inclusive perdedores e o do canal rápido */
+    closeAllPcs(null);
+    Net.conn = null;
+    Net.fastConn = null;
+    Net.connected = false;
   }
 
   /* ---------- servidor de sinalização próprio ---------- */
   function ownLeave(){ if (Net.ownSig) Net.ownSig.leave(); }
+  /* v51: retorno à fila por caminho único — um timer só, preso à
+     geração; peer-left + leave-to-menu juntos não duplicam a
+     busca, e sair no meio cancela o retorno */
+  function scheduleRequeue(){
+    if (!Net.queueMode || Net.connected || Net.inMatch || !Net.active) return;
+    if (Net.requeueTimer) return;
+    setStatus('O rival saiu antes de ligar — voltando pra fila…');
+    var g = Net.gen;
+    Net.requeueTimer = setTimeout(function(){
+      Net.requeueTimer = null;
+      if (g !== Net.gen) return;
+      if (Net.queueMode && !Net.connected && !Net.inMatch && Net.active)
+        Net.quickMatch(true);
+    }, 800);
+  }
   function ensureOwnSig(){
     if (Net.ownSig) return Net.ownSig;
     Net.ownSig = window.DueloSinalizacaoV45.createOwnSignaling({
@@ -8590,7 +8913,7 @@ window.Net = (function(){
       role:function(){ return Net.role; },
       code:function(){ return Net.code; },
       setCode:function(c){ Net.code = c; setOnlineMenu(true); refreshLobbyUI(); },
-      setRole:function(r){ Net.role = r; refreshLobbyUI(); },
+      setRole:function(r){ Net.role = r; Net.searching = false; refreshLobbyUI(); },
       character:function(){ return selChar; },
       playerName:function(){ return window.GnarkillAuth ? window.GnarkillAuth.playerName() : undefined; },
       isConnected:function(){ return Net.connected; },
@@ -8603,6 +8926,7 @@ window.Net = (function(){
       candidateTypesFromSdp:candidateTypesFromSdp,
       shimConn:shimConn, acceptConn:acceptConn,
       watchAttemptPc:watchAttemptPc, closeAttemptPc:closeAttemptPc,
+      closeAllPcs:function(){ closeAllPcs(null); },
       log:function(t){ if (Net.sig) logAttempt(Net.sig, t); },
       setPhase:function(p){ if (Net.sig) setPhase(Net.sig, p); },
       onStatus:setStatus,
@@ -8611,26 +8935,17 @@ window.Net = (function(){
         showRouteError('O servidor de conexão não respondeu — continuo tentando em segundo plano. Confere a internet dos dois aparelhos ou toca em Tentar de novo.');
       },
       onQueueCancelled:function(){
-        if (Net.queueMode && !Net.role) leaveToMenu('Busca cancelada.');
+        if (Net.active && Net.queueMode) leaveToMenu('Busca cancelada.');
       },
       onPeerLeft:function(){
         /* rival da partida rápida saiu antes de ligar: volta pra fila
            sozinho em vez de ficar esperando numa sala vazia */
-        if (Net.queueMode && !Net.connected && !Net.inMatch && Net.active){
-          setStatus('O rival saiu antes de ligar — voltando pra fila…');
-          setTimeout(function(){
-            if (Net.queueMode && !Net.connected && !Net.inMatch && Net.active)
-              Net.quickMatch();
-          }, 800);
-        }
+        scheduleRequeue();
       },
       onLeaveToMenu:function(msg){
         if (Net.queueMode && !Net.connected && !Net.inMatch &&
             /anfitrião saiu/.test(msg || '')){
-          setStatus('O rival saiu antes de ligar — voltando pra fila…');
-          setTimeout(function(){
-            if (Net.queueMode && !Net.connected && !Net.inMatch) Net.quickMatch();
-          }, 800);
+          scheduleRequeue();
           return;
         }
         leaveToMenu(msg);
@@ -8677,13 +8992,18 @@ window.Net = (function(){
   }
 
   /* ---------- partida rápida (matchmaking) ---------- */
-  Net.quickMatch = function(){
+  Net.quickMatch = function(force){
     ensureAudio();
-    ownLeave(); /* fila/sala anterior não vaza pra busca nova */
+    if (Net.connected || Net.inMatch) return;
+    /* v51: caminho único de busca — toque duplicado durante a
+       procura não abre segunda fila; retorno automático usa force */
+    if (!force && Net.searching && Net.active && Net.queueMode && !Net.role) return;
+    ownLeave(); /* saída confirmada: fila/sala anterior não vaza */
+    resetSessionState();
     Net.lastAction = { kind:'queue' };
     Net.active = true; Net.role = null; Net.code = null; Net.connected = false;
     Net.queueMode = true;
-    Net.myReady = false; Net.peerReady = false; Net.peerChar = null;
+    Net.searching = true;
     setOnlineMenu(true);
     show('btnNetRetry', false);
     show('onlinePanel', true);
@@ -8691,19 +9011,20 @@ window.Net = (function(){
     show('btnCopyCode', false);
     show('btnCopyInvite', false);
     setStatus('Procurando rival…');
-    startTransport();
+    startTransport(); /* espera o ack da saída, se houver */
     refreshLobbyUI();
   };
   Net.cancelQueue = function(){
     ensureAudio();
     var st = Net.ownSig ? Net.ownSig.state() : null;
-    if (st && st.linkOpen && st.queueWaiting){
+    if (st && (st.linkOpen || st.leaving)){
       setStatus('Cancelando a busca…');
-      Net.ownSig.cancelQueue(); /* queue-cancelled -> leaveToMenu */
+      Net.ownSig.cancelQueue(); /* ack -> onQueueCancelled -> leaveToMenu */
+      var g = Net.gen;
       setTimeout(function(){
-        if (Net.queueMode && !Net.role && Net.active)
+        if (g === Net.gen && Net.queueMode && Net.active && !Net.connected)
           leaveToMenu('Busca cancelada.');
-      }, 3000);
+      }, 4000);
     } else {
       leaveToMenu('Busca cancelada.');
     }
@@ -8711,13 +9032,14 @@ window.Net = (function(){
 
   /* ---------- criar sala (anfitrião) ---------- */
   Net.createRoom = function(keepCode){
+    if (Net.connected && Net.role === 'host'){ refreshLobbyUI(); return; }
     Net.queueMode = false;
     ensureAudio();
     Net.lastAction = { kind:'create' };
-    Net.active = true; Net.role = 'host'; Net.connected = false;
-    Net.myReady = false; Net.peerReady = false; Net.peerChar = null;
     if (!keepCode){ ownLeave(); Net.code = null; } /* servidor atribui o código */
     else if (Net.ownSig && Net.ownSig.state().role === 'guest'){ ownLeave(); Net.code = null; }
+    resetSessionState();
+    Net.active = true; Net.role = 'host'; Net.connected = false;
     setOnlineMenu(true);
     show('btnNetRetry', false);
     show('onlinePanel', true);
@@ -8743,11 +9065,14 @@ window.Net = (function(){
       Net.active = false; Net.role = null;
       return;
     }
+    if (Net.connected && Net.role === 'guest' && Net.code === code){
+      refreshLobbyUI(); return;
+    }
     if (Net.ownSig && (Net.ownSig.state().role !== 'guest' ||
-        Net.ownSig.state().code !== code)) ownLeave();
+        Net.ownSig.state().code !== code || Net.searching)) ownLeave();
+    resetSessionState();
     Net.lastAction = { kind:'join', code:code };
     Net.active = true; Net.role = 'guest'; Net.code = code; Net.connected = false;
-    Net.myReady = false; Net.peerReady = false; Net.peerChar = null;
     setOnlineMenu(true);
     show('btnNetRetry', false);
     show('onlinePanel', true);
@@ -8759,11 +9084,21 @@ window.Net = (function(){
   /* ---------- canal com o rival ---------- */
   function bindConn(conn){
     conn.on('open', function(){
-      if (Net.connected && Net.conn !== conn){
+      /* v51: canal de sessão antiga abrindo tarde não vira a
+         conexão atual nem fecha os PCs da busca nova */
+      if (conn._gen !== Net.gen){
         try { conn.close(); } catch(e){}
         return;
       }
+      if (Net.connected && Net.conn !== conn){
+        try {
+          if (Net.conn && conn._pc === Net.conn._pc) conn.closeDc();
+          else conn.close();
+        } catch(e){}
+        return;
+      }
       Net.conn = conn;
+      Net.searching = false;
       Net.via = conn._via || Net.via;
       Net.connected = true;
       Net.peerBye = false;
@@ -8783,13 +9118,18 @@ window.Net = (function(){
       refreshDiag();
       refreshLobbyUI();
     });
-    conn.on('data', onMessage);
+    conn.on('data', function(m){
+      if (conn._gen === Net.gen) onMessage(m);
+    });
     conn.on('close', function(){
+      if (conn._gen !== Net.gen) return;
       if (Net.fastConn && Net.fastConn._pc && conn._pc === Net.fastConn._pc)
         Net.fastConn = null;
       if (Net.conn === conn) onConnClosed();
     });
-    conn.on('error', function(){ if (Net.conn === conn && Net.connected) onConnClosed(); });
+    conn.on('error', function(){
+      if (conn._gen === Net.gen && Net.conn === conn && Net.connected) onConnClosed();
+    });
   }
   function onConnClosed(fromWatchdog){
     if (!Net.active) return;
@@ -8811,15 +9151,19 @@ window.Net = (function(){
       if (Net.role === 'host') startTransport(fromWatchdog);
       else if (!Net.peerBye && !Net.autoReconTried){
         Net.autoReconTried = true;
+        var g = Net.gen;
         setTimeout(function(){
-          if (Net.active && Net.frozen && !Net.connected) Net.reconnect();
+          if (g === Net.gen && Net.active && Net.frozen && !Net.connected)
+            Net.reconnect();
         }, 1200);
       }
       return;
     }
     Net.peerReady = false;
     if (Net.role === 'host'){
-      Net.peerChar = null;
+      /* rival saiu do lobby: estado dele não vaza pro próximo */
+      Net.peerChar = null; Net.peerSid = null; Net.peerRtt = null;
+      Net.rttSamples = []; Net.rttAvg = null; Net.lastInSeq = 0;
       startTransport();
       refreshLobbyUI();
       setStatus('O rival saiu da sala. O código continua valendo — espera ele voltar ou manda pra outro amigo.');
@@ -8921,10 +9265,15 @@ window.Net = (function(){
         if (Net.role === 'guest') acceptSnapshot(m);
         break;
       case 'ping':
-        send({ t:'pong', ts:m.ts });
+        /* v51: cada lado reporta sua média de RTT ao outro, pra
+           o diagnóstico trazer os dois números comparáveis */
+        if (m.rtt > 0){ Net.peerRtt = m.rtt; updateCompensation(m.rtt); }
+        send({ t:'pong', ts:m.ts,
+               rtt:Net.rttAvg ? Math.round(Net.rttAvg) : 0 });
         break;
       case 'pong':
         recordRtt(performance.now() - m.ts);
+        if (m.rtt > 0){ Net.peerRtt = m.rtt; updateCompensation(m.rtt); }
         refreshNetHud();
         break;
       case 'lobby':
@@ -8997,8 +9346,9 @@ window.Net = (function(){
   }
   function scheduleBegin(delay){
     setStatus('Os dois prontos! Começando o duelo…');
+    var g = Net.gen;
     setTimeout(function(){
-      if (Net.active && Net.connected) beginOnlineMatch();
+      if (g === Net.gen && Net.active && Net.connected) beginOnlineMatch();
     }, Math.max(0, delay - (Net.ping ? Net.ping / 2 : 0)));
   }
   function beginOnlineMatch(){
@@ -9076,17 +9426,13 @@ window.Net = (function(){
 
   /* ---------- sair ---------- */
   function leaveToMenu(msg){
-    ownLeave();
+    ownLeave(); /* ack do servidor antes de fechar o socket */
+    resetSessionState(); /* geração nova + estado zerado */
     Net.queueMode = false;
     show('btnCancelQueue', false);
     show('btnLeaveRoom', true);
-    stopTransport();
-    Net.fastConn = null; Net.peerSid = null; Net.peerBuild = null;
-    Net.peerBye = false; Net.lastInSeq = 0;
-    Net.rttSamples = []; Net.rttAvg = null; Net.rttP95 = null; Net.jitter = null;
-    Net.pipeSamples = []; Net.pipeAvg = null; Net.peerRtt = null;
-    refreshBuildMark();
-    Net.sig = null; Net.via = null;
+    stopTransport(); /* fecha todos os PCs, inclusive perdedores */
+    Net.sig = null;
     show('btnCopyDiag', false);
     var dg = el('netDiag'); if (dg){ dg.textContent = ''; dg._txt = ''; }
     Net.active = false; Net.role = null; Net.code = null;
@@ -9140,8 +9486,9 @@ window.Net = (function(){
     Net.connected = false;
     setStatus('Reconectando à sala ' + Net.code + ' pelo servidor…');
     startTransport();
+    var g = Net.gen;
     setTimeout(function(){
-      if (Net.reconnecting && !Net.connected && Net.active){
+      if (g === Net.gen && Net.reconnecting && !Net.connected && Net.active){
         showNetOverlay('Não consegui reconectar',
           'O anfitrião pode ter saído da sala. Volta ao menu e tenta entrar de novo com o código.', true);
       }
@@ -9715,11 +10062,14 @@ window.Net = (function(){
     if (!document.hidden && Net.active && Net.connected){
       /* voltar do segundo plano não é queda: dá graça e pinga já */
       Net.lastMsgAt = performance.now();
-      send({ t:'ping', ts:performance.now() });
+      send({ t:'ping', ts:performance.now(),
+             rtt:Net.rttAvg ? Math.round(Net.rttAvg) : 0 });
     }
   });
   setInterval(function(){
-    if (Net.active && Net.connected) send({ t:'ping', ts:performance.now() });
+    if (Net.active && Net.connected)
+      send({ t:'ping', ts:performance.now(),
+             rtt:Net.rttAvg ? Math.round(Net.rttAvg) : 0 });
   }, PING_MS);
 
   /* ---------- copiar código / convite ---------- */
