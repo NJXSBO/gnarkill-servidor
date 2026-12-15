@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#fff3f8" />
-    <meta name="description" content="Duelo de samurais chibi em 3D cartunesco, nas regras do Bushido Blade: sem barra de vida, um golpe limpo decide. Jogue solo contra a IA ou online com um amigo por código de sala." />
+    <meta name="description" content="Duelo de samurais chibi em 3D cartunesco, nas regras do Bushido Blade: sem barra de vida, um golpe limpo decide. Jogue solo contra a IA ou online na partida rápida e por código de sala." />
     <link rel="icon" href="data:," />
     <title>Duelo do Gnarkill Samurai</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -51,7 +51,7 @@
         padding:6px 14px; min-width:0;
         box-shadow:0 8px 22px rgba(214,110,155,.2), inset 0 1px 0 #ffffff;
         display:flex; align-items:center; gap:10px; flex-wrap:wrap;
-        backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+       
       }
       .fighter-card.enemy{ flex-direction:row-reverse; }
       .fighter-card.enemy{ text-align:right; border-color:#d9cdf5; }
@@ -173,7 +173,7 @@
         border:3px solid #46304f;
         border-radius:24px; padding:10px;
         box-shadow:0 14px 34px rgba(214,110,155,.2), inset 0 1px 0 #ffffff;
-        backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+       
       }
       .weapons{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
       .weapon-card{
@@ -239,7 +239,6 @@
       }
       .join-box input:focus{ border-color:var(--crimson); }
       .join-box .cta{ flex:0 0 auto; }
-      #btnManualEntry{ display:block; margin:3px auto 0; font-size:.74rem; }
       .hint{ display:none; text-align:center; color:var(--ink-dim); font-size:.72rem; font-weight:700; margin-top:7px; line-height:1.5; }
       .hint b{ color:var(--bone); }
       @media (min-width:900px){ .hint{ display:block; } }
@@ -253,7 +252,7 @@
         position:absolute; top:10px; left:10px; z-index:6; pointer-events:none;
         background:rgba(43,27,61,.72); color:#fff; border:2px solid rgba(255,255,255,.65);
         border-radius:16px; padding:6px 14px 7px; line-height:1.15;
-        box-shadow:0 6px 18px rgba(43,27,61,.35); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
+        box-shadow:0 6px 18px rgba(43,27,61,.35);
       }
       #heroName b{ display:block; font-size:1.12rem; font-weight:800; letter-spacing:.04em; }
       #heroName span{ display:block; font-size:.64rem; font-weight:800; letter-spacing:.12em; color:#ffd9e8; text-transform:uppercase; }
@@ -304,8 +303,7 @@
         .seg button{ min-height:34px; padding:5px 9px; }
         .online-row{ margin-top:6px; }
         .online-row .cta{ min-height:38px; }
-        #btnManualEntry{ display:none; }
-        .hint{ display:none !important; }
+          .hint{ display:none !important; }
         #heroName{ padding:4px 10px 5px; } #heroName b{ font-size:.9rem; }
         #vsLbl{ bottom:6px; font-size:.7rem; padding:3px 12px; }
       }
@@ -326,7 +324,7 @@
         border:2.5px solid rgba(255,143,171,.75);
         background:radial-gradient(circle, rgba(255,255,255,.10) 0 42%, rgba(255,240,248,.34) 72%, rgba(255,255,255,.5));
         box-shadow:inset 0 0 0 10px rgba(255,255,255,.22), 0 6px 22px rgba(214,110,155,.3);
-        backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
+       
       }
       #joyBase.active{ border-color:rgba(255,93,126,.95); }
       #joyBase.shunpo{ animation:joyShunpo .38s ease-out; }
@@ -362,7 +360,7 @@
         border-radius:50%; width:58px; height:58px; padding:0; cursor:pointer;
         display:flex; align-items:center; justify-content:center;
         box-shadow:0 4px 14px rgba(214,110,155,.28), inset 0 1px 0 rgba(255,255,255,.8);
-        backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
+       
         user-select:none; -webkit-user-select:none; touch-action:none;
         -webkit-tap-highlight-color:transparent;
       }
@@ -496,7 +494,7 @@
       #netOverlay{
         position:absolute; inset:0; z-index:9; display:none; flex-direction:column;
         align-items:center; justify-content:center; text-align:center; padding:20px;
-        background:rgba(255,240,248,.82); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
+        background:rgba(255,240,248,.82);
       }
       #netOverlay.show{ display:flex; }
       #netOverlayTitle{ font-weight:800; font-size:clamp(20px,4.6vw,34px); color:var(--ink); }
@@ -505,48 +503,12 @@
       #netOverlay .cta{ margin-left:0; }
       #netDiag{ font-size:.72rem; font-weight:700; color:var(--ink-dim); margin-top:6px; line-height:1.5; }
       #netBuild{ font-size:.66rem; font-weight:800; letter-spacing:.04em; color:var(--ink-dim); margin-top:8px; opacity:.85; }
-      #manualBox{
-        margin-top:12px; text-align:left; border:2px dashed var(--crimson); border-radius:18px;
-        background:#fff5fa; padding:14px 16px;
-      }
-      .manual-title{ font-weight:800; color:var(--crimson-dk); font-size:1rem; }
-      .manual-intro{ font-size:.85rem; font-weight:700; color:var(--bone); line-height:1.55; margin:6px 0 2px; }
-      #manualBox label{ display:block; font-size:.85rem; font-weight:800; color:var(--bone); margin:12px 0 4px; line-height:1.45; }
-      #manualBox textarea{
-        width:100%; min-height:64px; border:2px solid var(--line); border-radius:14px; padding:8px 10px;
-        font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.68rem; line-height:1.4;
-        color:var(--ink); background:#ffffff; resize:vertical; word-break:break-all;
-      }
-      #manualBox textarea:focus{ border-color:var(--crimson); outline:none; }
-      #manualBox .row{ justify-content:flex-start; flex-wrap:wrap; }
-      #manualState{ font-size:.82rem; font-weight:800; color:var(--crimson-dk); line-height:1.5; margin-top:10px; }
-      .net-linkbtn{
-        border:0; background:transparent; color:var(--crimson-dk); font-family:inherit;
-        font-weight:800; font-size:.8rem; cursor:pointer; padding:6px 8px; text-decoration:underline;
-      }
-      #btnManualToggle{
-        display:block; width:100%; margin-top:10px; border:2px solid var(--crimson); border-radius:999px;
-        background:#ffffff; color:var(--crimson-dk); font-family:inherit; font-weight:800;
-        font-size:.92rem; cursor:pointer; padding:11px 16px; min-height:48px;
-      }
-      #btnManualToggle.hidden{ display:none; }
-      #btnManualEntry{ display:block; margin:6px auto 0; }
       /* Painel online compacto: cabe na mesma tela do lobby */
       #onlinePanel{ padding:9px 12px; }
       #netStatus{ font-size:.86rem; }
       #netCode{ font-size:clamp(1.5rem,7vw,2.1rem); }
       #onlinePanel .row{ margin-top:7px; gap:7px; }
       #onlinePanel .cta{ min-height:42px; padding:8px 16px; font-size:.92rem; }
-      #btnManualToggle{ min-height:42px; padding:8px 14px; font-size:.86rem; margin-top:8px; }
-      /* Código manual vira folha sobreposta rolável: não empurra o lobby */
-      #manualBox{
-        position:fixed; z-index:80; margin:0; overflow-y:auto;
-        top:max(env(safe-area-inset-top, 0px), 10px); left:10px; right:10px;
-        bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px), 10px);
-        box-shadow:0 24px 60px rgba(43,27,61,.4);
-      }
-      #btnManualClose{ float:right; border:2px solid var(--line); background:#fff; color:var(--ink);
-        width:38px; height:38px; border-radius:50%; font-size:1rem; font-weight:800; cursor:pointer; }
 
       /* ---------- v46: tela de login 2D ----------
          Arte vertical com os 4 lutadores nos cantos e o centro livre:
@@ -592,7 +554,6 @@
         font-family:inherit; font-weight:800; cursor:pointer; display:none;
       }
       #loginScreen.from-lobby #btnLoginClose{ display:block; }
-      body.login-open #gameShell{ visibility:hidden; }
       .login-logo{
         font-weight:800; letter-spacing:.04em; line-height:1.15;
         font-size:clamp(1.22rem, 5.6vw, 1.62rem); white-space:nowrap;
@@ -911,7 +872,6 @@
           <input id="joinCode" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CÓDIGO" aria-label="Código da sala" />
           <button class="cta" id="btnJoinGo" type="button">Entrar</button>
         </div>
-        <button class="net-linkbtn" id="btnManualEntry" type="button">Recebi um código de conexão manual →</button>
         <div class="hint">Teclado: <b>WASD</b> mover · <b>J</b> vertical · <b>K</b> horizontal · <b>C + J/K</b> varredura nas pernas · <b>F</b> especial ✦ · <b>L</b> defender/aparar · <b>Espaço</b> pular · <b>Shift</b> shunpo · <b>H</b> terra</div>
       </div>
 
@@ -932,38 +892,6 @@
           <button class="cta ghost hidden" id="btnCopyDiag" type="button">Copiar diagnóstico</button>
           <button class="cta ghost hidden" id="btnCancelQueue" type="button">Cancelar busca</button>
           <button class="cta ghost" id="btnLeaveRoom" type="button">Sair da sala</button>
-        </div>
-        <button class="hidden" id="btnManualToggle" type="button">📋 Não conectou? Conectar com código manual (sem servidor)</button>
-        <div id="manualBox" class="hidden">
-          <button id="btnManualClose" type="button" aria-label="Fechar o código manual">✕</button>
-          <div class="manual-title">📋 Código manual — conecta sem servidor</div>
-          <p class="manual-intro">Se as rotas automáticas não passarem, vocês ligam os aparelhos trocando dois códigos pelo WhatsApp. Leva um minuto e não precisa sair desta tela — a tentativa automática continua em segundo plano.</p>
-          <div id="manualHost" class="hidden">
-            <label for="manualOfferOut">Passo 1 · Copia este código e manda pro teu amigo (WhatsApp serve):</label>
-            <textarea id="manualOfferOut" readonly placeholder="Gerando código…"></textarea>
-            <div class="row">
-              <button class="cta ghost" id="btnCopyManualOffer" type="button">Copiar código de conexão</button>
-              <button class="net-linkbtn" id="btnManualRegen" type="button">Gerar código novo</button>
-            </div>
-            <label for="manualAnswerIn">Passo 2 · Cola aqui o código que ele devolver — a conexão começa sozinha:</label>
-            <textarea id="manualAnswerIn" placeholder="Cola o código do amigo aqui"></textarea>
-            <div class="row">
-              <button class="cta" id="btnManualHostGo" type="button">Conectar</button>
-              <button class="cta ghost" id="btnPasteManualAnswer" type="button">Colar da área de transferência</button>
-            </div>
-          </div>
-          <div id="manualGuest" class="hidden">
-            <label for="manualOfferIn">Passo 1 · Cola aqui o código de conexão que o anfitrião te mandou:</label>
-            <textarea id="manualOfferIn" placeholder="Cola o código do anfitrião aqui"></textarea>
-            <div class="row">
-              <button class="cta" id="btnManualGuestGo" type="button">Gerar meu código</button>
-              <button class="cta ghost" id="btnPasteManualOffer" type="button">Colar da área de transferência</button>
-            </div>
-            <label for="manualAnswerOut">Passo 2 · Copia este código e devolve pra ele — quando ele conectar, o duelo abre aqui:</label>
-            <textarea id="manualAnswerOut" readonly placeholder="Teu código aparece aqui"></textarea>
-            <div class="row"><button class="cta ghost" id="btnCopyManualAnswer" type="button">Copiar meu código</button></div>
-          </div>
-          <div id="manualState" aria-live="polite"></div>
         </div>
       </div>
 
@@ -1287,7 +1215,7 @@ var pendingShunpo = null; /* direção do shunpo em espaço de tela: x = direita
 var lastDirTap = {};
 var DIR_VEC = { fwd:{x:0,y:1}, back:{x:0,y:-1}, left:{x:-1,y:0}, right:{x:1,y:0} };
 window.addEventListener('keydown', function(ev){
-  /* Digitando o código da sala (ou colando o código manual), as teclas
+  /* Digitando o código da sala, as teclas
      são texto — sem esta guarda, WASD/J/K/L etc. eram bloqueados pelo
      preventDefault do jogo e o código não entrava no teclado físico. */
   var tag = ev.target && ev.target.tagName;
@@ -1531,13 +1459,16 @@ function playerInput(){
     dashDir = { x: d.x * sh.y + (-d.z) * sh.x, z: d.z * sh.y + d.x * sh.x };
     mx = dashDir.x; mz = dashDir.z;
   }
-  return {
-    mx: mx, mz: mz,
-    crouch:!!held.crouch, guard:!!held.guard,
-    jump:!!pressed.jump,
-    atkV:!!pressed.atkV, atkH:!!pressed.atkH, atkS:!!pressed.atkS, dirt:!!pressed.dirt, dash:!!pressed.dash,
-    dashDir: dashDir
-  };
+  var inp = playerInput._inp ||
+    (playerInput._inp = { mx:0, mz:0, crouch:false, guard:false, jump:false,
+      atkV:false, atkH:false, atkS:false, dirt:false, dash:false, dashDir:null });
+  inp.mx = mx; inp.mz = mz;
+  inp.crouch = !!held.crouch; inp.guard = !!held.guard;
+  inp.jump = !!pressed.jump;
+  inp.atkV = !!pressed.atkV; inp.atkH = !!pressed.atkH;
+  inp.atkS = !!pressed.atkS; inp.dirt = !!pressed.dirt; inp.dash = !!pressed.dash;
+  inp.dashDir = dashDir;
+  return inp;
 }
 
 /* ---------------- Audio (sintetizado) ---------------- */
@@ -2502,7 +2433,12 @@ function updateProjectiles(dt){
 function aiInput(dt){
   var ai = E.ai, D = DIFFS[selDiff];
   var cm = E.char.ai || {}; /* personalidade do personagem rival */
-  var inp = { mx:0, mz:0, crouch:false, guard:false, jump:false, atkV:false, atkH:false, atkS:false, dirt:false, dash:false };
+  var inp = aiInput._inp ||
+    (aiInput._inp = { mx:0, mz:0, crouch:false, guard:false, jump:false,
+      atkV:false, atkH:false, atkS:false, dirt:false, dash:false, dashDir:null });
+  inp.mx = 0; inp.mz = 0; inp.crouch = false; inp.guard = false; inp.jump = false;
+  inp.atkV = false; inp.atkH = false; inp.atkS = false; inp.dirt = false;
+  inp.dash = false; inp.dashDir = null;
   if (E.state === 'dead') return inp;
   ai.dashCd -= dt;
   /* Combo: encadeia o outro golpe no fim da recuperação, conforme a dificuldade */
@@ -3027,9 +2963,28 @@ function updateFighter(f, inp, dt){
 /* ---------------- Loop principal ----------------
    Simulação em subpassos fixos (~120 Hz): o combate se comporta igual
    a 30, 60 ou 120 fps, e nenhum golpe "pula" a janela de contato. */
-var lastTs = 0, frameEma = 16, frameCount = 0;
+var lastTs = 0, frameEma = 16, frameCount = 0, workEma = 8;
 var lastFrameWall = performance.now(), lastRafWall = performance.now(), frameToken = 0;
+var attractAcc = 0, staticKey = '', loginElCache = null;
 function safeRender(dt){ if (typeof render3D === 'function') render3D(dt); }
+/* Render só quando aparece: aba oculta não desenha (a simulação
+   online continua pelo timer de reserva); a vitrine do lobby
+   (attract) desenha a ~30 fps, que é o que o balanço lento da
+   câmera pede; com a tela de login aberta a arena nem aparece. */
+function maybeRender(rawDt){
+  if (document.hidden) return;
+  if (phase === 'attract'){
+    if (!loginElCache) loginElCache = document.getElementById('loginScreen');
+    if (loginElCache && !loginElCache.classList.contains('hidden')) return;
+    attractAcc += rawDt;
+    if (attractAcc < 33) return;
+    var dt = attractAcc; attractAcc = 0;
+    safeRender(dt);
+    return;
+  }
+  attractAcc = 0;
+  safeRender(rawDt);
+}
 /* Driver duplo de frames: o próximo frame é agendado no
    requestAnimationFrame E num timer de reserva de 60ms — quem disparar
    primeiro roda, o outro é descartado pelo token. Em alguns webviews a
@@ -3054,12 +3009,20 @@ function kickFrameLoop(){
 function frame(ts){
   scheduleFrame();
   lastFrameWall = performance.now();
+  var workStart = performance.now();
   try {
     var gap = lastTs ? Math.max(0, ts - lastTs) : 0;
     if (!lastTs) lastTs = ts;
     var rawDt = Math.min(50, gap); lastTs = ts;
-    if (phase === 'paused'){ safeRender(0); for (var pk in pressed) delete pressed[pk]; return; }
-    if (window.Net && Net.frozen){ safeRender(0); for (var fk in pressed) delete pressed[fk]; return; }
+    /* pausa/congelado: a cena não muda — desenha uma vez e para,
+       em vez de redesenhar a arena inteira a cada frame */
+    if (phase === 'paused' || (window.Net && Net.frozen)){
+      var sKey = phase === 'paused' ? 'paused' : 'frozen';
+      if (staticKey !== sKey && !document.hidden){ staticKey = sKey; safeRender(0); }
+      for (var pk in pressed) delete pressed[pk];
+      return;
+    }
+    staticKey = '';
 
     /* Câmera lenta entra e sai suave */
     if (slowmoT > 0){ slowmoT -= rawDt; if (slowmoT <= 0) slowmoTarget = 1; }
@@ -3078,7 +3041,19 @@ function frame(ts){
        então a tela tremia pra sempre depois do primeiro golpe forte */
     if (shake > 0) shake = Math.max(0, shake - rawDt * 0.022);
     if (flashRed > 0) flashRed = Math.max(0, flashRed - rawDt * 0.001);
-    if (window.Net && Net.guestInMatch()){ Net.guestFrame(rawDt); safeRender(rawDt); return; }
+    if (window.Net && Net.guestInMatch()){
+      Net.guestFrame(rawDt); maybeRender(rawDt);
+      var gWork = performance.now() - workStart;
+      if (gWork > 0 && gWork < 100) workEma += (gWork - workEma) * 0.06;
+      if (rawDt > 0 && rawDt < 50){
+        frameEma += (rawDt - frameEma) * 0.05;
+        if (++frameCount >= 90){
+          frameCount = 0;
+          if (typeof adaptQuality === 'function') adaptQuality(workEma, frameEma);
+        }
+      }
+      return;
+    }
 
     if (phase === 'intro'){
       /* O intro segue o relógio real (teto de 500ms): se a transição de
@@ -3127,15 +3102,20 @@ function frame(ts){
       if (P.hitFlash > 0) P.hitFlash -= rawDt;
       if (E.hitFlash > 0) E.hitFlash -= rawDt;
     }
-    safeRender(rawDt);
+    maybeRender(rawDt);
     for (var k in pressed) delete pressed[k];
 
-    /* Qualidade adaptativa: se o aparelho engasgar, baixa a resolução interna aos poucos */
+    /* Qualidade adaptativa pelo CUSTO do frame (simulação+render),
+       não só pelo intervalo: numa tela de 60 Hz o intervalo é
+       sempre ~16,7 ms, então ele sozinho nunca diz se sobra fôlego
+       pra subir a resolução nem se o aparelho está no limite. */
+    var workMs = performance.now() - workStart;
+    if (workMs > 0 && workMs < 100) workEma += (workMs - workEma) * 0.06;
     if (rawDt > 0 && rawDt < 50){
       frameEma += (rawDt - frameEma) * 0.05;
-      if (++frameCount >= 150){
+      if (++frameCount >= 90){
         frameCount = 0;
-        if (typeof adaptQuality === 'function') adaptQuality(frameEma);
+        if (typeof adaptQuality === 'function') adaptQuality(workEma, frameEma);
       }
     }
   } catch(err){
@@ -3174,9 +3154,8 @@ var bannerEl = document.getElementById('bannerEl'), centerEl = document.getEleme
 var shownBanner = null, shownCenter = '';
 
 function makeFxTexture(kind){
-  var c = document.createElement('canvas'); c.width = c.height = 256;
+  var c = document.createElement('canvas'); c.width = c.height = 128;
   var g = c.getContext('2d');
-  g.scale(2, 2); /* desenha em 128, renderiza em 256: sprite 2D definido */
   g.clearRect(0,0,128,128);
   if (kind === 'spark'){
     var grad = g.createLinearGradient(2,64,126,64);
@@ -3259,7 +3238,6 @@ function makeFxTexture(kind){
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-function softTexture(){ return makeFxTexture('soft'); }
 var softTex = null, sparkTex = null, soulTex = null, petalTex = null, starTex = null, puffTex = null;
 function initFxTextures(){
   softTex = makeFxTexture('soft');
@@ -3465,7 +3443,10 @@ function updateParticleSystem(ps, grav, rawDt){
 function updateParticles(rawDt){
   if (renderer){
     var scale = Math.max(420, renderer.domElement.height * 1.02);
-    [spk, souls, sparkles, dust].forEach(function(ps){ if (ps) ps.mat.uniforms.uScale.value = scale; });
+    if (spk) spk.mat.uniforms.uScale.value = scale;
+    if (souls) souls.mat.uniforms.uScale.value = scale;
+    if (sparkles) sparkles.mat.uniforms.uScale.value = scale;
+    if (dust) dust.mat.uniforms.uScale.value = scale;
   }
   updateParticleSystem(spk, -4.6, rawDt);
   updateParticleSystem(souls, 0.34, rawDt);
@@ -3856,6 +3837,15 @@ function toonMat(c){
   mat.userData.baseEmissive = mat.emissive.clone();
   return mat;
 }
+/* Material toon compartilhado por cor, pro cenário: centenas de
+   peças com a mesma cor viram um material só (menos trocas de
+   estado na GPU e um clone só no fade da borda). Lutadores NÃO
+   usam: o flash de dano e o fade mexem no material de cada um. */
+var _toonShared = {};
+function toonMatShared(c){
+  if (!_toonShared[c]) _toonShared[c] = toonMat(c);
+  return _toonShared[c];
+}
 var OUTLINE_HEX = 0x2b1b3d; /* tinta ameixa bem escura: traço de desenho */
 function addOutline(mesh, mat, os, strength){
   var o = new THREE.Mesh(mesh.geometry, mat);
@@ -3909,6 +3899,44 @@ function softBox(w, h, d){
   var geo = new THREE.SphereGeometry(0.5, 22, 16);
   geo.scale(w, h, d);
   return geo;
+}
+
+/* Peças repetidas do cenário (flores, nuvens, copas, lápides…)
+   viram UM InstancedMesh por tipo de peça: mesmas posições,
+   escalas e cores, mas 1 draw call em vez de dezenas/centenas.
+   item: { p:[x,y,z], e:[rx,ry,rz], s:[sx,sy,sz], c:cor, m:Matrix4 } */
+var _imM = null, _imQ = null, _imE = null, _imV = null, _imS = null, _imC = null;
+function instancedMesh(geo, mat, items, castShadow, receiveShadow){
+  if (!_imM){
+    _imM = new THREE.Matrix4(); _imQ = new THREE.Quaternion();
+    _imE = new THREE.Euler(); _imV = new THREE.Vector3();
+    _imS = new THREE.Vector3(); _imC = new THREE.Color();
+  }
+  var im = new THREE.InstancedMesh(geo, mat, items.length);
+  for (var i=0;i<items.length;i++){
+    var it = items[i];
+    if (it.m) im.setMatrixAt(i, it.m);
+    else {
+      _imE.set(it.e ? it.e[0] : 0, it.e ? it.e[1] : 0, it.e ? it.e[2] : 0);
+      _imQ.setFromEuler(_imE);
+      _imV.set(it.p[0], it.p[1], it.p[2]);
+      _imS.set(it.s ? it.s[0] : 1, it.s ? it.s[1] : 1, it.s ? it.s[2] : 1);
+      _imM.compose(_imV, _imQ, _imS);
+      im.setMatrixAt(i, _imM);
+    }
+    if (it.c != null) im.setColorAt(i, _imC.set(it.c));
+  }
+  im.instanceMatrix.needsUpdate = true;
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  im.castShadow = !!castShadow;
+  im.receiveShadow = !!receiveShadow;
+  scene.add(im);
+  return im;
+}
+/* mesmo exagero do outlined() do cenário (força 0.95) */
+function outlineBold(sc){
+  var d = (sc === undefined ? 1.055 : sc) - 1;
+  return 1 + Math.min(d * 0.95, 0.44);
 }
 
 /* ---------- Armas 3D: low-poly chunky estilo FF7 de mapa ----------
@@ -4820,52 +4848,63 @@ var POSE_DEF = { pitch:1.0, yaw:0, arm:-0.7, lean:0.05, twist:0, drop:0.02,
                  armB:-0.2, elbow:-0.45, elbowB:-0.4, legL:0.25, legR:-0.25,
                  kneeL:0.2, kneeR:0.35, roll:0, wroll:0, armZ:0.08, armBZ:0.14,
                  headYaw:0, headPitch:0, side:0, hop:0, split:0 };
-function poseFrom(srcPose, extra){
-  var o = {};
+/* Poses reaproveitadas: swordPose roda 2x por frame e devolve
+   sempre o mesmo objeto do lutador (consumido na hora pelo
+   syncFighter), em vez de alocar 3 objetos por chamada. */
+function poseFrom(srcPose, out){
+  var o = out || {};
   for (var i=0;i<POSE_CH.length;i++){
     var k = POSE_CH[i];
     o[k] = (srcPose && srcPose[k] !== undefined) ? srcPose[k] : POSE_DEF[k];
   }
   o.spin = 0;
-  if (extra) for (var e in extra) o[e] = extra[e];
   return o;
 }
-function mixPose(a, b, t, extra){
-  var pa = poseFrom(a), pb = poseFrom(b), o = { spin:0 };
+var _mixA = {}, _mixB = {};
+function mixPose(a, b, t, spin, out){
+  var pa = poseFrom(a, _mixA), pb = poseFrom(b, _mixB), o = out || {};
   for (var i=0;i<POSE_CH.length;i++){
     var k = POSE_CH[i];
     o[k] = lerp(pa[k], pb[k], t);
   }
-  if (extra) for (var e in extra) o[e] = extra[e];
+  o.spin = spin || 0;
   return o;
 }
 /* Espelha a forma: a 2ª ceifada do Gnarkill sai do outro lado,
    como kesa-giri direito → esquerdo, em vez de repetir o gesto */
-function mirrorPose(p){
-  var o = poseFrom(p);
-  ['yaw','twist','roll','wroll','armZ','side','headYaw'].forEach(function(k){ o[k] = -o[k]; });
+function mirrorPose(p, out){
+  var o = poseFrom(p, out);
+  o.yaw = -o.yaw; o.twist = -o.twist; o.roll = -o.roll; o.wroll = -o.wroll;
+  o.armZ = -o.armZ; o.side = -o.side; o.headYaw = -o.headYaw;
   var tl = o.legL; o.legL = o.legR; o.legR = tl;
   var tk = o.kneeL; o.kneeL = o.kneeR; o.kneeR = tk;
   o.spin = -(p.spin || 0);
   return o;
 }
+var POSE_DEAD = { pitch:0.7, yaw:-0.5, arm:-0.25, lean:0, twist:0, drop:0.05,
+  armB:0.3, legL:0.2, legR:-0.1, armZ:0.5, armBZ:-0.5 };
+var POSE_STAGGER = { pitch:0.55, yaw:-0.65, arm:-0.3, lean:-0.12, twist:-0.3,
+  drop:0.07, armB:0.55, elbow:-0.18, elbowB:-0.3, legL:0.62, legR:-0.2,
+  kneeL:0.34, kneeR:0.46, roll:-0.12, armZ:0.55, armBZ:-0.6 };
+var POSE_THROWN = { pitch:0.5, yaw:0, arm:-1.35, lean:0.14, twist:0, drop:0.04,
+  armB:-1.5, legL:0.48, legR:-0.48, kneeL:0.5, kneeR:0.35, armZ:0.6, armBZ:-0.6 };
 function swordPose(f){
   /* Kamae fixo da escola dele — guarda característica, sem troca */
   var form = CHAR_FORMS[f.charId];
   var rest = IDLE_POSES[f.charId]; /* parado é pose descolada; o golpe salta dela pra forma armada */
   var bob = Math.sin(performance.now()/380 + (f.isPlayer?0:2)) * 0.035;
-  if (f.state === 'dead') return poseFrom({ pitch:0.7, yaw:-0.5, arm:-0.25, lean:0, twist:0, drop:0.05, armB:0.3, legL:0.2, legR:-0.1, armZ:0.5, armBZ:-0.5 });
-  if (f.state === 'stagger') return poseFrom({ pitch:0.55, yaw:-0.65, arm:-0.3, lean:-0.12, twist:-0.3, drop:0.07,
-    armB:0.55, elbow:-0.18, elbowB:-0.3, legL:0.62, legR:-0.2, kneeL:0.34, kneeR:0.46, roll:-0.12, armZ:0.55, armBZ:-0.6 });
-  if (f.state === 'guard') return poseFrom(form.guard);
-  if (f.state === 'thrown') return poseFrom({ pitch:0.5, yaw:0, arm:-1.35, lean:0.14, twist:0, drop:0.04, armB:-1.5, legL:0.48, legR:-0.48, kneeL:0.5, kneeR:0.35, armZ:0.6, armBZ:-0.6 });
+  var out = f._poseOut || (f._poseOut = {});
+  if (f.state === 'dead') return poseFrom(POSE_DEAD, out);
+  if (f.state === 'stagger') return poseFrom(POSE_STAGGER, out);
+  if (f.state === 'guard') return poseFrom(form.guard, out);
+  if (f.state === 'thrown') return poseFrom(POSE_THROWN, out);
   if (f.state === 'atk' && f.atkMove){
     var mv = f.atkMove, tm = atkTimings(f, f.atkType), t = f.stateT;
     var spinTotal = mv.spin || 0;
     var mirror = f.charId === 'gnarkill' && f.atkType === 'V' && f.combo === 2;
     var finish = function(pose){
       pose.split = Math.max(Math.abs(pose.legL), Math.abs(pose.legR));
-      return mirror ? mirrorPose(pose) : pose;
+      return mirror ? mirrorPose(pose, f._poseMirror || (f._poseMirror = {})) : pose;
     };
     if (t < tm.windup){
       /* Furikaburi coreografado (v35): o quadril enrola devagar, a arma
@@ -4880,7 +4919,7 @@ function swordPose(f){
       var holdStart = f.atkType === 'S' ? 0.58 : 0.7;
       var holdW = pw > holdStart ? (pw - holdStart) / (1 - holdStart) : 0;
       var pull = holdW > 0 ? Math.sin(holdW * Math.PI) * 0.09 : 0;
-      var wp = mixPose(rest, mv.pose.w, ew + pull, { spin: spinTotal * 0.45 * ew });
+      var wp = mixPose(rest, mv.pose.w, ew + pull, spinTotal * 0.45 * ew, out);
       /* Leitura da pré-animação (v40): braço de apoio abre pra fora,
          perna de base planta larga e o quadril enrola um palmo além
          da forma — silhueta armada inconfundível com idle e andar */
@@ -4920,8 +4959,8 @@ function swordPose(f){
       var pa = (t - tm.windup) / tm.active;
       var ea = 1 - Math.pow(1 - pa, 4);
       var pose = pa < 0.5
-        ? mixPose(mv.pose.w, mv.pose.m, 1 - Math.pow(1 - pa*2, 5))
-        : mixPose(mv.pose.m, mv.pose.s, 1 - Math.pow(1 - (pa*2 - 1), 3));
+        ? mixPose(mv.pose.w, mv.pose.m, 1 - Math.pow(1 - pa*2, 5), 0, out)
+        : mixPose(mv.pose.m, mv.pose.s, 1 - Math.pow(1 - (pa*2 - 1), 3), 0, out);
       pose.spin = spinTotal * (0.45 + 0.55 * ea);
       /* Overshoot de filme: o tronco atravessa um palmo além do corte
          e o tecido acompanha — sem mudar tempo nem alcance */
@@ -4941,7 +4980,7 @@ function swordPose(f){
     var qr = Math.max(0, (pr - zanshinHold) / (1 - zanshinHold));
     var er = qr * qr * (3 - 2 * qr)
              - 0.12 * Math.sin(Math.min(1, pr / zanshinHold) * Math.PI) * (1 - qr);
-    var rp = mixPose(mv.pose.s, rest, er, { spin: spinTotal });
+    var rp = mixPose(mv.pose.s, rest, er, spinTotal, out);
     /* Chiburi lento: sacode a lâmina no caminho de volta à guarda */
     if (f.atkType === 'S')
       rp.wroll += Math.sin(qr * Math.PI) * 0.95;
@@ -4953,7 +4992,7 @@ function swordPose(f){
       rp.armB += Math.sin(qr * Math.PI * 3) * 0.3 * (1 - qr); /* recolhe a corrente */
     return finish(rp);
   }
-  var idle = poseFrom(rest);
+  var idle = poseFrom(rest, out);
   var nowI = performance.now(), phI = f.isPlayer ? 0 : 2.1;
   var breath = Math.sin(nowI/620 + phI);
   idle.pitch += bob; /* respiração */
@@ -5728,6 +5767,8 @@ function updateExternalFade(rawDt){
     sceneryFade += (target - sceneryFade) * (1 - Math.exp(-rate * rawDt/1000));
     if (Math.abs(sceneryFade - target) < 0.005) sceneryFade = target;
   } else sceneryFade = target;
+  if (sceneryFade === target && updateExternalFade._applied === target) return;
+  updateExternalFade._applied = sceneryFade;
   var ghost = sceneryFade < 0.999;
   for (var i=0;i<externalMats.length;i++){
     var m = externalMats[i];
@@ -5896,14 +5937,22 @@ function render3D(rawDt){
       document.getElementById('centerSub').textContent = 'Toque aqui para continuar';
     } else { centerEl.classList.remove('show'); centerEl.classList.remove('paused'); }
   }
-  blindEl.style.display = (P.blindT > 0 && phase === 'fight') ? 'block' : 'none';
+  var blindShow = (P.blindT > 0 && phase === 'fight');
+  if (render3D._blind !== blindShow){
+    render3D._blind = blindShow;
+    blindEl.style.display = blindShow ? 'block' : 'none';
+  }
   /* recarga vive no botão-ícone; o painel de texto aposentou */
   var fsShow = (phase === 'fight' || phase === 'intro' || phase === 'roundEnd' || phase === 'paused' || immersive);
   if (render3D._fsShow !== fsShow){
     render3D._fsShow = fsShow;
     document.getElementById('btnFs').style.display = fsShow ? 'flex' : 'none';
   }
-  flashEl.style.background = flashRed > 0 ? 'rgba(255,110,160,' + (flashRed*0.32) + ')' : 'rgba(255,110,160,0)';
+  var flashA = flashRed > 0 ? Math.round(flashRed * 32) / 100 : 0;
+  if (render3D._flashA !== flashA){
+    render3D._flashA = flashA;
+    flashEl.style.background = 'rgba(255,110,160,' + flashA + ')';
+  }
   renderer.render(scene, camera);
 }
 
@@ -5912,7 +5961,7 @@ function initGL(){
   initFxTextures();
   var glBox = document.getElementById('gl');
   renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
-  renderer.setPixelRatio(pixelRatioCap());
+  renderer.setPixelRatio(initialPixelRatio());
   curPixelRatio = renderer.getPixelRatio();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; /* sombra projetada dura, de desenho */
@@ -5981,7 +6030,8 @@ function initGL(){
   var moonLight = new THREE.DirectionalLight(0xffdfae, 2.05);
   moonLight.position.set(10, 15, 6);
   moonLight.castShadow = true;
-  moonLight.shadow.mapSize.set(1024, 1024);
+  moonLight.shadow.mapSize.set(window.innerWidth < 760 ? 768 : 1024,
+                               window.innerWidth < 760 ? 768 : 1024);
   moonLight.shadow.camera.left = -11.5; moonLight.shadow.camera.right = 11.5;
   moonLight.shadow.camera.top = 11.5; moonLight.shadow.camera.bottom = -11.5;
   moonLight.shadow.camera.near = 2; moonLight.shadow.camera.far = 44;
@@ -6010,7 +6060,7 @@ function initGL(){
     draw(c.getContext('2d'), size);
     var tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     if (repeat){
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(repeat, repeat);
@@ -6103,7 +6153,7 @@ function initGL(){
   var disc = new THREE.Mesh(new THREE.CircleGeometry(9.4, 64),
     new THREE.MeshToonMaterial({ map:arenaTex, gradientMap:toonGradient() }));
   disc.rotation.x = -Math.PI/2; disc.position.y = 0.012; disc.receiveShadow = true; scene.add(disc);
-  var arenaRim = new THREE.Mesh(new THREE.TorusGeometry(9.38, 0.11, 14, 96), toonMat(0xff8fab));
+  var arenaRim = new THREE.Mesh(new THREE.TorusGeometry(9.38, 0.11, 14, 96), toonMatShared(0xff8fab));
   arenaRim.rotation.x = Math.PI/2; arenaRim.position.y = 0.035; arenaRim.scale.z = 0.55;
   arenaRim.castShadow = true; arenaRim.receiveShadow = true; outlined(arenaRim, 1.025); scene.add(arenaRim);
   var arenaGlow = new THREE.Mesh(new THREE.TorusGeometry(8.92, 0.028, 8, 80),
@@ -6124,27 +6174,33 @@ function initGL(){
   /* Pedrinhas luminosas e tufos de grama fora da arena; tudo entra
      no fade de 10% quando o lutador encosta no canto do mapa. */
   var orbGroup = new THREE.Group();
+  var orbBase = [], orbBaseOut = [], orbBall = [];
+  var orbCols = [0xffd9e8, 0xc9f5e8, 0xfff3c9];
+  var orbGlowCols = [0xff8fab, 0x5fd3ba, 0xffc94d];
   for (var oi=0; oi<12; oi++){
     var oa = oi/12*Math.PI*2 + 0.13;
     var ox = Math.cos(oa)*9.92, oz = Math.sin(oa)*9.92;
-    var baseStone = new THREE.Mesh(softCyl(0.17, 0.23, 0.17, 18), toonMat(0xd9c2e8));
-    baseStone.position.set(ox, 0.08, oz); baseStone.castShadow = true; outlined(baseStone, 1.07); orbGroup.add(baseStone);
-    var orbMat = new THREE.MeshToonMaterial({
-      color: oi % 3 === 0 ? 0xffd9e8 : (oi % 3 === 1 ? 0xc9f5e8 : 0xfff3c9),
-      emissive: oi % 3 === 0 ? 0xff8fab : (oi % 3 === 1 ? 0x5fd3ba : 0xffc94d),
-      emissiveIntensity:0.55, gradientMap:toonGradient() });
-    var orb = new THREE.Mesh(new THREE.SphereGeometry(0.108, 18, 14), orbMat);
-    orb.position.set(ox, 0.27, oz); orbGroup.add(orb);
+    var ob = outlineBold(1.07);
+    orbBase.push({ p:[ox, 0.08, oz] });
+    orbBaseOut.push({ p:[ox, 0.08, oz], s:[ob, ob, ob] });
+    orbBall.push({ p:[ox, 0.27, oz], c:orbCols[oi % 3] });
     var orbGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex,
-      color: oi % 3 === 0 ? 0xff8fab : (oi % 3 === 1 ? 0x5fd3ba : 0xffc94d),
+      color: orbGlowCols[oi % 3],
       transparent:true, opacity:0.42, depthWrite:false, blending:THREE.AdditiveBlending }));
-    orbGlow.position.copy(orb.position); orbGlow.scale.set(0.62, 0.62, 1); orbGroup.add(orbGlow);
+    orbGlow.position.set(ox, 0.27, oz); orbGlow.scale.set(0.62, 0.62, 1); orbGroup.add(orbGlow);
   }
+  registerExternalProp(instancedMesh(softCyl(0.17, 0.23, 0.17, 18),
+    toonMatShared(0xd9c2e8), orbBase, true));
+  registerExternalProp(instancedMesh(softCyl(0.17, 0.23, 0.17, 18),
+    propOutlineMat, orbBaseOut));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.108, 18, 14),
+    new THREE.MeshToonMaterial({ color:0xffffff, emissive:0xffffff,
+      emissiveIntensity:0.16, gradientMap:toonGradient() }), orbBall));
   scene.add(orbGroup);
   registerExternalProp(orbGroup);
 
   var grassGeo = softCone(0.052, 0.4, 8);
-  var grass = new THREE.InstancedMesh(grassGeo, toonMat(0x2fae82), 340);
+  var grass = new THREE.InstancedMesh(grassGeo, toonMatShared(0x2fae82), 340);
   var grassM = new THREE.Matrix4(), grassQ = new THREE.Quaternion(),
       grassE = new THREE.Euler(), grassV = new THREE.Vector3(), grassS = new THREE.Vector3();
   for (var gi2=0; gi2<340; gi2++){
@@ -6162,38 +6218,46 @@ function initGL(){
   registerExternalProp(grass);
 
   /* Caminho de pedras do torii até a arena */
-  var pathGroup = new THREE.Group();
+  var pathStones = [], pathOut = [];
   for (var psi=0; psi<7; psi++){
-    var stone = new THREE.Mesh(softCyl(0.52 - psi*0.018, 0.58 - psi*0.018, 0.1, 20),
-      toonMat(psi % 2 ? 0xe6dcff : 0xffd9e8));
-    stone.position.set((psi % 2 ? 0.28 : -0.28), 0.045, -12.7 + psi*0.48);
-    stone.scale.z = 0.72; stone.rotation.y = psi*0.37;
-    stone.castShadow = true; stone.receiveShadow = true; outlined(stone, 1.05); pathGroup.add(stone);
+    var pScale = (0.52 - psi*0.018) / 0.52;
+    var pItem = { p:[(psi % 2 ? 0.28 : -0.28), 0.045, -12.7 + psi*0.48],
+      e:[0, psi*0.37, 0], s:[pScale, 1, pScale * 0.72],
+      c:(psi % 2 ? 0xe6dcff : 0xffd9e8) };
+    pathStones.push(pItem);
+    var pb = outlineBold(1.05);
+    pathOut.push({ p:pItem.p, e:pItem.e,
+      s:[pItem.s[0]*pb, pb, pItem.s[2]*pb] });
   }
-  scene.add(pathGroup);
-  registerExternalProp(pathGroup);
+  registerExternalProp(instancedMesh(softCyl(0.52, 0.58, 0.1, 20),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    pathStones, true, true));
+  registerExternalProp(instancedMesh(softCyl(0.52, 0.58, 0.1, 20),
+    propOutlineMat, pathOut));
 
   /* florzinhas ao redor da arena */
   var petalCols = [0xff9ebb, 0xffffff, 0xffd166, 0xc9b8ff, 0xa8d8ff];
+  var flowerStems = [], flowerPetals = [], flowerHearts = [];
   for (var fi=0; fi<34; fi++){
     var fa = Math.random()*Math.PI*2, fr = 9.9 + Math.random()*4.6;
     var fx = Math.cos(fa)*fr, fz = Math.sin(fa)*fr;
-    var fg = new THREE.Group(); fg.position.set(fx, 0, fz);
     var fScale = 0.82 + Math.random()*0.72;
-    fg.scale.set(fScale, fScale, fScale);
-    var stem = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.24, 4, 8), toonMat(0x5fbfa8));
-    stem.position.set(0, 0.15, 0); fg.add(stem);
+    flowerStems.push({ p:[fx, 0.15*fScale, fz], s:[fScale, fScale, fScale] });
     for (var fp=0; fp<5; fp++){
       var pa = fp/5*Math.PI*2;
-      var petal = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 11), toonMat(petalCols[fi % petalCols.length]));
-      petal.position.set(Math.cos(pa)*0.09, 0.32, Math.sin(pa)*0.09);
-      petal.scale.set(1, 0.55, 1); petal.castShadow = true; fg.add(petal);
+      flowerPetals.push({
+        p:[fx + Math.cos(pa)*0.09*fScale, 0.32*fScale, fz + Math.sin(pa)*0.09*fScale],
+        s:[fScale, fScale*0.55, fScale], c:petalCols[fi % petalCols.length] });
     }
-    var heart = new THREE.Mesh(new THREE.SphereGeometry(0.057, 14, 11), toonMat(0xffd166));
-    heart.position.set(0, 0.35, 0); fg.add(heart);
-    scene.add(fg);
-    registerExternalProp(fg);
+    flowerHearts.push({ p:[fx, 0.35*fScale, fz], s:[fScale, fScale, fScale] });
   }
+  registerExternalProp(instancedMesh(new THREE.CapsuleGeometry(0.023, 0.24, 4, 8),
+    toonMatShared(0x5fbfa8), flowerStems));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.072, 14, 11),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    flowerPetals, true));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.057, 14, 11),
+    toonMatShared(0xffd166), flowerHearts));
 
   /* lua sorridente e estrelinhas */
   var moon = new THREE.Mesh(new THREE.CircleGeometry(3.2, 36),
@@ -6239,46 +6303,52 @@ function initGL(){
   });
 
   /* nuvenzinhas fofas com barriguinha rosada do pôr do sol */
-  var cloudMat = new THREE.MeshBasicMaterial({ color:0xfff8fb, fog:false });
-  var cloudShadeMat = new THREE.MeshBasicMaterial({ color:0xffa8c9, fog:false }); /* barriga chapada da nuvem */
+  var cloudShades = [], cloudPuffs = [];
   [[-22,11,-30,1.2],[18,13,-34,1.5],[30,10,-14,1],[-32,12,-8,1.1],[8,15,-40,1.7],[-12,14,34,1.3],[24,12,28,1.1]].forEach(function(cl){
-    var cg = new THREE.Group();
     [[0,-0.34,0,1.72],[-1.45,-0.48,0,1.18],[1.45,-0.48,0,1.22]].forEach(function(b){
-      var shade = new THREE.Mesh(new THREE.SphereGeometry(b[3], 22, 16), cloudShadeMat);
-      shade.position.set(b[0], b[1], b[2]); shade.scale.y = 0.5; cg.add(shade);
+      cloudShades.push({ p:[cl[0]+b[0]*cl[3], cl[1]+b[1]*cl[3], cl[2]+b[2]*cl[3]],
+        s:[b[3]*cl[3], b[3]*0.5*cl[3], b[3]*cl[3]] });
     });
     [[0,0,0,1.6],[-1.5,-0.25,0,1.1],[1.5,-0.25,0,1.15],[0.6,0.55,0,1.05],[-0.55,0.42,0.15,0.9]].forEach(function(b){
-      var puff = new THREE.Mesh(new THREE.SphereGeometry(b[3], 22, 16), cloudMat);
-      puff.position.set(b[0], b[1], b[2]); puff.scale.y = 0.62; cg.add(puff);
+      cloudPuffs.push({ p:[cl[0]+b[0]*cl[3], cl[1]+b[1]*cl[3], cl[2]+b[2]*cl[3]],
+        s:[b[3]*cl[3], b[3]*0.62*cl[3], b[3]*cl[3]] });
     });
-    cg.position.set(cl[0], cl[1], cl[2]); cg.scale.set(cl[3], cl[3], cl[3]);
-    scene.add(cg);
   });
+  instancedMesh(new THREE.SphereGeometry(1, 22, 16),
+    new THREE.MeshBasicMaterial({ color:0xffa8c9, fog:false }), cloudShades);
+  instancedMesh(new THREE.SphereGeometry(1, 22, 16),
+    new THREE.MeshBasicMaterial({ color:0xfff8fb, fog:false }), cloudPuffs);
 
   /* montanhas lavanda facetadas, com neve e névoa na base */
-  var mountMat = new THREE.MeshBasicMaterial({ color:0xa894e0 });
-  var mountMat2 = new THREE.MeshBasicMaterial({ color:0x9480d4 });
-  var snowMat = new THREE.MeshBasicMaterial({ color:0xffffff });
+  var mountCones = [], mountOut = [], mountCaps = [], mountCapOut = [];
   [[-30,-38,16,11],[2,-44,20,14],[30,-36,15,10],[-42,-8,17,12],[42,-6,18,11],[8,44,19,12],[-26,38,15,10]].forEach(function(m, mi){
-    var cone = new THREE.Mesh(softCone(m[2], m[3], 28), mi % 2 ? mountMat2 : mountMat);
-    cone.position.set(m[0], m[3]/2 - 0.5, m[1]);
-    cone.rotation.y = mi * 0.43;
-    outlined(cone, 1.012); scene.add(cone);
     var capH = m[3] * 0.34;
-    var cap = new THREE.Mesh(softCone(m[2]*0.37, capH, 28), snowMat);
-    cap.position.set(m[0], m[3] - 0.5 - capH/2, m[1]);
-    cap.rotation.y = mi * 0.43;
-    outlined(cap, 1.03); scene.add(cap);
+    mountCones.push({ p:[m[0], m[3]/2 - 0.5, m[1]], e:[0, mi*0.43, 0],
+      s:[m[2], m[3], m[2]], c:(mi % 2 ? 0x9480d4 : 0xa894e0) });
+    var mb = outlineBold(1.012);
+    mountOut.push({ p:mountCones[mi].p, e:mountCones[mi].e,
+      s:[m[2]*mb, m[3]*mb, m[2]*mb] });
+    mountCaps.push({ p:[m[0], m[3] - 0.5 - capH/2, m[1]], e:[0, mi*0.43, 0],
+      s:[m[2]*0.37, capH, m[2]*0.37] });
+    var cb = outlineBold(1.03);
+    mountCapOut.push({ p:mountCaps[mi].p, e:mountCaps[mi].e,
+      s:[m[2]*0.37*cb, capH*cb, m[2]*0.37*cb] });
     var mist = new THREE.Sprite(new THREE.SpriteMaterial({ map:softTex, color:0xffd9e8,
       transparent:true, opacity:0.22, depthWrite:false, fog:false }));
     mist.position.set(m[0], 1.15, m[1] + m[2]*0.28);
     mist.scale.set(m[2]*1.55, 3.4, 1);
     scene.add(mist);
   });
+  instancedMesh(softCone(1, 1, 28),
+    new THREE.MeshBasicMaterial({ color:0xffffff }), mountCones);
+  instancedMesh(softCone(1, 1, 28), propOutlineMat, mountOut);
+  instancedMesh(softCone(1, 1, 28),
+    new THREE.MeshBasicMaterial({ color:0xffffff }), mountCaps);
+  instancedMesh(softCone(1, 1, 28), propOutlineMat, mountCapOut);
 
   /* torii rosa-choque pastel */
-  var toriiMat = toonMat(0xf45d84);
-  var toriiTrim = toonMat(0xffffff);
+  var toriiMat = toonMatShared(0xf45d84);
+  var toriiTrim = toonMatShared(0xffffff);
   var torii = new THREE.Group();
   function tbox(w, h, d, x, y, z, mat){
     var m = new THREE.Mesh(softBox(w * 1.03, h * 1.18, d * 1.12), mat || toriiMat); /* viga almofada */
@@ -6295,7 +6365,7 @@ function initGL(){
   });
   tbox(3.2, 0.11, 0.42, 0, 3.96, 0, toriiTrim);
   tbox(0.24, 0.5, 0.24, 0, 3.0, 0);
-  var plaque = new THREE.Mesh(softCyl(0.24, 0.24, 0.08, 28), toonMat(0xffd166));
+  var plaque = new THREE.Mesh(softCyl(0.24, 0.24, 0.08, 28), toonMatShared(0xffd166));
   plaque.rotation.x = Math.PI/2; plaque.position.set(0, 3.02, 0.2);
   plaque.castShadow = true; outlined(plaque, 1.06); torii.add(plaque);
   [-1.7, 1.7].forEach(function(x){
@@ -6306,7 +6376,7 @@ function initGL(){
     var base = new THREE.Mesh(softCyl(0.285, 0.33, 0.25, 20), toriiTrim);
     base.position.set(x, 0.12, 0); base.castShadow = true; outlined(base, 1.05); torii.add(base);
     /* Lanterninha pendurada em cada pilar */
-    var cord = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.38, 4, 8), toonMat(0x6b4a7a));
+    var cord = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.38, 4, 8), toonMatShared(0x6b4a7a));
     cord.position.set(x, 3.02, 0.34); torii.add(cord);
     var paperLamp = new THREE.Mesh(new THREE.SphereGeometry(0.172, 20, 15),
       new THREE.MeshToonMaterial({ color:0xffe9c9, emissive:0xffb35c, emissiveIntensity:0.8, gradientMap:toonGradient() }));
@@ -6337,38 +6407,56 @@ function initGL(){
   stoneShape.lineTo(0.27, 0); stoneShape.closePath();
   var stoneGeo = new THREE.ExtrudeGeometry(stoneShape, { depth:0.14, bevelEnabled:true, bevelThickness:0.04, bevelSize:0.04, bevelSegments:3, curveSegments:16 });
   var stoneCols = [0xd9d2f2, 0xffd9e8, 0xcfe8dd, 0xfff0d6, 0xd9ecff];
+  var tombStones = [], tombOut = [], tombMoss = [], tombMarks = [],
+      tombDeco = [], tombMini = [];
+  var _tmG = new THREE.Matrix4(), _tmL = new THREE.Matrix4(),
+      _tmQ = new THREE.Quaternion(), _tmE = new THREE.Euler(),
+      _tmV = new THREE.Vector3(), _tmS = new THREE.Vector3();
+  function tombItem(list, gx, gz, ry, sc, lx, ly, lz, ex, ey, ez, sx, sy, sz, c){
+    _tmE.set(0, ry, 0); _tmQ.setFromEuler(_tmE);
+    _tmV.set(gx, 0, gz); _tmS.set(sc, sc, sc);
+    _tmG.compose(_tmV, _tmQ, _tmS);
+    _tmE.set(ex || 0, ey || 0, ez || 0); _tmQ.setFromEuler(_tmE);
+    _tmV.set(lx, ly, lz); _tmS.set(sx || 1, sy || 1, sz || 1);
+    _tmL.compose(_tmV, _tmQ, _tmS);
+    var item = { m:new THREE.Matrix4().multiplyMatrices(_tmG, _tmL) };
+    if (c != null) item.c = c;
+    list.push(item);
+  }
   for (var ti=0; ti<18; ti++){
     var ta = Math.random()*Math.PI*2, tr = ti < 11 ? 10.2 + Math.random()*2.2 : 12.8 + Math.random()*3.4;
     var sx = Math.cos(ta)*tr, sz = Math.sin(ta)*tr;
     var sc = 0.85 + Math.random()*0.65;
-    var sg = new THREE.Group();
-    sg.position.set(sx, 0, sz);
-    sg.rotation.y = Math.random()*Math.PI*2;
-    sg.scale.set(sc, sc, sc);
-    var st = new THREE.Mesh(stoneGeo, toonMat(stoneCols[ti % stoneCols.length]));
-    st.rotation.z = (Math.random()-0.5)*0.1;
-    st.castShadow = true; outlined(st, 1.05); sg.add(st);
-    var moss = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 11), toonMat(0x7fd8ae));
-    moss.position.set(0.12, 0.03, 0.12); moss.scale.set(1.35, 0.28, 0.9); sg.add(moss);
-    var mark = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 8, 20), toonMat(0x9a7396));
-    mark.position.set(0, 0.48, 0.185); sg.add(mark);
-    if (ti % 3 === 0){
-      var deco = new THREE.Mesh(new THREE.SphereGeometry(0.092, 14, 11), toonMat(0xff9ebb));
-      deco.position.set(0, 0.82, 0);
-      deco.scale.set(1.3, 0.75, 0.7); deco.castShadow = true; sg.add(deco);
-    }
-    if (ti % 4 === 1){
-      var miniFlower = new THREE.Mesh(new THREE.SphereGeometry(0.057, 14, 11), toonMat(0xffd166));
-      miniFlower.position.set(-0.24, 0.16, 0.2); sg.add(miniFlower);
-    }
-    scene.add(sg);
-    registerExternalProp(sg);
+    var ry = Math.random()*Math.PI*2;
+    var tilt = (Math.random()-0.5)*0.1;
+    tombItem(tombStones, sx, sz, ry, sc, 0, 0, 0, 0, 0, tilt, 1, 1, 1,
+             stoneCols[ti % stoneCols.length]);
+    var tb = outlineBold(1.05);
+    tombItem(tombOut, sx, sz, ry, sc, 0, 0, 0, 0, 0, tilt, tb, tb, tb);
+    tombItem(tombMoss, sx, sz, ry, sc, 0.12, 0.03, 0.12, 0, 0, 0, 1.35, 0.28, 0.9);
+    tombItem(tombMarks, sx, sz, ry, sc, 0, 0.48, 0.185, 0, 0, 0, 1, 1, 1);
+    if (ti % 3 === 0)
+      tombItem(tombDeco, sx, sz, ry, sc, 0, 0.82, 0, 0, 0, 0, 1.3, 0.75, 0.7);
+    if (ti % 4 === 1)
+      tombItem(tombMini, sx, sz, ry, sc, -0.24, 0.16, 0.2, 0, 0, 0, 1, 1, 1);
   }
+  registerExternalProp(instancedMesh(stoneGeo,
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    tombStones, true));
+  registerExternalProp(instancedMesh(stoneGeo, propOutlineMat, tombOut));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.24, 16, 11),
+    toonMatShared(0x7fd8ae), tombMoss));
+  registerExternalProp(instancedMesh(new THREE.TorusGeometry(0.1, 0.018, 8, 20),
+    toonMatShared(0x9a7396), tombMarks));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.092, 14, 11),
+    toonMatShared(0xff9ebb), tombDeco, true));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.057, 14, 11),
+    toonMatShared(0xffd166), tombMini));
 
   /* Lanternas de pedra fora da arena, com luz quentinha de verdade.
      Antes ficavam dentro do círculo e a da frente tampava a luta. */
-  var lantMat = toonMat(0xd9c2e8);
-  var lantCap = toonMat(0xff9ebb);
+  var lantMat = toonMatShared(0xd9c2e8);
+  var lantCap = toonMatShared(0xff9ebb);
   [[-7.6,-7.6],[7.6,-7.6],[-7.6,7.6],[7.6,7.6]].forEach(function(lp, li){
     var lg = new THREE.Group();
     var base = new THREE.Mesh(softCyl(0.21, 0.28, 0.53, 18), lantMat);
@@ -6383,7 +6471,7 @@ function initGL(){
     lampGlow.position.y = 0.78; lampGlow.scale.set(1.05, 1.05, 1); lg.add(lampGlow);
     var cap = new THREE.Mesh(softCone(0.42, 0.3, 20), lantCap);
     cap.position.y = 1.06; outlined(cap, 1.06); lg.add(cap);
-    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 11), toonMat(0xffc94d));
+    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 11), toonMatShared(0xffc94d));
     knob.position.y = 1.24; lg.add(knob);
     if (li < 2){
       var point = new THREE.PointLight(0xffb35c, 3.6, 7.5, 1.8);
@@ -6396,24 +6484,28 @@ function initGL(){
   });
 
   /* cerejeiras de algodão-doce */
-  var trunkMat = toonMat(0xa9745f);
+  var trunkMat = toonMatShared(0xa9745f);
   var canopyCols = [0xff9fc6, 0xffb7d5, 0xff83ad, 0xffc9dd];
   var blossomPts = [];
+  var treeTrunks = [], treeTrunkOut = [], treeBranches = [],
+      treePuffs = [], treePuffOut = [];
   [[-9.5,-6],[10.5,-4.5],[7.5,7.5],[-8,8],[-12.5,1.5],[12.5,2.5]].forEach(function(tp, tIdx){
     var tg = new THREE.Group();
-    var trunk = new THREE.Mesh(softCyl(0.12, 0.22, 2.15, 16), trunkMat);
-    trunk.position.y = 1.05; trunk.rotation.z = 0.06; trunk.castShadow = true; outlined(trunk, 1.07); tg.add(trunk);
+    var tkb = outlineBold(1.07);
+    treeTrunks.push({ p:[tp[0], 1.05, tp[1]], e:[0, 0, 0.06] });
+    treeTrunkOut.push({ p:[tp[0], 1.05, tp[1]], e:[0, 0, 0.06], s:[tkb, tkb, tkb] });
     for (var bi=0; bi<3; bi++){
-      var br = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.86, 5, 10), trunkMat);
-      br.position.set(Math.cos(bi*2.1)*0.38, 2.0 + bi*0.18, Math.sin(bi*2.1)*0.38);
-      br.rotation.z = 0.75 + bi*0.22; br.rotation.y = bi*2.1; br.castShadow = true; tg.add(br);
+      treeBranches.push({
+        p:[tp[0] + Math.cos(bi*2.1)*0.38, 2.0 + bi*0.18, tp[1] + Math.sin(bi*2.1)*0.38],
+        e:[0, bi*2.1, 0.75 + bi*0.22] });
     }
     [[0,2.75,0,1.05],[-0.75,2.4,0.2,0.78],[0.75,2.45,-0.15,0.82],[0.15,3.25,-0.3,0.72],[-0.2,2.5,0.65,0.66],
      [-0.45,3.05,0.35,0.58],[0.55,3.0,0.42,0.6],[0,2.28,-0.55,0.62]].forEach(function(b, bi2){
-      var puff = new THREE.Mesh(new THREE.SphereGeometry(b[3], 24, 18),
-        toonMat(canopyCols[(tIdx + bi2) % canopyCols.length]));
-      puff.position.set(b[0], b[1], b[2]); puff.scale.y = 0.82;
-      puff.castShadow = true; outlined(puff, 1.04); tg.add(puff);
+      var pfb = outlineBold(1.04);
+      treePuffs.push({ p:[tp[0]+b[0], b[1], tp[1]+b[2]],
+        s:[b[3], b[3]*0.82, b[3]], c:canopyCols[(tIdx + bi2) % canopyCols.length] });
+      treePuffOut.push({ p:[tp[0]+b[0], b[1], tp[1]+b[2]],
+        s:[b[3]*pfb, b[3]*0.82*pfb, b[3]*pfb] });
       for (var bl=0; bl<5; bl++){
         var ba = Math.random()*6.283, bb = Math.random()*3.14;
         blossomPts.push([
@@ -6425,7 +6517,7 @@ function initGL(){
       }
     });
     /* Lanterninha pendurada num galho de cada cerejeira */
-    var hangCord = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.32, 4, 8), toonMat(0x6b4a7a));
+    var hangCord = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.32, 4, 8), toonMatShared(0x6b4a7a));
     hangCord.position.set(0.72, 2.02, 0.34); tg.add(hangCord);
     var hangLamp = new THREE.Mesh(new THREE.SphereGeometry(0.132, 18, 14),
       new THREE.MeshToonMaterial({ color:0xffe9c9, emissive:0xff9ebb, emissiveIntensity:0.75, gradientMap:toonGradient() }));
@@ -6439,6 +6531,17 @@ function initGL(){
     /* copa larga na altura da câmera: é ela que tapava a luta no canto */
     registerExternalProp(tg);
   });
+  registerExternalProp(instancedMesh(softCyl(0.12, 0.22, 2.15, 16),
+    trunkMat, treeTrunks, true));
+  registerExternalProp(instancedMesh(softCyl(0.12, 0.22, 2.15, 16),
+    propOutlineMat, treeTrunkOut));
+  registerExternalProp(instancedMesh(new THREE.CapsuleGeometry(0.052, 0.86, 5, 10),
+    trunkMat, treeBranches, true));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(1, 24, 18),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    treePuffs, true));
+  registerExternalProp(instancedMesh(new THREE.SphereGeometry(1, 24, 18),
+    propOutlineMat, treePuffOut));
   var blossoms = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 12, 9),
     new THREE.MeshToonMaterial({ color:0xfff0f6, emissive:0xff8fab, emissiveIntensity:0.22, gradientMap:toonGradient() }),
@@ -6471,10 +6574,12 @@ function initGL(){
   petalPts.renderOrder = 17;
   scene.add(petalPts);
 
-  spk = makeParticleSystem(760, 0.17, true, sparkTex);
-  souls = makeParticleSystem(360, 0.34, true, soulTex);
-  sparkles = makeParticleSystem(420, 0.24, true, starTex);
-  dust = makeParticleSystem(260, 0.42, false, puffTex);
+  /* tetos de partículas (v50): o anel recicla mais cedo nos
+     estouros grandes, sem mudar a leitura dos efeitos */
+  spk = makeParticleSystem(480, 0.17, true, sparkTex);
+  souls = makeParticleSystem(240, 0.34, true, soulTex);
+  sparkles = makeParticleSystem(280, 0.24, true, starTex);
+  dust = makeParticleSystem(180, 0.42, false, puffTex);
   initFxPools();
 
   buildFighterMesh(P);
@@ -6484,8 +6589,16 @@ function initGL(){
 }
 var curPixelRatio = 1, lastGlW = 0, lastGlH = 0;
 function pixelRatioCap(){
-  var cap = window.innerWidth < 760 ? 1.75 : 2;
+  /* teto sensato (v50): acima disso o custo de pixel cresce sem
+     ganho visível no traço cartunesco */
+  var cap = window.innerWidth < 760 ? 1.5 : 1.75;
   return Math.min(window.devicePixelRatio || 1, cap);
+}
+function initialPixelRatio(){
+  /* começa um degrau abaixo do teto e sobe se sobrar fôlego:
+     a primeira impressão é fluidez, não engasgo */
+  var start = window.innerWidth < 760 ? 1.35 : 1.6;
+  return Math.min(pixelRatioCap(), start);
 }
 /* Resize coalescido: ao entrar/sair do modo vertical chegam vários
    pedidos em sequência (resize, ResizeObserver, timers) e
@@ -6512,21 +6625,35 @@ function onResize(force){
   if (resizeTimer) clearTimeout(resizeTimer);
   resizeTimer = setTimeout(applyResize, 90);
 }
-/* Se o quadro passar de ~21ms em média, baixa a resolução interna em degraus
-   (e volta a subir se sobrar fôlego) — fluidez acima de nitidez no celular */
-function adaptQuality(emaMs){
+/* Qualidade adaptativa pelo custo real do frame: se a simulação+
+   render passam de ~13,5 ms em média, baixa a resolução interna
+   em degraus; se sobra fôlego (<7,5 ms), volta a subir até o teto.
+   No último degrau (resolução 1 e ainda pesado), desliga a sombra
+   projetada — o disco de sombra sob cada lutador continua marcando
+   a posição no chão. Fluidez acima de nitidez, nos dois aparelhos. */
+var shadowOffDone = false, slowStreak = 0;
+function adaptQuality(workMs, intervalMs){
   if (!renderer || phase === 'attract') return;
   var cap = pixelRatioCap(), next = curPixelRatio;
-  /* Aparelho bem lento (quadro >28ms): desce em degrau maior pra chegar
-     logo numa resolução jogável, em vez de engasgar por meio minuto. */
-  if (emaMs > 28 && curPixelRatio > 1) next = Math.max(1, curPixelRatio - 0.3);
-  else if (emaMs > 21 && curPixelRatio > 1) next = Math.max(1, curPixelRatio - 0.15);
-  else if (emaMs < 12.5 && curPixelRatio < cap) next = Math.min(cap, curPixelRatio + 0.1);
+  if (workMs > 18 && curPixelRatio > 1) next = Math.max(1, curPixelRatio - 0.3);
+  else if ((workMs > 13.5 || intervalMs > 25) && curPixelRatio > 1)
+    next = Math.max(1, curPixelRatio - 0.15);
+  else if (workMs < 7.5 && intervalMs < 20 && curPixelRatio < cap)
+    next = Math.min(cap, curPixelRatio + 0.1);
   if (next !== curPixelRatio){
     curPixelRatio = next;
     renderer.setPixelRatio(next);
     onResize(true);
   }
+  if (!shadowOffDone && curPixelRatio <= 1 && workMs > 16){
+    if (++slowStreak >= 2){
+      shadowOffDone = true;
+      renderer.shadowMap.enabled = false;
+      scene.traverse(function(o){
+        if (o.material) o.material.needsUpdate = true;
+      });
+    }
+  } else slowStreak = 0;
 }
 function queueResize(){ onResize(false); }
 window.addEventListener('resize', queueResize);
@@ -6581,16 +6708,26 @@ function syncHUD(force){
   fill(P, 'P'); fill(E, 'E');
   syncCooldowns();
 }
-var cdBtns = document.querySelectorAll('[data-cd]');
+var cdBtns = Array.prototype.map.call(
+  document.querySelectorAll('[data-cd]'),
+  function(btn){ return { btn:btn, kind:btn.getAttribute('data-cd') }; });
+var cdEls = {};
 function cdRow(rowId, fillId, textId, remain, max){
+  var els = cdEls[rowId];
+  if (!els) els = cdEls[rowId] = {
+    fill:document.getElementById(fillId),
+    row:document.getElementById(rowId),
+    text:document.getElementById(textId), pct:-1, txt:'' };
   var ready = remain <= 0;
   var pct = ready ? 100 : Math.max(0, Math.min(100, (1 - remain / Math.max(1, max)) * 100));
-  document.getElementById(fillId).style.transform = 'scaleX(' + (pct/100) + ')';
-  var row = document.getElementById(rowId);
-  if (row.classList.contains('ready') !== ready) row.classList.toggle('ready', ready);
+  var pctR = Math.round(pct);
+  if (els.pct !== pctR){
+    els.pct = pctR;
+    els.fill.style.transform = 'scaleX(' + (pctR/100) + ')';
+    els.row.classList.toggle('ready', ready);
+  }
   var txt = ready ? 'Pronto' : (remain / 1000).toFixed(1) + 's';
-  var el = document.getElementById(textId);
-  if (el.textContent !== txt) el.textContent = txt;
+  if (els.txt !== txt){ els.txt = txt; els.text.textContent = txt; }
   return pct;
 }
 function syncCooldowns(){
@@ -6598,17 +6735,17 @@ function syncCooldowns(){
   var pctH = cdRow('cdRowH', 'cdHFill', 'cdHText', P.cdH, P.cdHMax);
   var pctS = cdRow('cdRowS', 'cdSFill', 'cdSText', P.cdS, P.cdSMax);
   var pctD = cdRow('cdRowDash', 'cdDashFill', 'cdDashText', P.dashCd, P.char.shunpoCd || SHUNPO_CD);
-  cdBtns.forEach(function(btn){
-    var cdKind = btn.getAttribute('data-cd');
-    var remain = cdKind === 'V' ? P.cdV : (cdKind === 'S' ? P.cdS : (cdKind === 'D' ? P.dashCd : P.cdH));
-    var pct = Math.round(cdKind === 'V' ? pctV : (cdKind === 'S' ? pctS : (cdKind === 'D' ? pctD : pctH)));
+  for (var i=0;i<cdBtns.length;i++){
+    var item = cdBtns[i], btn = item.btn;
+    var remain = item.kind === 'V' ? P.cdV : (item.kind === 'S' ? P.cdS : (item.kind === 'D' ? P.dashCd : P.cdH));
+    var pct = Math.round(item.kind === 'V' ? pctV : (item.kind === 'S' ? pctS : (item.kind === 'D' ? pctD : pctH)));
     var key = (remain > 0 ? 'c' : 'r') + pct;
-    if (btn._cdKey === key) return;
+    if (btn._cdKey === key) continue;
     btn._cdKey = key;
     btn.classList.toggle('cooling', remain > 0);
     btn.classList.toggle('ready', remain <= 0);
     btn.style.setProperty('--cdp', pct + '%');
-  });
+  }
 }
 var moveTimer = null;
 function showMoveLabel(f, mv){
@@ -6771,49 +6908,27 @@ syncHUD(true);
 </script>
 <script>
 /**
- * Sinalização própria — Duelo do Gnarkill Samurai (v45 + v48 + v49)
- * ================================================================
- * Sinalização pelo servidor próprio (../server.js): WebSocket como
- * transporte principal
- * e, se ele não abrir em 9 s ou cair, HTTP long-polling automático
- * contra o mesmo servidor (v48 — notebook onde o WS não passa). Se o
- * HTTP direto também não responder nenhuma vez (v49 — página pública
- * no notebook, onde falar direto com onrender.com é barrado), cai
- * sozinho para a ponte ntfy: publica intenções num tópico que o
- * servidor assina e recebe as respostas num tópico só deste cliente.
- * Senha/conta NUNCA passa pela ponte — só sinalização da partida.
- * O código manual guiado
- * continua intocado como fallback: este módulo nunca chama, altera ou
- * depende das funções manuais — só avisa via deps.onFallback().
+ * Sinalização própria — Duelo do Gnarkill Samurai (v50)
+ * =======================================================
+ * Um transporte só: WebSocket direto com o servidor próprio
+ * (Render Free). É a rota provada em teste real pelo GitHub
+ * Pages (partida rápida celular x notebook). As rotas antigas
+ * (código manual, HTTP long-polling, ponte ntfy) saíram na
+ * limpeza da v50: se o WebSocket não abrir, o cliente tenta de
+ * novo com espera crescente e a tela diz o que está acontecendo.
  *
- * Adaptado aos hooks REAIS do Net da v44 (index.html, IIFE em ~6521):
- *  - reaproveita makePc/waitIce/encodeSdp/decodeSdp/shimConn/acceptConn/
- *    watchAttemptPc/closeAttemptPc/modeForAttempt/logAttempt/setPhase,
- *    os canais 'duelo' (ordenado) + 'duelo-fast' (sem retransmissão),
- *    o ciclo de modos de tentativa (direta → relay…) e os campos de
- *    Net.sig (attempt/att/deadAtts/phase/anyOk/failShown/…) que o
- *    lobby e o diagnóstico já leem;
- *  - personagem/pronto da LUTA continuam pelo DataChannel (hello/
- *    welcome/sel/ready em onMessage). presence/ready do servidor são
- *    só espelho pré-conexão p/ diagnóstico: NÃO marcam Net.peerChar
- *    (regra assentada: os dois começam de Gnarkill e a troca por
- *    repetição só vale depois que o canal conecta) e NÃO disparam
- *    maybeStart (quem começa a luta é o host via DataChannel);
- *  - latência exibida continua sendo o RTT medido no DataChannel
- *    (recordRtt/perceivedMs). O ping daqui mede só o carteiro e vai
- *    pro diagnóstico, nunca pro HUD.
+ * O servidor só apresenta os dois aparelhos (fila da partida
+ * rápida, sala por código, offer/answer/ICE); a luta segue
+ * direta entre eles pelo DataChannel, com o anfitrião
+ * autoritativo. Personagem/pronto da LUTA continuam pelo
+ * DataChannel (hello/welcome/sel/ready no Net); presence/ready
+ * do servidor são só espelho pré-conexão.
  *
- * A URL do servidor é UMA constante no glue do jogo (v45:
- * wss://duelo-gnarkill-sinalizacao.onrender.com/ws, Render Free).
- * O plano grátis dorme após ~15 min sem tráfego e leva até ~1 min
- * pra acordar: a primeira conexão pode demorar ou cair e voltar.
- * Por isso o fallback manual só é anunciado depois de ~90 s de
- * tentativas sem o WebSocket abrir — antes disso o jogo mostra
- * "acordando o servidor/conectando" e segue tentando sozinho,
- * sem travar a tela (o manual continua acessível pelo botão).
- *
- * Uso no jogo: ver APLICAR-v45.md (glue exato dentro da IIFE do Net).
- * Uso em teste (Node): const { createOwnSignaling } = require(...).
+ * Render Free dorme após ~15 min sem tráfego e leva até ~1 min
+ * pra acordar: a primeira conexão pode demorar. O cliente
+ * espera ~90 s mostrando "acordando o servidor" antes de
+ * anunciar erro (com botão de tentar de novo), sem travar a
+ * tela — dá pra escolher personagem ou sair enquanto espera.
  */
 (function (global) {
   'use strict';
@@ -6826,18 +6941,6 @@ syncHUD(true);
     var storage = deps.storage || null;         // localStorage (ou stub)
     var WSImpl = deps.WebSocketImpl ||
       (typeof WebSocket !== 'undefined' ? WebSocket : null);
-    var fetchImpl = deps.fetchImpl ||
-      (typeof fetch !== 'undefined' ? fetch : null);
-    var EventSourceImpl = deps.EventSourceImpl ||
-      (typeof EventSource !== 'undefined' ? EventSource : null);
-    /* ponte ntfy (v49): servidor assina o tópico principal e responde
-       no tópico de resposta de cada cliente (sufixo -r-<cid>) */
-    var ntfyBase = deps.ntfyBase || 'https://ntfy.sh';
-    var ntfyTopic = deps.ntfyTopic || 'duelo-gnarkill-sinalizacao-v49';
-    /* base HTTP do mesmo servidor (wss://host/ws -> https://host) */
-    var httpBase = deps.httpBase || url
-      .replace(/^wss:/, 'https:').replace(/^ws:/, 'http:')
-      .replace(/\/ws$/, '');
     var build = deps.build || '';
     var log = deps.log || function () {};
     var setPhase = deps.setPhase || function () {};
@@ -6850,15 +6953,8 @@ syncHUD(true);
     var refreshUI = deps.refreshUI || function () {};
 
     var st = {
-      ws: null, wsState: 'off',   // off|connecting|open|reconnecting|http|manual
-      transport: 'ws',            // 'ws' | 'http' (v48) | 'ntfy' (ponte v49)
-      transportError: '',         // último erro de transporte (diagnóstico)
-      linkOpen: false,            // carteiro alcançável (WS aberto, HTTP ou ponte respondendo)
-      httpActive: false, httpToken: null, httpGen: 0,
-      httpPollingGen: -1, httpRecovering: false,
-      httpEverOk: false,          // HTTP já respondeu 200 alguma vez (não cai p/ ponte)
-      httpFailStreak: 0, httpFirstFailAt: 0,
-      ntfyActive: false, ntfyCid: null, ntfyGen: 0,
+      ws: null, wsState: 'off',   // off|connecting|open|reconnecting
+      linkOpen: false,            // WebSocket aberto com o servidor
       wsOpenTimer: null, pingStarted: false,
       inRoom: false, code: null, role: null, token: null,
       peerPresent: false, peerCharSeen: null, serverBothReady: false,
@@ -6869,8 +6965,7 @@ syncHUD(true);
       queue: false, queueWaiting: false, queuePosition: null,
       joinRetries: 0, reconnectTries: 0,
       pendingOffer: null,        // oferta recebida com o módulo pausado
-      pendingIce: {},            // att -> [candidatos antes do remote desc]
-      sentKinds: [], recvKinds: [] // p/ diagnóstico e teste (ordem)
+      pendingIce: {}             // att -> [candidatos antes do remote desc]
     };
     var connTimers = [];    // reconnect/ping/join-retry: vivem no pause()
     var attemptTimers = []; // deadlines de tentativa: morrem no pause()
@@ -6923,32 +7018,19 @@ syncHUD(true);
       try { storage.removeItem(tokenKey(code)); } catch (e) {}
     }
 
-    /* ---------- transporte: WS + HTTP (v48) + ponte ntfy (v49) ----------
-       Principal: WebSocket. Se não abrir em 9 s, errar ou fechar
-       (antes ou depois de parear), cai sozinho para HTTP
-       long-polling no mesmo servidor: POST /http/message envia,
-       POST /http/poll (waitMs 15 s, em loop) recebe e é o
-       heartbeat — sem poll por 25 s o servidor dá o cliente como
-       caído. Se o HTTP direto falhar por rede sem nunca responder
-       (página pública no notebook barrando onrender.com), cai para
-       a ponte ntfy (switchToNtfy). As mensagens são as MESMAS do
-       WS e caem no mesmo onServerMessage. Corpo text/plain:
-       requisição simples, sem preflight CORS. */
+    /* ---------- transporte: WebSocket direto (único) ----------
+       Se não abrir em 10 s, errar ou fechar, tenta de novo com
+       espera crescente (1 s, 2 s, 4 s, teto 8 s) enquanto o
+       jogador estiver na fila/sala. Quem desiste é o jogador
+       (cancelar/sair), nunca o cliente em silêncio. */
     function urlUsable() {
       return /^wss?:\/\//.test(url) && url.indexOf('SEU-SERVIDOR') < 0;
-    }
-    function httpBaseUsable() {
-      return /^https?:\/\//.test(httpBase) &&
-        httpBase.indexOf('SEU-SERVIDOR') < 0;
     }
     function errTxt(e) {
       return (e && e.name === 'AbortError') ? 'timeout'
         : (e && e.message) || String(e || 'erro');
     }
-    function noteTransportError(txt) { st.transportError = txt; }
-    function send(obj, opts) {
-      if (st.transport === 'ntfy') return ntfySend(obj, opts);
-      if (st.transport === 'http') return httpSend(obj, opts);
+    function send(obj) {
       if (st.ws && st.ws.readyState === 1) {
         st.ws.send(JSON.stringify(obj));
         return true;
@@ -6960,497 +7042,61 @@ syncHUD(true);
       catch (e) { return undefined; }
     }
     function sendSignal(kind, payload) {
-      st.sentKinds.push(kind);
       return send({ type: 'signal', kind: kind, payload: payload });
     }
-    function markLinkOpen(via) {
+    function markLinkOpen() {
       var was = st.linkOpen;
       st.linkOpen = true;
       st.everOpened = true;
       st.fallbackNotified = false;
       if (!was) {
         markAnyOk();
-        log(via === 'ntfy' ? 'carteiro próprio conectado via ponte ntfy'
-          : via ? 'carteiro próprio conectado via HTTP (long-polling)'
-          : 'carteiro próprio conectado');
+        log('servidor de conexão conectado');
       }
       refreshUI();
     }
 
-    /* ----- HTTP long-polling ----- */
-    var httpChain = Promise.resolve(); // envios em ordem (ICE não embaralha)
-    function httpPost(path, body, timeoutMs) {
-      if (!fetchImpl) return Promise.reject(new Error('fetch indisponível'));
-      var ctrl = (typeof AbortController !== 'undefined')
-        ? new AbortController() : null;
-      var timer = null;
-      if (ctrl) timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
-      var init = { method: 'POST',
-                   headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-                   body: JSON.stringify(body) };
-      if (ctrl) init.signal = ctrl.signal;
-      return fetchImpl(httpBase + path, init).then(function (res) {
-        if (timer) clearTimeout(timer);
-        return res.text().then(function (txt) {
-          var data = null;
-          try { data = JSON.parse(txt); } catch (e) { /* não-JSON */ }
-          return { status: res.status, data: data };
-        });
-      }, function (err) {
-        if (timer) clearTimeout(timer);
-        throw err;
-      });
+    function scheduleReconnect() {
+      if (!st.started || st.leftIntentionally) return;
+      st.reconnectTries++;
+      var wait = Math.min(8000, 1000 * Math.pow(2, st.reconnectTries - 1));
+      timer(connTimers, function () {
+        if (st.started && !st.leftIntentionally && !st.linkOpen) connect();
+      }, wait);
     }
-    function httpHandleResponse(r, gen) {
-      if (gen !== st.httpGen) return;
-      var d = r.data || {};
-      if (d.clientToken) st.httpToken = d.clientToken;
-      if (r.status === 200) {
-        /* servidor alcançável por HTTP: nunca cair pra ponte por
-           falha passageira depois disso (v49) */
-        st.httpEverOk = true;
-        st.httpFailStreak = 0; st.httpFirstFailAt = 0;
-      }
-      if (r.status === 200 && d.ok) markLinkOpen(true);
-      (d.messages || []).forEach(function (m) { onServerMessage(m); });
-    }
-    function isEnterMsg(obj) {
-      return obj && (obj.type === 'queue-join' || obj.type === 'create' ||
-                     obj.type === 'join' || obj.type === 'resume');
-    }
-    function httpSend(obj, opts) {
-      var finalMsg = !!(opts && opts.final);
-      if (!st.httpActive && !finalMsg) return false;
-      var gen = st.httpGen;
-      var tokenOverride = (opts && ('token' in opts)) ? opts.token : undefined;
-      httpChain = httpChain.then(function () {
-        if (gen !== st.httpGen && !finalMsg) return;
-        if (st.leftIntentionally && !finalMsg) return;
-        var token = tokenOverride !== undefined ? tokenOverride : st.httpToken;
-        var t0 = Date.now();
-        return httpPost('/http/message',
-                        { clientToken: token || null, msg: obj }, 35000)
-          .then(function (r) {
-            if (obj.type === 'ping' && r.status === 200)
-              st.serverRttMs = Date.now() - t0; // RTT real do POST
-            if (r.status === 410) { httpSessionExpired(obj, gen); return; }
-            if (r.status !== 200) {
-              noteTransportError('http /http/message respondeu ' + r.status);
-              maybeNotifyNoTransport();
-              return;
-            }
-            httpHandleResponse(r, gen);
-          }, function (err) {
-            noteTransportError('http /http/message: ' + errTxt(err));
-            if (noteHttpNetworkFailure('/http/message', err)) return;
-            maybeNotifyNoTransport();
-            /* intenção de entrada perdida por rede (Render acordando):
-               tenta de novo enquanto não entrou */
-            if (isEnterMsg(obj) && !st.linkOpen && gen === st.httpGen &&
-                !st.leftIntentionally)
-              timer(connTimers, function () {
-                if (st.transport === 'http' && st.httpActive &&
-                    !st.linkOpen && !st.leftIntentionally) enterRoom();
-              }, 3000);
-          });
-      });
-      return true;
-    }
-    function httpSessionExpired(obj, gen) {
-      if (gen !== st.httpGen || st.leftIntentionally) return;
-      noteTransportError('http: sessão expirada (410) — recriando cliente');
-      var wasInRoom = st.inRoom;
-      st.httpToken = null;
-      st.linkOpen = false;
-      st.inRoom = false;
-      st.queueWaiting = false; st.queuePosition = null;
-      if (!st.httpRecovering) {
-        st.httpRecovering = true;
-        enterRoom(); // cliente novo + resume/fila/criar/entrar
-        st.httpRecovering = false;
-      }
-      /* sinal/presença/pronto que bateu no 410: reenvia depois do resume */
-      if (wasInRoom && obj && (obj.type === 'signal' ||
-          obj.type === 'presence' || obj.type === 'ready'))
-        send(obj);
-      refreshUI();
-    }
-    function startHttpPoll(gen) {
-      if (st.httpPollingGen === gen) return;
-      st.httpPollingGen = gen;
-      var fails = 0;
-      (function loop() {
-        if (gen !== st.httpGen || !st.httpActive || st.leftIntentionally)
-          return;
-        if (!st.httpToken) { setTimeout(loop, 250); return; }
-        httpPost('/http/poll',
-                 { clientToken: st.httpToken, waitMs: 15000 }, 25000)
-          .then(function (r) {
-            if (gen !== st.httpGen) return;
-            if (r.status === 410) {
-              fails = 0;
-              httpSessionExpired(null, gen);
-              setTimeout(loop, 300);
-              return;
-            }
-            if (r.status !== 200) {
-              noteTransportError('http /http/poll respondeu ' + r.status);
-              maybeNotifyNoTransport();
-              setTimeout(loop,
-                Math.min(4000, 800 * Math.pow(2, Math.min(fails++, 3))));
-              return;
-            }
-            fails = 0;
-            httpHandleResponse(r, gen);
-            loop(); // long-poll contínuo: é o heartbeat
-          }, function (err) {
-            if (gen !== st.httpGen) return;
-            noteTransportError('http /http/poll: ' + errTxt(err));
-            if (noteHttpNetworkFailure('/http/poll', err)) return;
-            maybeNotifyNoTransport();
-            setTimeout(loop,
-              Math.min(4000, 800 * Math.pow(2, Math.min(fails++, 3))));
-          });
-      })();
-    }
-    function switchToHttp(reason) {
-      if (st.transport === 'ntfy' && st.ntfyActive) return; // ponte manda
-      if (st.transport === 'http' && st.httpActive) return;
-      if (!httpBaseUsable() || !fetchImpl) {
-        notifyFallback('sem-http');
-        return;
-      }
-      noteTransportError(reason);
-      log('WebSocket não serviu (' + reason +
-          ') — caindo para HTTP (long-polling)');
-      if (st.wsOpenTimer) { clearTimeout(st.wsOpenTimer); st.wsOpenTimer = null; }
-      if (st.ws) {
-        var w = st.ws; st.ws = null;
-        try { w.close(); } catch (e) {}
-      }
-      st.transport = 'http';
-      st.wsState = 'http';
-      st.httpActive = true;
-      st.httpFailStreak = 0; st.httpFirstFailAt = 0;
-      st.httpGen++;
-      st.httpToken = null;
-      st.linkOpen = false;
-      st.inRoom = false;
-      st.queueWaiting = false; st.queuePosition = null;
-      httpChain = Promise.resolve(); // sessão nova não espera envio velho
-      startHttpPoll(st.httpGen);
-      enterRoom(); // reenvia a intenção: fila / resume / criar / entrar
-      startPing();
-      refreshUI();
-    }
-
-    /* ----- ponte ntfy (v49, último fallback) -----
-       Só entra quando WS não serviu E o HTTP direto falhou por rede
-       sem nunca responder 200 (noteHttpNetworkFailure): na página
-       pública do notebook, falar direto com onrender.com é barrado,
-       mas ntfy.sh passa (domínio das rotas antigas). Publica
-       {cid,msg} no tópico principal que o servidor assina; assina
-       as respostas no tópico -r-<cid>. Mensagem grande (offer/
-       answer) vai fatiada em __chunk; resposta fatiada é remontada
-       antes do onServerMessage. Só sinalização: senha nunca aqui. */
-    var ntfyChain = Promise.resolve(); // publicações em ordem
-    var ntfyEs = null;                 // EventSource das respostas
-    var ntfyAbort = null;              // AbortController do stream fetch
-    var ntfyChunks = {};               // id -> {n, parts, got}
-    var ntfyChunkDone = {};            // id já remontado (replay)
-    var ntfySeenIds = {};              // id do evento ntfy já tratado
-    var ntfySeenCount = 0;
-
-    function randCid() {
-      var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
-      var out = '';
-      try {
-        var buf = new Uint8Array(16);
-        (typeof crypto !== 'undefined' && crypto.getRandomValues)
-          ? crypto.getRandomValues(buf)
-          : buf.forEach(function (_, i) { buf[i] = Math.floor(Math.random() * 256); });
-        for (var i = 0; i < 16; i++) out += chars[buf[i] % chars.length];
-      } catch (e) {
-        for (var j = 0; j < 16; j++)
-          out += chars[Math.floor(Math.random() * chars.length)];
-      }
-      return out;
-    }
-    /* gatilho da ponte: 3 falhas de rede seguidas no HTTP direto ou
-       falhas acumuladas por ~10 s, sempre sem nenhuma resposta 200.
-       Retorna true se caiu pra ponte (quem chamou para de insistir). */
-    function noteHttpNetworkFailure(where, err) {
-      if (st.transport !== 'http' || !st.httpActive || st.linkOpen ||
-          st.httpEverOk || !st.started || st.leftIntentionally ||
-          st.paused || connected())
-        return false;
-      var now = Date.now();
-      if (!st.httpFirstFailAt) st.httpFirstFailAt = now;
-      st.httpFailStreak++;
-      if (st.httpFailStreak >= 3 || now - st.httpFirstFailAt >= 10000) {
-        switchToNtfy('http direto sem resposta (' + st.httpFailStreak +
-          ' falhas de rede em ' + where + ': ' + errTxt(err) + ')');
-        return true;
-      }
-      return false;
-    }
-    function switchToNtfy(reason) {
-      if (st.transport === 'ntfy' && st.ntfyActive) return;
-      if (!fetchImpl) { notifyFallback('sem-ntfy'); return; }
-      noteTransportError(reason + ' — ponte ntfy');
-      log('HTTP direto não serviu (' + reason +
-          ') — caindo para ponte ntfy');
-      /* encerra o HTTP: geração nova mata poll/envios pendentes */
-      st.httpGen++; st.httpActive = false; st.httpToken = null;
-      st.transport = 'ntfy';
-      st.wsState = 'ntfy';
-      st.ntfyActive = true;
-      st.ntfyGen++;
-      st.ntfyCid = randCid();
-      st.linkOpen = false;
-      st.inRoom = false;
-      st.queueWaiting = false; st.queuePosition = null;
-      ntfyChain = Promise.resolve();
-      ntfyChunks = {}; ntfyChunkDone = {};
-      ntfySeenIds = {}; ntfySeenCount = 0;
-      subscribeNtfy(st.ntfyGen); // assina ANTES de publicar a intenção
-      enterRoom(); // reenvia a intenção: fila / resume / criar / entrar
-      startPing(); // ping 5s: heartbeat + RTT quando houver pong
-      refreshUI();
-    }
-    function closeNtfy() {
-      st.ntfyGen++;
-      st.ntfyActive = false;
-      st.ntfyCid = null;
-      if (ntfyEs) { try { ntfyEs.close(); } catch (e) {} ntfyEs = null; }
-      if (ntfyAbort) { try { ntfyAbort.abort(); } catch (e) {} ntfyAbort = null; }
-      ntfyChunks = {}; ntfyChunkDone = {};
-      ntfySeenIds = {}; ntfySeenCount = 0;
-    }
-    function ntfyReplyTopic() { return ntfyTopic + '-r-' + st.ntfyCid; }
-    function subscribeNtfy(gen) {
-      if (gen !== st.ntfyGen || !st.ntfyActive || st.leftIntentionally)
-        return;
-      if (EventSourceImpl) {
-        var es;
-        try {
-          es = new EventSourceImpl(
-            ntfyBase + '/' + ntfyReplyTopic() + '/sse?since=2m');
-        } catch (e) { es = null; }
-        if (es) {
-          ntfyEs = es;
-          es.onmessage = function (ev) {
-            if (gen !== st.ntfyGen) return;
-            onNtfyEventData(ev && ev.data);
-          };
-          es.onerror = function () {
-            if (gen !== st.ntfyGen || st.leftIntentionally) return;
-            noteTransportError('ntfy: erro na assinatura de respostas');
-            maybeNotifyNoTransport();
-            /* EventSource reconecta sozinho; se fechou de vez,
-               reassina sem vazar listener da sessão velha */
-            if (es.readyState === 2) {
-              if (ntfyEs === es) ntfyEs = null;
-              timer(connTimers, function () { subscribeNtfy(gen); }, 3000);
-            }
-          };
-          return;
-        }
-      }
-      subscribeNtfyFetch(gen); // sem EventSource: stream /json
-    }
-    function subscribeNtfyFetch(gen) {
-      if (!fetchImpl) return;
-      var ctrl = (typeof AbortController !== 'undefined')
-        ? new AbortController() : null;
-      ntfyAbort = ctrl;
-      var init = {};
-      if (ctrl) init.signal = ctrl.signal;
-      fetchImpl(ntfyBase + '/' + ntfyReplyTopic() + '/json?since=2m', init)
-        .then(function (res) {
-          if (gen !== st.ntfyGen) return null;
-          if (!res.ok || !res.body || !res.body.getReader)
-            throw new Error('respondeu ' + res.status);
-          var reader = res.body.getReader();
-          var decoder = (typeof TextDecoder !== 'undefined')
-            ? new TextDecoder() : null;
-          var buf = '';
-          return (function pump() {
-            return reader.read().then(function (r) {
-              if (gen !== st.ntfyGen || st.leftIntentionally) return;
-              if (r.done) throw new Error('stream fechou');
-              buf += decoder ? decoder.decode(r.value, { stream: true })
-                             : String(r.value || '');
-              var lines = buf.split('\n');
-              buf = lines.pop();
-              lines.forEach(function (line) {
-                if (line.trim()) onNtfyEventData(line);
-              });
-              return pump();
-            });
-          })();
-        })
-        .catch(function (err) {
-          if (gen !== st.ntfyGen || st.leftIntentionally) return;
-          if (err && err.name === 'AbortError') return;
-          noteTransportError('ntfy: stream de respostas: ' + errTxt(err));
-          maybeNotifyNoTransport();
-          timer(connTimers, function () { subscribeNtfy(gen); }, 3000);
-        });
-    }
-    function onNtfyEventData(data) {
-      if (!data || st.leftIntentionally) return;
-      var ev;
-      try { ev = JSON.parse(data); } catch (e) { return; }
-      if (!ev || ev.event !== 'message' || typeof ev.message !== 'string')
-        return; // open/keepalive não são mensagem do servidor
-      if (ev.id) { // since=2m pode repetir em reconexão: trata 1 vez
-        if (ntfySeenIds[ev.id]) return;
-        ntfySeenIds[ev.id] = true;
-        if (++ntfySeenCount > 600) { ntfySeenIds = {}; ntfySeenCount = 0; }
-      }
-      var msg;
-      try { msg = JSON.parse(ev.message); } catch (e) { return; }
-      if (msg && msg.type === '__chunk') { collectNtfyChunk(msg); return; }
-      dispatchNtfyMessage(msg);
-    }
-    function collectNtfyChunk(chunk) {
-      if (!chunk.id || !(chunk.n > 0) || chunk.i == null ||
-          typeof chunk.data !== 'string' || ntfyChunkDone[chunk.id])
-        return;
-      var buf = ntfyChunks[chunk.id] ||
-        (ntfyChunks[chunk.id] = { n: chunk.n, parts: [], got: 0 });
-      if (buf.parts[chunk.i] == null) {
-        buf.parts[chunk.i] = chunk.data;
-        buf.got++;
-      }
-      if (buf.got < buf.n) return;
-      delete ntfyChunks[chunk.id];
-      ntfyChunkDone[chunk.id] = true;
-      var msg;
-      try { msg = JSON.parse(buf.parts.join('')); } catch (e) { return; }
-      dispatchNtfyMessage(msg);
-    }
-    function dispatchNtfyMessage(msg) {
-      if (!msg || typeof msg.type !== 'string') return;
-      markLinkOpen('ntfy'); // welcome ou qualquer resposta: ponte viva
-      onServerMessage(msg);
-    }
-    function ntfyPublish(envelope, gen, finalMsg) {
-      var ctrl = (typeof AbortController !== 'undefined')
-        ? new AbortController() : null;
-      var t = null;
-      if (ctrl) t = setTimeout(function () { ctrl.abort(); }, 20000);
-      var init = { method: 'POST',
-                   headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-                   body: JSON.stringify(envelope) };
-      if (ctrl) init.signal = ctrl.signal;
-      return fetchImpl(ntfyBase + '/' + ntfyTopic, init)
-        .then(function (res) {
-          if (t) clearTimeout(t);
-          if (!res.ok) throw new Error('respondeu ' + res.status);
-          return res;
-        }, function (err) {
-          if (t) clearTimeout(t);
-          throw err;
-        });
-    }
-    function ntfySend(obj, opts) {
-      var finalMsg = !!(opts && opts.final);
-      if (!st.ntfyActive && !finalMsg) return false;
-      if (!fetchImpl || !st.ntfyCid) return false;
-      var gen = st.ntfyGen;
-      var cid = st.ntfyCid;
-      /* tópico da ponte é público: nome do jogador e token de
-         resume (credencial da sala) não vão por ela. Sem o token,
-         o servidor responde bad_token e o fluxo existente recria
-         a sala (host) ou entra de novo pelo código (guest). */
-      if (obj && (obj.name !== undefined ||
-                  (obj.type === 'resume' && obj.token !== undefined))) {
-        obj = Object.assign({}, obj);
-        delete obj.name;
-        if (obj.type === 'resume') delete obj.token;
-      }
-      var raw = JSON.stringify(obj);
-      var envelopes;
-      if (raw.length <= 1200) {
-        envelopes = [{ cid: cid, msg: obj }];
-      } else {
-        var id = randCid();
-        var n = Math.ceil(raw.length / 1000);
-        envelopes = [];
-        for (var i = 0; i < n; i++)
-          envelopes.push({ cid: cid, msg: {
-            type: '__chunk', id: id, i: i, n: n,
-            data: raw.slice(i * 1000, (i + 1) * 1000)
-          } });
-      }
-      /* em ordem (chain): fatia/ICE não embaralha na ponte */
-      ntfyChain = ntfyChain.then(function () {
-        if (gen !== st.ntfyGen && !finalMsg) return;
-        if (st.leftIntentionally && !finalMsg) return;
-        var seq = Promise.resolve();
-        envelopes.forEach(function (env) {
-          seq = seq.then(function () { return ntfyPublish(env, gen, finalMsg); });
-        });
-        return seq;
-      }).then(function () {}, function (err) {
-        if (gen !== st.ntfyGen && !finalMsg) return;
-        noteTransportError('ntfy: publicar: ' + errTxt(err));
-        maybeNotifyNoTransport();
-        /* intenção de entrada perdida na ponte: tenta de novo */
-        if (isEnterMsg(obj) && !st.linkOpen && gen === st.ntfyGen &&
-            !st.leftIntentionally)
-          timer(connTimers, function () {
-            if (st.transport === 'ntfy' && st.ntfyActive &&
-                !st.linkOpen && !st.leftIntentionally) enterRoom();
-          }, 3000);
-      });
-      return true;
-    }
-
-    /* ----- WebSocket (principal) ----- */
     function connect() {
-      if (st.transport === 'ntfy' && st.ntfyActive) {
-        if (!ntfyEs && !ntfyAbort) subscribeNtfy(st.ntfyGen);
-        if (!st.inRoom && !st.queueWaiting) enterRoom();
-        return;
-      }
-      if (st.transport === 'http' && st.httpActive) {
-        startHttpPoll(st.httpGen);
-        if (!st.inRoom && !st.queueWaiting) enterRoom();
-        return;
-      }
       if (!urlUsable() || !WSImpl) {
-        if (httpBaseUsable() && fetchImpl) {
-          switchToHttp(!WSImpl ? 'ws indisponível neste navegador'
-                               : 'ws sem URL configurada');
-          return;
-        }
-        st.wsState = 'manual';
-        notifyFallback('sem-url');
+        st.wsState = 'off';
+        notifyFallback('sem-ws');
         return;
       }
       if (st.ws && (st.ws.readyState === 0 || st.ws.readyState === 1)) return;
-      st.transport = 'ws';
       st.wsState = st.everOpened ? 'reconnecting' : 'connecting';
       var ws;
       try { ws = new WSImpl(url); }
-      catch (e) { switchToHttp('ws erro ao criar: ' + errTxt(e)); return; }
+      catch (e) {
+        log('erro ao abrir a conexão: ' + errTxt(e));
+        scheduleReconnect();
+        return;
+      }
       st.ws = ws;
       if (st.wsOpenTimer) clearTimeout(st.wsOpenTimer);
+      /* Render Free acordando pode segurar o handshake: 10 s e
+         tenta de novo — o servidor continua acordando e uma das
+         tentativas pega ele de pé. */
       st.wsOpenTimer = setTimeout(function () {
         if (st.ws === ws && ws.readyState !== 1 && st.started &&
-            !st.leftIntentionally)
-          switchToHttp('ws não abriu em 9s');
-      }, 9000);
+            !st.leftIntentionally) {
+          try { ws.close(); } catch (e) {} // onclose agenda o retry
+        }
+      }, 10000);
       ws.onopen = function () {
         if (st.ws !== ws) return;
         if (st.wsOpenTimer) { clearTimeout(st.wsOpenTimer); st.wsOpenTimer = null; }
         st.wsState = 'open';
         st.reconnectTries = 0;
         st.fallbackScheduled = false;
-        markLinkOpen(false);
+        markLinkOpen();
         enterRoom();
         startPing();
         refreshUI();
@@ -7461,23 +7107,21 @@ syncHUD(true);
         try { msg = JSON.parse(ev.data); } catch (e) { return; }
         onServerMessage(msg);
       };
-      ws.onclose = function (ev) {
+      ws.onclose = function () {
         if (st.ws !== ws) return;
         if (st.wsOpenTimer) { clearTimeout(st.wsOpenTimer); st.wsOpenTimer = null; }
         st.ws = null;
         st.linkOpen = false;
         if (st.leftIntentionally || !st.started) { st.wsState = 'off'; return; }
-        log('carteiro próprio caiu — retomando via HTTP (lugar segurado 90s)');
-        switchToHttp((st.inRoom ? 'ws fechou depois de parear'
-                                : 'ws fechou antes de parear') +
-                     (ev && ev.code ? ' (código ' + ev.code + ')' : ''));
+        st.wsState = 'reconnecting';
+        log('conexão com o servidor caiu — tentando de novo (lugar segurado 90s)');
+        scheduleReconnect();
         refreshUI();
       };
       ws.onerror = function () {
         if (st.ws !== ws) return;
-        noteTransportError('ws: erro de conexão');
-        if (ws.readyState !== 1 && st.started && !st.leftIntentionally)
-          switchToHttp('ws erro antes de abrir');
+        /* o onclose vem logo atrás e agenda o retry */
+        if (ws.readyState !== 1) { try { ws.close(); } catch (e) {} }
       };
     }
     function maybeNotifyNoTransport() {
@@ -7489,10 +7133,10 @@ syncHUD(true);
     }
     function notifyFallback(why) {
       if (st.fallbackNotified) return;
-      /* Render Free acordando: só anuncia o fallback manual depois
-         de ~90 s sem nenhum transporte responder — até lá o status
-         da tela é "acordando o servidor/conectando" e o retry segue. */
-      if (why !== 'sem-url' && st.connectStartedAt) {
+      /* Render Free acordando: só anuncia erro depois de ~90 s
+         sem o WebSocket abrir — até lá o status da tela é
+         "acordando o servidor/conectando" e o retry segue. */
+      if (why !== 'sem-ws' && st.connectStartedAt) {
         var waited = Date.now() - st.connectStartedAt;
         if (waited < 90000) {
           if (!st.fallbackScheduled) {
@@ -7508,27 +7152,16 @@ syncHUD(true);
         }
       }
       st.fallbackNotified = true;
-      log('carteiro próprio indisponível (' + why +
-          ') — código manual é o caminho');
+      log('servidor de conexão não respondeu (' + why + ')');
       onFallback(why);
     }
     function startPing() {
-      // mede só o carteiro (diagnóstico); HUD usa o RTT do DataChannel.
-      // Via HTTP o RTT é o do POST /http/message {type:'ping'}.
+      // mede só o servidor (diagnóstico leve); HUD usa o RTT do DataChannel.
       if (st.pingStarted) return;
       st.pingStarted = true;
       var iv = setInterval(function () {
         if (!st.started || st.leftIntentionally) return;
-        if (st.transport === 'ntfy') {
-          /* heartbeat p/ o servidor não expirar o cliente (60s);
-             RTT sai do pong quando ele responde */
-          if (st.ntfyActive) send({ type: 'ping', ts: Date.now() });
-        } else if (st.transport === 'http') {
-          if (st.httpActive && st.httpToken)
-            send({ type: 'ping', ts: Date.now() });
-        } else if (st.wsState === 'open') {
-          send({ type: 'ping', ts: Date.now() });
-        }
+        if (st.wsState === 'open') send({ type: 'ping', ts: Date.now() });
       }, 5000);
       connTimers.push(iv);
     }
@@ -7580,6 +7213,7 @@ syncHUD(true);
       if (peer && peer.character) st.peerCharSeen = peer.character;
       log('sala ' + msg.code + ' como ' + msg.role +
           (st.peerPresent ? ' (rival já dentro)' : ''));
+      setPhase(msg.role === 'host' ? 'waiting-guest' : 'waiting-host');
       refreshUI();
       maybeHostAttempt('entrou na sala');
       if (st.pendingOffer && !st.paused) {
@@ -7625,10 +7259,10 @@ syncHUD(true);
           maybeHostAttempt(msg.type);
           break;
         case 'peer-disconnected':
-          // só o carteiro caiu do lado dele; o DataChannel pode seguir
+          // só a conexão com o servidor caiu do lado dele; o DataChannel pode seguir
           // vivo — quem congela a luta é o onConnClosed do jogo.
           st.peerPresent = false;
-          log('rival caiu do carteiro (lugar segurado 90s)');
+          log('rival caiu do servidor (lugar segurado 90s)');
           refreshUI();
           break;
         case 'peer-left':
@@ -7660,12 +7294,10 @@ syncHUD(true);
           break;
         case 'signal':
           st.lastSignalAt = Date.now();
-          st.recvKinds.push(msg.kind);
           onSignal(msg.kind, msg.payload || {});
           break;
         case 'pong':
-          if (msg.ts && st.transport !== 'http')
-            st.serverRttMs = Date.now() - msg.ts;
+          if (msg.ts) st.serverRttMs = Date.now() - msg.ts;
           break;
         case 'error':
           onServerError(msg);
@@ -7675,7 +7307,7 @@ syncHUD(true);
 
     function onServerError(msg) {
       st.lastError = msg.code || 'erro';
-      log('carteiro respondeu erro: ' + st.lastError);
+      log('servidor respondeu erro: ' + st.lastError);
       if (msg.code === 'peer_absent') return; // tentativa velha; a nova cobre
       if (msg.code === 'room_not_found') {
         // convidado pode ter chegado antes do anfitrião criar (link
@@ -7701,7 +7333,7 @@ syncHUD(true);
           return;
         }
         notifyFallback('sala-nao-encontrada');
-        onStatus('Sala não encontrada. Confere o código e se o anfitrião está com a sala aberta — ou usa o código manual aqui embaixo 👇');
+        onStatus('Sala não encontrada. Confere o código e se o anfitrião está com a sala aberta, depois toca em Tentar de novo.');
         return;
       }
       if (msg.code === 'bad_token') {
@@ -7723,7 +7355,7 @@ syncHUD(true);
       }
       if (msg.code === 'rate_limited' || msg.code === 'server_full') {
         notifyFallback(msg.code);
-        onStatus('O servidor de conexão está ocupado agora — continuo tentando. O caminho garantido é o código manual aqui embaixo 👇');
+        onStatus('O servidor de conexão está ocupado agora — continuo tentando em segundo plano.');
       }
     }
 
@@ -7787,10 +7419,6 @@ syncHUD(true);
       var s = sig();
       if (role() !== 'host' || !s || st.paused || connected() ||
           !st.inRoom || !st.peerPresent || !active()) return;
-      if (s.manualActive) { // manual em andamento manda, igual à v44
-        timer(attemptTimers, function () { maybeHostAttempt(why, force); }, 10000);
-        return;
-      }
       if (!force && s.offerSentAt && !s.answerReceivedAt &&
           Date.now() - s.offerSentAt < 28000) return; // tentativa viva
       startHostAttempt(s, why);
@@ -7842,7 +7470,7 @@ syncHUD(true);
             return;
           }
           s.offerSentAt = Date.now();
-          log('oferta da tentativa ' + s.attempt + ' enviada pelo carteiro');
+          log('oferta da tentativa ' + s.attempt + ' enviada pelo servidor');
           sendSignal('offer', {
             v: 2, att: att, n: s.attempt, mode: mode.label,
             hostMode: mode.h, guestMode: mode.g, sdp: enc,
@@ -7896,8 +7524,6 @@ syncHUD(true);
     function answerOffer(payload) {
       var s = sig();
       if (!s || connected() || st.paused) return;
-      if (s.manualActive && s.manualPc &&
-          Date.now() - (s.manualAt || 0) < 60000) return; // manual manda
       var att = payload.att;
       if (s.deadAtts[att] || s.answeringAtt === att) return;
       if (s.att === att && s.answerSentAt) return; // já respondi esta
@@ -7941,7 +7567,7 @@ syncHUD(true);
           }
           s.answerSentAt = Date.now();
           s.answeringAtt = null;
-          log('resposta da tentativa ' + s.attempt + ' enviada pelo carteiro');
+          log('resposta da tentativa ' + s.attempt + ' enviada pelo servidor');
           sendSignal('answer', {
             v: 2, att: att, sdp: enc, sid: s.sid, build: build,
             rejoin: !!(deps.reconnecting && deps.reconnecting()),
@@ -8003,40 +7629,33 @@ syncHUD(true);
         if (!st.linkOpen) notifyFallback('sem-transporte'); // agenda aviso 90s
       },
       // bindConn() ao abrir o DataChannel: para de negociar, mas MANTÉM
-      // o transporte (WS ou poll HTTP) e o lugar na sala — se a luta
-      // cair, a reconexão pelo mesmo código já está de pé (resume).
+      // o WebSocket e o lugar na sala — se a luta cair, a reconexão
+      // pelo mesmo código já está de pé (resume).
       pause: function () {
         st.paused = true;
         clearTimers(attemptTimers);
       },
-      // leaveToMenu()/showError()/manualEntry(): sai de vez.
+      // leaveToMenu()/showError(): sai de vez.
       leave: function () {
-        var finalToken = st.httpToken;
         st.leftIntentionally = true;
         st.started = false;
         st.paused = false;
         clearTimers(attemptTimers);
         clearTimers(connTimers);
-        if (st.inRoom)
-          send({ type: 'leave' }, { final: true, token: finalToken });
-        else if (st.queueWaiting || st.queue)
-          send({ type: 'queue-cancel' }, { final: true, token: finalToken });
+        if (st.inRoom) send({ type: 'leave' });
+        else if (st.queueWaiting || st.queue) send({ type: 'queue-cancel' });
         st.queue = false; st.queueWaiting = false; st.queuePosition = null;
         if (st.code) clearToken(st.code);
         if (st.wsOpenTimer) { clearTimeout(st.wsOpenTimer); st.wsOpenTimer = null; }
         if (st.ws) { try { st.ws.close(); } catch (e) {} st.ws = null; }
-        st.httpGen++; st.httpActive = false; st.httpToken = null;
-        closeNtfy(); // fecha EventSource/stream; saída final já enfileirada
-        st.httpEverOk = false;
-        st.httpFailStreak = 0; st.httpFirstFailAt = 0;
-        st.transport = 'ws'; st.transportError = '';
         st.linkOpen = false; st.pingStarted = false;
         st.wsState = 'off';
         st.everOpened = false; st.connectStartedAt = 0;
+        st.reconnectTries = 0;
         st.fallbackNotified = false; st.fallbackScheduled = false;
         st.inRoom = false; st.peerPresent = false;
         st.code = null; st.token = null; st.pendingOffer = null;
-        st.sentKinds = []; st.recvKinds = []; st.lastError = '';
+        st.lastError = '';
       },
       // cancelar a busca da partida rápida (resposta: queue-cancelled)
       cancelQueue: function () {
@@ -8053,31 +7672,19 @@ syncHUD(true);
       state: function () { return st; },
       diagLines: function () {
         var s = sig();
-        var carteiro = st.linkOpen
-          ? 'conectado' + (st.transport === 'http' ? ' via HTTP'
-              : st.transport === 'ntfy' ? ' via ponte ntfy' : '') +
-            (st.serverRttMs != null
-              ? ' (ida-e-volta ao servidor ' + Math.round(st.serverRttMs) + 'ms)' : '')
-          : st.wsState === 'manual' ? 'manual (sem servidor configurado)'
+        var servidor = st.linkOpen
+          ? 'conectado' + (st.serverRttMs != null
+              ? ' (ida-e-volta ' + Math.round(st.serverRttMs) + 'ms)' : '')
           : !st.started ? 'desligado'
           : (!st.everOpened && st.connectStartedAt
               ? 'acordando/conectando (tentando há ' +
                 Math.round((Date.now() - st.connectStartedAt) / 1000) + 's)'
               : 'reconectando');
         var lines = [
-          'transporte: ' + st.transport,
-          'último erro de transporte: ' + (st.transportError || 'nenhum'),
-          'carteiro próprio: ' + carteiro +
+          'servidor: ' + servidor +
             ' · sala ' + (st.code || '?') +
-            ' · rival no carteiro: ' + (st.peerPresent ? 'sim' : 'não') +
-            (st.peerCharSeen ? ' · personagem visto: ' + st.peerCharSeen : '') +
-            ' · prontos no servidor: ' + (st.serverBothReady ? 'os dois' : 'não'),
-          'sinalização: enviados [' + st.sentKinds.slice(-8).join(', ') +
-            '] · recebidos [' + st.recvKinds.slice(-8).join(', ') + ']' +
-            (st.lastSignalAt
-              ? ' · último sinal há ' +
-                Math.round((Date.now() - st.lastSignalAt) / 1000) + 's' : '') +
-            (st.lastError ? ' · último erro do carteiro: ' + st.lastError : '')
+            ' · rival no servidor: ' + (st.peerPresent ? 'sim' : 'não') +
+            (st.lastError ? ' · último erro: ' + st.lastError : '')
         ];
         if (st.queueWaiting)
           lines.push('fila da partida rápida: procurando rival' +
@@ -8099,15 +7706,11 @@ syncHUD(true);
 <script>
 "use strict";
 /* ============================================================
-   Multiplayer online por código de sala (WebRTC peer-to-peer).
-   Os dois navegadores se conectam direto um no outro via
-   DataChannel. A sinalização inicial (v45) passa pelo servidor
-   próprio no Render (WebSocket, módulo DueloSinalizacaoV45 logo
-   acima): ele só apresenta os dois aparelhos (offer/answer/ICE);
-   a luta segue direta entre eles. Se o WebSocket e o HTTP direto
-   não passarem (v49), a sinalização cai para a ponte ntfy do
-   servidor próprio. O código manual guiado continua como
-   fallback intocado. Nenhuma rota pública de terceiros resta.
+   Multiplayer online: partida rápida (matchmaking) e sala por
+   código. Os dois navegadores se conectam direto um no outro
+   via DataChannel (WebRTC); a sinalização inicial passa pelo
+   servidor próprio no Render por WebSocket (módulo logo
+   acima), que só apresenta os dois aparelhos.
    O ANFITRIÃO é autoritativo: roda a simulação dos dois
    lutadores com as regras de sempre. O CONVIDADO envia só os
    inputs (joystick/teclado/botões) e recebe snapshots compactos
@@ -8123,14 +7726,11 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 1000, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v49 · 15/12/2026';
-  /* v45: carteiro próprio (Render Free — dorme após ~15 min parado
-     e leva até ~1 min pra acordar; o cliente espera ~90 s mostrando
-     "acordando o servidor" antes de sugerir o código manual) */
+  var BUILD_ID = 'v50 · 15/12/2026';
+  /* servidor próprio (Render Free — dorme após ~15 min parado
+     e leva até ~1 min pra acordar; o cliente espera ~90 s
+     mostrando "acordando o servidor" antes de anunciar erro) */
   var SIGNALING_URL = 'wss://duelo-gnarkill-sinalizacao.onrender.com/ws';
-  /* v48: mesmo servidor por HTTP (long-polling) quando o WebSocket
-     não abre — ex.: notebook onde a página não alcança o WS */
-  var SIGNALING_HTTP_URL = 'https://duelo-gnarkill-sinalizacao.onrender.com';
 
   var Net = {
     active:false,        /* sala criada ou entrando (lobby ou luta) */
@@ -8149,14 +7749,14 @@ window.Net = (function(){
     snap:null, snapAt:0, events:[], fxDepth:0,
     createTries:0, joinTimer:null, openTimer:null, statusTimer:null,
     reconnecting:false, sig:null, via:null, ownSig:null, queueMode:false,
-    fastConn:null, peerSid:null, peerBuild:null, peerBye:false, lastInSeq:0, statsTimer:null,
+    fastConn:null, peerSid:null, peerBuild:null, peerBye:false, lastInSeq:0,
     /* latência medida (v34): RTT ida-e-volta amostrado, pipeline
        input->snapshot confirmado pelo ack, compensações aplicadas */
     rttSamples:[], rttAvg:null, rttP95:null, jitter:null, lastRtt:null, peerRtt:null,
     pipeSamples:[], pipeAvg:null, compParryMs:0, compAtkMs:0, interpTau:30,
     snapCount:0, snapWindowAt:0, snapPerSec:0, snapGapAvg:null, lastSnapAt:0,
     inputSent:0, inputWindowAt:0, inputPerSec:0, inputRecv:0, lastInputSentAt:0,
-    inputSentAtBySeq:{}, autoFailReason:null,
+    inputSentAtBySeq:{},
     /* previsão local do convidado: deslocamento à frente do estado
        autoritativo + ação prevista aguardando confirmação */
     pred:{ ox:0, oz:0, oy:0, vx:0, vz:0, atkAt:0, atkType:null, dashAt:0,
@@ -8167,18 +7767,14 @@ window.Net = (function(){
   function el(id){ return document.getElementById(id); }
   function show(id, on){ var e = el(id); if (e) e.classList.toggle('hidden', !on); }
   function r3(n){ return Math.round(n * 1000) / 1000; }
-  function makeCode(){
-    var c = '';
-    for (var i = 0; i < 6; i++) c += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
-    return c;
-  }
   function cleanCode(txt){
     return String(txt || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   }
 
   /* ---------- status / UI do lobby ---------- */
   function setStatus(txt){
-    var e = el('netStatus'); if (e) e.textContent = txt;
+    var e = el('netStatus');
+    if (e && e._txt !== txt){ e._txt = txt; e.textContent = txt; }
   }
   Net.statusFlash = function(txt){
     if (!Net.active) return;
@@ -8253,16 +7849,19 @@ window.Net = (function(){
       var peer = Net.connected
         ? 'Rival · ' + charName(Net.peerChar) + (Net.peerReady ? ' · pronto ✓' : '')
         : (Net.queueMode && !Net.role ? 'Rival · procurando…' : 'Rival · aguardando entrar…');
-      pl.innerHTML = '';
-      [me, peer].forEach(function(t, i){
-        var s = document.createElement('span');
-        s.className = 'net-player' + ((i === 0 ? Net.myReady : Net.peerReady) ? ' ready' : '');
-        s.textContent = t;
-        pl.appendChild(s);
-      });
+      var plKey = me + '|' + peer;
+      if (pl._key !== plKey){
+        pl._key = plKey;
+        pl.innerHTML = '';
+        [me, peer].forEach(function(t, i){
+          var s = document.createElement('span');
+          s.className = 'net-player' + ((i === 0 ? Net.myReady : Net.peerReady) ? ' ready' : '');
+          s.textContent = t;
+          pl.appendChild(s);
+        });
+      }
     }
     show('btnCopyDiag', Net.active);
-    show('btnManualToggle', Net.active && !Net.connected && !!Net.role);
     if (Net.ownSig && Net.ownSig.state().linkOpen)
       show('btnNetRetry', false); /* carteiro respondeu: sem erro na tela */
     if (!Net.inMatch && !(Net.sig && Net.sig.failShown && !Net.connected)){
@@ -8313,7 +7912,6 @@ window.Net = (function(){
     if (start){ start.disabled = on; start.textContent = on ? '🌐 ONLINE' : '▶ LUTAR'; }
     show('diffSeg', !on);
     show('onlineRow', !on);
-    show('btnManualEntry', !on);
     if (on) show('joinBox', false);
     var vs = el('vsLbl');
     if (vs && on) vs.textContent = Net.queueMode
@@ -8338,7 +7936,6 @@ window.Net = (function(){
       show('btnCopyCode', false);
       show('btnCopyInvite', false);
       show('btnCopyDiag', false);
-      show('btnManualToggle', false);
       setOnlineMenu(false);
       refreshCards();
     }
@@ -8532,29 +8129,16 @@ window.Net = (function(){
   }
   function newSig(){
     return {
-      sid:randId(8), pc:null, dc:null, stopped:false,
-      anyOk:false,
-      timers:[], offerMsg:null, triedOfferSid:null,
-      answeredGuestSid:null, joinSentAt:0, startedAt:Date.now(),
-      failShown:false, manualPc:null, manualOfferSid:null, answerMsg:null,
+      sid:randId(8), pc:null, stopped:false, anyOk:false,
+      timers:[], startedAt:Date.now(), failShown:false,
       /* negociação por tentativas (attempt id): cada renegociação é
          uma sessão nova; mensagem de tentativa velha é descartada */
       phase:'starting', attempt:0, att:null, attMode:null, deadAtts:{},
-      hostSid:null, hostSeenAt:0, hostAckAt:0, answeredWithoutAck:false,
-      guestSidSeen:null, guestSeenAt:0, maxOfferN:0, pendingOffer:null,
-      offerSentAt:0, offerSeenAt:0, offerAckAt:0, offerMsgTs:0, offerAgeMs:null,
-      recvCounts:{}, pubCounts:{}, lastPubKindAt:{},
-      iceErrors:[], iceErrorKeys:{}, attemptStartedAt:0, nextRenegAt:0,
-      lateRelayRenegAt:0, relaySlow:false, pubSkippedBackoff:0,
-      answerSentAt:0, answerReceivedAt:0, answerAppliedAt:0, answerAckAt:0,
-      dcState:'—', remoteTypes:null, selectedPair:'', lastAttemptError:'',
-      staleIgnored:0, seenMsgs:{}, lastPubAt:{}, pubPending:{},
-      manualActive:false, manualTries:0, manualGuestTries:0, manualAt:0,
-      attemptLog:[], lastSigAt:0, clockSkewMs:null, publishedTypes:null,
-      buildWarned:null, staleWarned:false,
-      partials:{}, partsRecv:0, partsSent:0, lastPartsTxt:'',
-      offerEnc:null, answerEnc:null, offerPubCycle:0, answerPubCycle:0,
-      lastPubTransports:''
+      hostConn:null, answeringAtt:null,
+      offerSentAt:0, answerReceivedAt:0, answerAppliedAt:0,
+      answeredGuestSid:null, answerSentAt:0,
+      publishedTypes:null, remoteTypes:null, lastAttemptError:'',
+      attemptLog:[]
     };
   }
   function logAttempt(sig, txt){
@@ -8581,10 +8165,14 @@ window.Net = (function(){
   function refreshDiag(){
     var d = el('netDiag');
     if (!d) return;
-    if (!Net.active || Net.connected){ d.textContent = Net.connected && Net.via ? 'Conectado via ' + Net.via + '.' : ''; return; }
-    var linha = Net.ownSig ? Net.ownSig.diagLines()[0] : 'carteiro: —';
-    d.textContent = 'Tentando conectar: ' + linha +
-      (Net.sig && Net.sig.failShown ? ' — continuo tentando em segundo plano.' : '');
+    var txt;
+    if (!Net.active || Net.connected)
+      txt = Net.connected && Net.via ? 'Conectado via ' + Net.via + '.' : '';
+    else
+      txt = 'Tentando conectar: ' +
+        (Net.ownSig ? Net.ownSig.diagLines()[0] : 'servidor: —') +
+        (Net.sig && Net.sig.failShown ? ' — continuo tentando em segundo plano.' : '');
+    if (d._txt !== txt){ d._txt = txt; d.textContent = txt; }
   }
   function showRouteError(txt){
     if (!Net.active || Net.connected) return;
@@ -8593,10 +8181,7 @@ window.Net = (function(){
     setStatus(txt);
     show('btnNetRetry', true);
     show('btnReady', false);
-    show('btnManualToggle', !!Net.role);
     show('btnCopyDiag', true);
-    /* o manual abre sozinho: ninguém precisa descobrir o botão */
-    if (typeof showManual === 'function') showManual();
     refreshDiag();
   }
   /* motivo da espera em português simples, pro diagnóstico nunca
@@ -8620,122 +8205,43 @@ window.Net = (function(){
       return 'preparando a oferta (coletando candidatos de rede)';
     }
     if (sig.answerSentAt) return 'resposta enviada pelo servidor, aguardando o canal de dados abrir';
-    if (sig.answeringAtt || sig.pendingOffer) return 'oferta recebida, gerando a resposta';
+    if (sig.answeringAtt) return 'oferta recebida, gerando a resposta';
     if (own && !own.peerPresent) return 'aguardando o anfitrião na sala';
     return 'aguardando a oferta do anfitrião pelo servidor';
   }
-  /* texto de diagnóstico pra copiar e mandar pra quem for ajudar */
+  /* diagnóstico leve pra copiar e mandar pra quem for ajudar:
+     o essencial pra saber onde a conexão parou, sem o histórico
+     pesado das versões de depuração */
   function diagText(){
     var sig = Net.sig, lines = [];
     lines.push('Duelo do Gnarkill Samurai — diagnóstico de conexão');
     lines.push('build do online: ' + BUILD_ID +
       (Net.peerBuild ? ' · build do rival: ' + Net.peerBuild : ' · build do rival: não vista ainda'));
     lines.push('papel: ' + (Net.role || '?') + ' · sala: ' + (Net.code || '?') +
-      ' · conectado: ' + (Net.connected ? 'sim (' + (Net.via || '?') + ')' : 'não') +
-      ' · em luta: ' + (Net.inMatch ? 'sim' : 'não') +
-      (Net.rttAvg != null ? ' · RTT ida-e-volta médio ' + Math.round(Net.rttAvg) + 'ms' : ''));
-    if (Net.rttAvg != null){
-      var resp = perceivedMs();
+      ' · conectado: ' + (Net.connected ? 'sim' : 'não') +
+      ' · em luta: ' + (Net.inMatch ? 'sim' : 'não'));
+    if (Net.rttAvg != null)
       lines.push('latência: RTT médio ' + Math.round(Net.rttAvg) + 'ms · p95 ' +
         Math.round(Net.rttP95 || Net.rttAvg) + 'ms · jitter ' +
-        Math.round(Net.jitter || 0) + 'ms' +
-        (Net.pipeAvg != null
-          ? ' · pipeline input→snapshot ' + Math.round(Net.pipeAvg) + 'ms' : '') +
-        (resp != null ? ' · resposta percebida estimada ~' + Math.round(resp) + 'ms' : ''));
-      lines.push('compensação do convidado: aparo +' + Net.compParryMs +
-        'ms (teto 80) · janela de contato do golpe +' + Net.compAtkMs +
-        'ms (teto 50) · buffer de interpolação ' + Math.round(Net.interpTau) + 'ms');
-    }
-    if (Net.inMatch || Net.snapPerSec || Net.inputPerSec){
-      lines.push('fluxo: snapshots ' + Net.snapPerSec + '/s' +
-        (Net.snapGapAvg != null ? ' (intervalo médio ' + Math.round(Net.snapGapAvg) + 'ms)' : '') +
-        ' · idade do snapshot aplicado ~' +
-        Math.round((Net.rttAvg ? Net.rttAvg / 2 : 40) + SNAP_MS / 2) + 'ms' +
-        ' · inputs ' + Net.inputPerSec + '/s' +
-        ' · correções de previsão ' + Net.pred.corrPerMin + '/min');
-    }
-    if (Net.autoFailReason)
-      lines.push('automático não fechou: ' + Net.autoFailReason);
-    if (sig) lines.push('tempo tentando: ' + Math.round((Date.now() - sig.startedAt) / 1000) + 's');
+        Math.round(Net.jitter || 0) + 'ms');
+    if (sig) lines.push('tempo tentando: ' +
+      Math.round((Date.now() - sig.startedAt) / 1000) + 's');
     if (Net.ownSig) Net.ownSig.diagLines().forEach(function(l){ lines.push(l); });
-    if (sig){
-      function ago(ts){ return ts ? 'há ' + Math.round((Date.now() - ts) / 1000) + 's' : 'não'; }
-      lines.push('fase: ' + (sig.phase || '?') + ' · tentativa: ' + (sig.attempt || 0) +
-        (sig.attMode ? ' (' + sig.attMode.label + ')' : '') +
-        ' · sessão: ' + sig.sid + ' · attempt: ' + (sig.att || '—'));
-      lines.push('motivo da espera: ' + waitReason(sig) +
-        (Net.role === 'host' && sig.nextRenegAt && !Net.connected
-          ? ' · próxima renegociação em ' +
-            Math.max(0, Math.round((sig.nextRenegAt - Date.now()) / 1000)) +
-            's se ninguém responder'
-          : ''));
-      lines.push('presença do anfitrião: ' + (sig.hostSeenAt ? 'vista ' + ago(sig.hostSeenAt) : 'não vista') +
-        ' · ack do anfitrião: ' + (sig.hostAckAt ? 'sim ' + ago(sig.hostAckAt) : 'não') +
-        (sig.answeredWithoutAck ? ' (respondeu sem esperar ack)' : '') +
-        ' · presença do convidado: ' + (sig.guestSeenAt ? 'vista ' + ago(sig.guestSeenAt) : 'não vista'));
-      lines.push('oferta: enviada ' + ago(sig.offerSentAt) + ' · recebida ' + ago(sig.offerSeenAt) +
-        (sig.offerAgeMs != null
-          ? ' (idade da oferta recebida: ' + Math.round(sig.offerAgeMs / 1000) + 's pelo relógio do anfitrião)'
-          : '') +
-        ' · ack da oferta: ' + ago(sig.offerAckAt));
-      var pubKinds = Object.keys(sig.pubCounts || {});
-      if (pubKinds.length)
-        lines.push('publicações minhas: ' + pubKinds.map(function(k){
-          return k + ' ' + sig.pubCounts[k] + 'x (última ' + ago(sig.lastPubKindAt[k]) + ')';
-        }).join(' · ') +
-        (sig.pubSkippedBackoff ? ' · ' + sig.pubSkippedBackoff + ' puladas por backoff' : ''));
-      var recvKinds = Object.keys(sig.recvCounts || {});
-      if (recvKinds.length)
-        lines.push('mensagens recebidas por tipo: ' + recvKinds.map(function(k){
-          return k + ' ' + sig.recvCounts[k];
-        }).join(' · '));
-      lines.push('resposta: enviada ' + ago(sig.answerSentAt) + ' · recebida ' + ago(sig.answerReceivedAt) +
-        ' · aplicada ' + ago(sig.answerAppliedAt) + ' · ack da resposta: ' + ago(sig.answerAckAt));
-      if (sig.staleIgnored) lines.push('mensagens velhas descartadas: ' + sig.staleIgnored);
-      if (sig.partsSent || sig.partsRecv)
-        lines.push('SDP em partes: enviadas ' + sig.partsSent + ' · recebidas ' +
-          sig.partsRecv + (sig.lastPartsTxt ? ' · última: ' + sig.lastPartsTxt : '') +
-          (sig.lastPubTransports ? ' · última publicação: ' + sig.lastPubTransports : ''));
-      if (sig.lastSigAt) lines.push('última mensagem de sinalização: há ' +
-        Math.round((Date.now() - sig.lastSigAt) / 1000) + 's' +
-        (sig.clockSkewMs != null
-          ? ' · diferença de relógio estimada: ' + Math.round(sig.clockSkewMs / 1000) +
-            's (pode ser mensagem retida antiga; relógio não descarta oferta)'
-          : ''));
-      if (sig.publishedTypes) lines.push('candidatos publicados na oferta/resposta: ' +
-        typesTxt(sig.publishedTypes));
-      if (sig.iceErrors && sig.iceErrors.length)
-        lines.push('erros de coleta ICE/TURN: ' + sig.iceErrors.map(function(e){
-          return e.code + ' em ' + e.url + (e.count > 1 ? ' (x' + e.count + ')' : '');
-        }).join(' · '));
-      else if (sig.publishedTypes && !sig.publishedTypes.relay)
-        lines.push('erros de coleta ICE/TURN: nenhum registrado (relay não rendeu nem erro explícito — coleta pendurada ou servidor sem resposta)');
-      if (sig.lastAttemptError) lines.push('último erro de tentativa: ' + sig.lastAttemptError);
-      if (sig.attemptLog && sig.attemptLog.length)
-        lines.push('histórico de tentativas:\n  ' + sig.attemptLog.join('\n  '));
-    }
-    var peerPc = Net.conn && Net.conn.peerConnection;
-    var pc = peerPc || (sig && (sig.manualPc || sig.pc));
-    if (pc){
-      var types = (sig && sig.statsTypes && sig.statsTypes.local) ||
-                  pc._iceTypes || {};
-      var rt = (sig && sig.statsTypes && sig.statsTypes.remote) ||
-               (sig && sig.remoteTypes) || {};
-      lines.push('WebRTC: conexão ' + (pc.connectionState || '?') +
+    lines.push('motivo da espera: ' + waitReason(sig));
+    if (sig && sig.lastAttemptError)
+      lines.push('último erro de tentativa: ' + sig.lastAttemptError);
+    if (sig && sig.attemptLog.length)
+      lines.push('histórico:\n  ' + sig.attemptLog.join('\n  '));
+    var pc = (Net.conn && Net.conn._pc) || (sig && sig.pc);
+    lines.push(pc
+      ? 'WebRTC: conexão ' + (pc.connectionState || '?') +
         ' · ICE ' + (pc.iceConnectionState || '?') +
-        ' · sinalização ' + (pc.signalingState || '?') +
-        ' · coleta ICE ' + (pc.iceGatheringState || '?') +
-        ' · canal de dados ' + ((pc._dc && pc._dc.readyState) || (sig && sig.dcState) || '?'));
-      lines.push('candidatos locais ' + typesTxt(types) +
-        ' · remotos ' + typesTxt(rt));
-      lines.push('canal rápido (sem retransmissão): ' +
-        (Net.fastConn ? (Net.fastConn.open ? 'aberto' : 'criado, não aberto') : 'não existe nesta rota') +
-        ' · fila do canal principal: ' + connBuffered(Net.conn) + ' bytes' +
-        ' · fila do canal rápido: ' + connBuffered(Net.fastConn) + ' bytes');
-      if (sig && sig.selectedPair) lines.push('par ICE selecionado: ' + sig.selectedPair);
-    } else lines.push('WebRTC: ' + (window.RTCPeerConnection ? 'suportado, sem conexão criada ainda' : 'NÃO suportado neste navegador'));
-    lines.push('online: ' + (navigator.onLine ? 'sim' : 'não') +
-      ' · gzip: ' + (window.CompressionStream ? 'sim' : 'não'));
+        ' · candidatos locais ' + typesTxt(pc._iceTypes) +
+        ' · remotos ' + typesTxt(sig && sig.remoteTypes)
+      : 'WebRTC: ' + (window.RTCPeerConnection
+          ? 'suportado, sem conexão criada ainda'
+          : 'NÃO suportado neste navegador'));
+    lines.push('online: ' + (navigator.onLine ? 'sim' : 'não'));
     lines.push('navegador: ' + navigator.userAgent);
     return lines.join('\n');
   }
@@ -8860,7 +8366,6 @@ window.Net = (function(){
     });
     pc._iceTypes = {};
     pc._mode = mode || 'all';
-    pc._iceErrors = [];
     pc._turnErrorUrls = {};
     pc.addEventListener('icecandidate', function(ev){
       if (ev.candidate && ev.candidate.type){
@@ -8868,30 +8373,11 @@ window.Net = (function(){
         if (ev.candidate.type === 'relay' && !pc._relayAt) pc._relayAt = Date.now();
       }
     });
-    /* erro de coleta por servidor: é o que diz POR QUE o relay
-       rendeu 0 no aparelho real (701 = servidor TURN/STUN não
-       respondeu/não resolveu, 702/703/704 = alocação recusada).
-       Sem isso o diagnóstico só mostrava "relay 0". */
+    /* erro de coleta por servidor TURN: se todos falharem, a
+       espera de candidatos encerra logo em vez de travar */
     pc.addEventListener('icecandidateerror', function(ev){
-      var url = String((ev && ev.url) || '?').slice(0, 90);
-      var code = (ev && ev.errorCode) || '?';
-      var key = url + '|' + code;
+      var url = String((ev && ev.url) || '');
       if (/^turns?:/.test(url)) pc._turnErrorUrls[url] = true;
-      var found = null;
-      pc._iceErrors.forEach(function(e){ if (e.key === key) found = e; });
-      if (found) found.count++;
-      else pc._iceErrors.push({ key:key, url:url, code:code, count:1,
-        text:String((ev && ev.errorText) || '').slice(0, 80) });
-      if (sig && !sig.iceErrorKeys[key]){
-        sig.iceErrorKeys[key] = true;
-        sig.iceErrors.push({ url:url, code:code, count:1 });
-        if (sig.iceErrors.length > 8) sig.iceErrors.shift();
-        logAttempt(sig, 'erro de coleta ICE ' + code + ' em ' + url);
-      } else if (sig){
-        sig.iceErrors.forEach(function(e){
-          if (e.url === url && String(e.code) === String(code)) e.count++;
-        });
-      }
     });
     return pc;
   }
@@ -8979,42 +8465,9 @@ window.Net = (function(){
     if (!Net.connected && !Net.inMatch) refreshLobbyUI();
     refreshDiag();
   }
-  function updateSelectedPair(pc, sig){
-    if (!pc || !pc.getStats || !sig) return;
-    pc.getStats().then(function(stats){
-      var pair = null, byId = {};
-      var localTypes = {}, remoteTypes = {};
-      stats.forEach(function(r){
-        byId[r.id] = r;
-        if (r.type === 'local-candidate' && r.candidateType)
-          localTypes[r.candidateType] = (localTypes[r.candidateType] || 0) + 1;
-        if (r.type === 'remote-candidate' && r.candidateType)
-          remoteTypes[r.candidateType] = (remoteTypes[r.candidateType] || 0) + 1;
-      });
-      if (Object.keys(localTypes).length || Object.keys(remoteTypes).length)
-        sig.statsTypes = { local:localTypes, remote:remoteTypes };
-      stats.forEach(function(r){
-        if (r.type === 'transport' && r.selectedCandidatePairId)
-          pair = byId[r.selectedCandidatePairId];
-      });
-      if (!pair) stats.forEach(function(r){
-        if (r.type === 'candidate-pair' && (r.nominated || r.selected) &&
-            (r.state === 'succeeded' || r.state === 'in-progress')) pair = r;
-      });
-      if (!pair){ sig.selectedPair = ''; return; }
-      var local = byId[pair.localCandidateId] || {};
-      var remote = byId[pair.remoteCandidateId] || {};
-      sig.selectedPair =
-        'local ' + (local.candidateType || '?') + '/' + (local.protocol || '?') +
-        (local.relayProtocol ? '(' + local.relayProtocol + ')' : '') +
-        ' ↔ remoto ' + (remote.candidateType || '?') + '/' + (remote.protocol || '?') +
-        ' · estado ' + (pair.state || '?');
-    }).catch(function(){ /* getStats indisponível: diagnóstico segue sem o par */ });
-  }
   function closeAttemptPc(sig, pc){
     if (!pc) return;
-    if (pc._statsTimer){ clearInterval(pc._statsTimer); pc._statsTimer = null; }
-    if (sig.pc === pc){ sig.pc = null; sig.dcState = 'closed'; }
+    if (sig.pc === pc) sig.pc = null;
     if (Net.conn && Net.conn._pc === pc && !Net.connected) Net.conn = null;
     try { pc.close(); } catch(e){}
   }
@@ -9031,10 +8484,6 @@ window.Net = (function(){
         ' · candidatos ' + typesTxt(pc._iceTypes));
       onDead(why);
     }
-    pc._statsTimer = setInterval(function(){
-      if (sig.stopped || sig.pc !== pc){ clearInterval(pc._statsTimer); return; }
-      updateSelectedPair(pc, sig);
-    }, 3000);
     pc.addEventListener('connectionstatechange', function(){
       if (pc.connectionState === 'failed') die('conexão WebRTC falhou');
       else if (pc.connectionState === 'disconnected')
@@ -9063,10 +8512,8 @@ window.Net = (function(){
       _emit:function(ev, arg){ (c._h[ev] || []).slice().forEach(function(f){ f(arg); }); }
     };
     if (c.label !== 'duelo-fast') pc._dc = dc;
-    if (sig && c.label !== 'duelo-fast') sig.dcState = dc.readyState;
     dc.onopen = function(){
       c.open = true;
-      if (sig && c.label !== 'duelo-fast') sig.dcState = dc.readyState;
       c._emit('open');
     };
     dc.onmessage = function(ev){
@@ -9074,7 +8521,6 @@ window.Net = (function(){
     };
     dc.onclose = function(){
       c.open = false;
-      if (sig && c.label !== 'duelo-fast') sig.dcState = dc.readyState;
       c._emit('close');
     };
     dc.onerror = function(){ c._emit('error'); };
@@ -9113,13 +8559,9 @@ window.Net = (function(){
   }
   function closeLosingPcs(winner){
     var sig = Net.sig;
-    if (!sig) return;
-    [sig.pc, sig.manualPc].forEach(function(pc){
-      if (!pc || winner._pc === pc) return;
-      if (Net.fastConn && Net.fastConn.open && Net.fastConn._pc === pc) return;
-      if (pc._statsTimer){ clearInterval(pc._statsTimer); pc._statsTimer = null; }
-      try { pc.close(); } catch(e){}
-    });
+    if (!sig || !sig.pc || winner._pc === sig.pc) return;
+    if (Net.fastConn && Net.fastConn.open && Net.fastConn._pc === sig.pc) return;
+    try { sig.pc.close(); } catch(e){}
   }
   function stopSignaling(){
     if (Net.ownSig) Net.ownSig.pause(); /* para de negociar, mantém sala/token */
@@ -9131,21 +8573,19 @@ window.Net = (function(){
   }
   function stopTransport(){
     stopSignaling();
-    if (Net.sig){
-      if (Net.sig.pc && !Net.connected){ try { Net.sig.pc.close(); } catch(e){} }
-      if (Net.sig.manualPc && !Net.connected){ try { Net.sig.manualPc.close(); } catch(e){} }
+    if (Net.sig && Net.sig.pc && !Net.connected){
+      try { Net.sig.pc.close(); } catch(e){}
     }
     if (Net.conn){ try { Net.conn.close(); } catch(e){} Net.conn = null; }
     if (Net.fastConn && !Net.connected) Net.fastConn = null;
   }
 
-  /* ---------- v45: carteiro próprio (servidor de sinalização) ---------- */
+  /* ---------- servidor de sinalização próprio ---------- */
   function ownLeave(){ if (Net.ownSig) Net.ownSig.leave(); }
   function ensureOwnSig(){
     if (Net.ownSig) return Net.ownSig;
     Net.ownSig = window.DueloSinalizacaoV45.createOwnSignaling({
-      url:SIGNALING_URL, httpBase:SIGNALING_HTTP_URL, build:BUILD_ID,
-      EventSourceImpl:(typeof EventSource !== 'undefined' ? EventSource : null),
+      url:SIGNALING_URL, build:BUILD_ID,
       storage:(function(){ try { return window.localStorage; } catch(e){ return null; } })(),
       role:function(){ return Net.role; },
       code:function(){ return Net.code; },
@@ -9168,10 +8608,7 @@ window.Net = (function(){
       onStatus:setStatus,
       onFallback:function(){
         if (!Net.active || Net.connected) return;
-        if (Net.queueMode && !Net.role)
-          showRouteError('O servidor de conexão não respondeu — continuo tentando em segundo plano. Se preferir, cancela a busca e usa Criar sala ou o código manual.');
-        else
-          showRouteError('O servidor de conexão não respondeu — continuo tentando em segundo plano. O caminho garantido é o código manual aqui embaixo 👇');
+        showRouteError('O servidor de conexão não respondeu — continuo tentando em segundo plano. Confere a internet dos dois aparelhos ou toca em Tentar de novo.');
       },
       onQueueCancelled:function(){
         if (Net.queueMode && !Net.role) leaveToMenu('Busca cancelada.');
@@ -9204,41 +8641,38 @@ window.Net = (function(){
     return Net.ownSig;
   }
 
-  /* ----- liga o carteiro próprio (manual segue como fallback) ----- */
+  /* ----- liga a sinalização pelo servidor próprio ----- */
   function startTransport(keepConn){
     if (Net.connected) return;
     if (keepConn) stopSignaling(); else stopTransport();
     Net.sig = newSig();
     var sig = Net.sig;
     Net.via = null;
-    show('btnManualToggle', !!Net.role);
     show('btnCopyDiag', true);
     refreshDiag();
     ensureOwnSig().start(Net.queueMode ? { queue:true } : null);
     refreshLobbyUI();
     /* Render Free dormindo: status "acordando o servidor" se
        atualiza sozinho e a tela nunca trava — dá pra escolher
-       personagem, abrir o manual ou sair enquanto espera */
+       personagem ou sair enquanto espera */
     sigEvery(function(){
       if (Net.active && !Net.connected && Net.sig === sig){
         refreshLobbyUI(); refreshDiag();
       }
     }, 5000);
-    /* paciência de ~90 s antes de sugerir o manual: acordar o
-       servidor leva até ~1 min. Depois disso o manual abre, mas
-       o carteiro continua reconectando em segundo plano (resume
-       com token) e, se responder, o lobby se recupera sozinho.
+    /* paciência de ~90 s antes de anunciar erro: acordar o
+       servidor leva até ~1 min. Depois disso mostra o erro com
+       Tentar de novo, mas a reconexão continua em segundo plano
+       e, se o servidor responder, o lobby se recupera sozinho.
        Anfitrião sozinho na sala não é erro: só avisa se o servidor
        não abriu ou se há rival esperando a ligação fechar. */
     sigTimer(function(){
       if (!Net.active || Net.connected || Net.sig !== sig) return;
       var st = Net.ownSig ? Net.ownSig.state() : null;
       if (st && !st.linkOpen)
-        showRouteError(Net.queueMode && !Net.role
-          ? 'O servidor de conexão não respondeu em ~90s — continuo tentando em segundo plano. Se preferir, cancela a busca e usa Criar sala ou o código manual.'
-          : 'O servidor de conexão não respondeu em ~90s — continuo tentando em segundo plano com o mesmo código. Se não conectar, usa o código manual aqui embaixo 👇');
+        showRouteError('O servidor de conexão não respondeu em ~90s — continuo tentando em segundo plano. Confere a internet dos dois aparelhos ou toca em Tentar de novo.');
       else if (Net.role === 'guest' || (st && st.peerPresent))
-        showRouteError('A ligação direta entre os aparelhos não fechou ainda — continuo renegociando sozinho (tentativa ' + (sig.attempt || 1) + '). Se não for, usa o código manual aqui embaixo 👇 ou toca em Copiar diagnóstico e manda pra quem for ajudar.');
+        showRouteError('A ligação direta entre os aparelhos não fechou ainda — continuo renegociando sozinho (tentativa ' + (sig.attempt || 1) + '). Se não for, toca em Copiar diagnóstico e manda pra quem for ajudar.');
     }, 90000);
   }
 
@@ -9250,7 +8684,6 @@ window.Net = (function(){
     Net.active = true; Net.role = null; Net.code = null; Net.connected = false;
     Net.queueMode = true;
     Net.myReady = false; Net.peerReady = false; Net.peerChar = null;
-    clearManualFields();
     setOnlineMenu(true);
     show('btnNetRetry', false);
     show('onlinePanel', true);
@@ -9277,26 +8710,14 @@ window.Net = (function(){
   };
 
   /* ---------- criar sala (anfitrião) ---------- */
-  function clearManualFields(){
-    ['manualOfferOut', 'manualAnswerIn', 'manualOfferIn', 'manualAnswerOut'].forEach(function(id){
-      if (el(id)) el(id).value = '';
-    });
-    if (el('manualState')) el('manualState').textContent = '';
-  }
-  function manualWasOpen(){
-    return el('manualBox') && !el('manualBox').classList.contains('hidden');
-  }
-
   Net.createRoom = function(keepCode){
     Net.queueMode = false;
     ensureAudio();
-    var reopenManual = manualWasOpen();
     Net.lastAction = { kind:'create' };
     Net.active = true; Net.role = 'host'; Net.connected = false;
     Net.myReady = false; Net.peerReady = false; Net.peerChar = null;
     if (!keepCode){ ownLeave(); Net.code = null; } /* servidor atribui o código */
     else if (Net.ownSig && Net.ownSig.state().role === 'guest'){ ownLeave(); Net.code = null; }
-    clearManualFields();
     setOnlineMenu(true);
     show('btnNetRetry', false);
     show('onlinePanel', true);
@@ -9307,7 +8728,6 @@ window.Net = (function(){
     setStatus('Criando a sala no servidor…');
     startTransport();
     refreshLobbyUI();
-    if (reopenManual) showManual();
   };
 
   /* ---------- entrar com código (convidado) ---------- */
@@ -9323,284 +8743,18 @@ window.Net = (function(){
       Net.active = false; Net.role = null;
       return;
     }
-    var reopenManual = manualWasOpen();
     if (Net.ownSig && (Net.ownSig.state().role !== 'guest' ||
         Net.ownSig.state().code !== code)) ownLeave();
     Net.lastAction = { kind:'join', code:code };
     Net.active = true; Net.role = 'guest'; Net.code = code; Net.connected = false;
     Net.myReady = false; Net.peerReady = false; Net.peerChar = null;
-    clearManualFields();
     setOnlineMenu(true);
     show('btnNetRetry', false);
     show('onlinePanel', true);
     setStatus('Conectando à sala ' + code + ' pelo servidor…');
     startTransport();
     refreshLobbyUI();
-    if (reopenManual) showManual();
   };
-
-  /* Quem recebeu um código manual entra direto por aqui, sem
-     precisar passar pela sala automática antes. */
-  Net.manualEntry = function(){
-    Net.queueMode = false;
-    ownLeave();
-    ensureAudio();
-    Net.lastAction = null;
-    Net.active = true; Net.role = 'guest'; Net.code = null; Net.connected = false;
-    Net.myReady = false; Net.peerReady = false; Net.peerChar = null;
-    stopTransport();
-    Net.sig = newSig();
-    clearManualFields();
-    setOnlineMenu(true);
-    show('btnNetRetry', false);
-    show('onlinePanel', true);
-    show('netCodeBox', false);
-    show('btnCopyCode', false);
-    show('btnCopyInvite', false);
-    setStatus('Código manual: cola abaixo o código que o anfitrião te mandou.');
-    refreshLobbyUI();
-    showManual();
-    var inp = el('manualOfferIn');
-    if (inp) inp.focus();
-  };
-
-  /* ---------- código manual guiado (sem servidor) ---------- */
-  function manualEncode(obj){
-    return 'GNK1.' + b64urlEncode(new TextEncoder().encode(JSON.stringify(obj)));
-  }
-  /* SDP vai comprimido (gzip) dentro do código: bem mais curto de
-     copiar e colar no WhatsApp do que o SDP cru de antes */
-  function manualEncodeAsync(meta, sdp){
-    return encodeSdp(sdp).then(function(enc){
-      meta.sdp = enc;
-      return manualEncode(meta);
-    });
-  }
-  function manualDecode(txt){
-    txt = String(txt || '').trim();
-    var i = txt.indexOf('GNK1.');
-    if (i < 0) throw new Error('formato');
-    /* aceita o código colado no meio de uma mensagem do WhatsApp */
-    var rest = txt.slice(i + 5).trim().split(/\s+/)[0];
-    return JSON.parse(new TextDecoder().decode(b64urlDecode(rest)));
-  }
-  function decodeManualSdp(obj){
-    if (!obj || !obj.sdp) return Promise.reject(new Error('sem sdp'));
-    if (String(obj.sdp).indexOf('v=') === 0) return Promise.resolve(obj.sdp); /* formato antigo */
-    return decodeSdp(obj.sdp);
-  }
-  /* se o manual salvar, o diagnóstico registra onde o automático
-     parou — sem isso o próximo reteste começa do zero */
-  function noteManualFallback(sig){
-    if (!sig || Net.autoFailReason) return;
-    var recv = Object.keys(sig.recvCounts || {}).map(function(k){
-      return k + ' ' + sig.recvCounts[k];
-    }).join(', ') || 'nenhuma';
-    var tried = sig.pubCounts && Object.keys(sig.pubCounts).length;
-    Net.autoFailReason = !tried && !sig.partsRecv && sig.attempt === 0
-      ? 'manual direto, automático não tentado nesta sessão'
-      : waitReason(sig) + ' · recebidas: ' + recv +
-        ' · tentativas automáticas: ' + (sig.attempt || 0) +
-        ' · partes SDP recebidas: ' + (sig.partsRecv || 0);
-    logAttempt(sig, 'código manual usado — automático parou em: ' + Net.autoFailReason);
-  }
-  function setManualState(txt){
-    var e = el('manualState');
-    if (e) e.textContent = txt || '';
-  }
-  function watchManualPc(pc){
-    pc.addEventListener('connectionstatechange', function(){
-      if (Net.connected) return;
-      if (pc.connectionState === 'connecting')
-        setManualState('Ligando os dois aparelhos… segura aí uns segundos.');
-      else if (pc.connectionState === 'failed')
-        setManualState('A ligação direta não fechou entre as redes dos dois aparelhos. ' +
-          'Tenta gerar um código novo, trocar quem cria a sala, ou um dos dois trocar de rede (Wi-Fi ↔ dados móveis) e repetir os passos.');
-    });
-  }
-  function generateManualOffer(fresh){
-    if (!window.RTCPeerConnection){
-      setManualState('Este navegador não suporta a conexão direta do online (WebRTC). Tenta abrir o jogo em outro navegador — o modo solo funciona aqui normalmente.');
-      return;
-    }
-    var sig = Net.sig;
-    if (!sig) { sig = Net.sig = newSig(); }
-    setManualState('Gerando teu código de conexão (juntando as rotas de rede, pode levar uns segundos)…');
-    /* PeerConnection próprio: a renegociação automática não pode
-       derrubar o código manual que já foi mandado pro amigo.
-       Regenerar alterna direta → relay forçado → direta… */
-    sig.manualActive = false;
-    if (fresh) sig.manualTries++;
-    var mode = sig.manualTries % 2 === 1 ? 'relay' : 'all';
-    if (sig.manualPc && !Net.connected){ try { sig.manualPc.close(); } catch(e){} }
-    var pc = makePc(mode, sig); sig.manualPc = pc;
-    var dc = pc.createDataChannel('duelo', { ordered:true });
-    acceptConn(shimConn(dc, pc, sig), 'código manual');
-    acceptConn(shimConn(
-      pc.createDataChannel('duelo-fast', { ordered:false, maxRetransmits:0 }),
-      pc, sig), 'código manual');
-    watchManualPc(pc);
-    var manualSid = randId(8);
-    var ready = pc.createOffer().then(function(o){ return pc.setLocalDescription(o); })
-      .then(function(){ return waitIce(pc, 11000, mode, sig); })
-      .then(function(){ return pc.localDescription.sdp; });
-    return ready.then(function(sdp){
-      return manualEncodeAsync(
-        { v:2, kind:'offer', code:Net.code, sid:manualSid, mode:mode,
-          build:BUILD_ID, ts:Date.now() }, sdp);
-    }).then(function(code){
-      if (el('manualOfferOut')) el('manualOfferOut').value = code;
-      sig.manualOfferSid = manualSid;
-      var types = pc._iceTypes || {};
-      sig.publishedTypes = types;
-      logAttempt(sig, 'código manual gerado (' + mode + ') · candidatos ' +
-        typesTxt(types));
-      setManualState('Código pronto!' + (mode === 'relay' ? ' (tentativa via relay)' : '') +
-        ' Copia e manda pro teu amigo. Quando ele devolver o código dele, cola no passo 2.' +
-        ' Rotas da tua rede: ' + typesTxt(types) + '.' +
-        (!types.srflx && !types.relay
-          ? ' Aviso: tua rede não rendeu candidato público nem relay — se não ligar, gera um código novo ou troca de rede.'
-          : ''));
-    }).catch(function(){
-      setManualState('Não consegui gerar o código manual neste navegador. Tenta de novo ou joga o modo solo enquanto isso.');
-    });
-  }
-  function showManual(){
-    if (!Net.role) return;
-    show('manualBox', true);
-    show('manualHost', Net.role === 'host');
-    show('manualGuest', Net.role === 'guest');
-    if (Net.role === 'host' && el('manualOfferOut') && !el('manualOfferOut').value)
-      generateManualOffer(false);
-    else if (Net.role === 'guest' && el('manualOfferIn') && !el('manualOfferIn').value)
-      setManualState('Cola o código do anfitrião no passo 1 — teu código de resposta é gerado sozinho.');
-  }
-  function manualHostConnect(){
-    ensureAudio();
-    var sig = Net.sig;
-    var pc = sig && sig.manualPc;
-    if (!pc){ setManualState('Gera o código de conexão primeiro (passo 1).'); return; }
-    var obj;
-    try { obj = manualDecode(el('manualAnswerIn').value); }
-    catch(e){ setManualState('Esse código não parece válido — confere se colou ele inteiro, sem faltar pedaço.'); return; }
-    if (obj.kind !== 'answer' || !obj.sdp){
-      setManualState('Esse é o código de quem cria a sala. Cola o código que teu amigo devolveu pra ti.');
-      return;
-    }
-    if (pc.remoteDescription){
-      setManualState('Esse código já foi usado. Se não conectou, gera um código novo no passo 1 e repete a troca.');
-      return;
-    }
-    noteManualFallback(sig);
-    sig.manualActive = true; /* pausa a renegociação automática */
-    sig.manualAt = Date.now();
-    if (obj.build) checkPeerBuild(obj.build);
-    watchManualPc(pc);
-    setManualState('Código aceito! Ligando os dois aparelhos…' +
-      (obj.ts && Date.now() - obj.ts > 1800000
-        ? ' (esse código tem mais de 30min — se não ligar, pede um novo)'
-        : ''));
-    decodeManualSdp(obj).then(function(sdp){
-      sig.remoteTypes = candidateTypesFromSdp(sdp);
-      return pc.setRemoteDescription({ type:'answer', sdp:sdp });
-    }).then(function(){
-      setStatus('Código manual aceito! Ligando os dois aparelhos…');
-      setTimeout(function(){
-        if (!Net.connected && Net.active){
-          /* manual não fechou: a renegociação automática volta a
-             andar em vez de ficar pausada pra sempre */
-          sig.manualActive = false;
-          logAttempt(sig, 'código manual não abriu em 20s — automático retomado');
-          setManualState('O canal não abriu em 20s. A tentativa automática voltou a andar em segundo plano. ' +
-            'Gera um código novo (a próxima tentativa força relay), troca quem cria a sala ou um dos dois troca de rede (Wi-Fi ↔ dados móveis).');
-        }
-      }, 20000);
-    }).catch(function(){
-      setManualState('Não consegui usar esse código. Pede pro amigo gerar um novo e cola de novo.');
-    });
-  }
-  function manualGuestConnect(){
-    ensureAudio();
-    var obj;
-    try { obj = manualDecode(el('manualOfferIn').value); }
-    catch(e){ setManualState('Esse código não parece válido — confere se colou ele inteiro, sem faltar pedaço.'); return; }
-    if (obj.kind !== 'offer' || !obj.sdp){
-      setManualState('Esse é o código de resposta. Cola o código de quem criou a sala.');
-      return;
-    }
-    if (!window.RTCPeerConnection){
-      setManualState('Este navegador não suporta a conexão direta do online (WebRTC). Tenta abrir o jogo em outro navegador — o modo solo funciona aqui normalmente.');
-      return;
-    }
-    if (obj.code){ Net.code = obj.code; setOnlineMenu(true); }
-    if (!Net.sig) Net.sig = newSig();
-    var sig = Net.sig;
-    noteManualFallback(sig);
-    sig.manualActive = true;
-    sig.manualAt = Date.now();
-    if (obj.build) checkPeerBuild(obj.build);
-    sig.manualGuestTries++;
-    /* colar o mesmo código de novo alterna pra relay forçado */
-    var mode = sig.manualGuestTries % 2 === 0 ? 'relay' : 'all';
-    if (sig.manualPc && !Net.connected){ try { sig.manualPc.close(); } catch(e){} }
-    var pc = makePc(mode, sig);
-    sig.manualPc = pc;
-    watchManualPc(pc);
-    pc.ondatachannel = function(ev){ acceptConn(shimConn(ev.channel, pc, sig), 'código manual'); };
-    setManualState('Gerando teu código de resposta (juntando as rotas de rede)…');
-    decodeManualSdp(obj).then(function(sdp){
-      sig.remoteTypes = candidateTypesFromSdp(sdp);
-      return pc.setRemoteDescription({ type:'offer', sdp:sdp });
-    }).then(function(){ return pc.createAnswer(); })
-      .then(function(ans){ return pc.setLocalDescription(ans); })
-      .then(function(){ return waitIce(pc, 11000, mode, sig); })
-      .then(function(){
-        return manualEncodeAsync(
-          { v:2, kind:'answer', code:Net.code, sid:sig.sid,
-            build:BUILD_ID, ts:Date.now() }, pc.localDescription.sdp);
-      })
-      .then(function(code){
-        el('manualAnswerOut').value = code;
-        var types = pc._iceTypes || {};
-        sig.publishedTypes = types;
-        logAttempt(sig, 'resposta manual gerada (' + mode + ') · candidatos ' +
-          typesTxt(types));
-        setManualState('Teu código tá pronto! Copia e devolve pro anfitrião — quando ele colar lá, o duelo abre aqui sozinho.' +
-          ' Rotas da tua rede: ' + typesTxt(types) + '.' +
-          (obj.ts && Date.now() - obj.ts > 1800000
-            ? ' Aviso: o código do anfitrião tem mais de 30min — se não ligar, pede um novo.'
-            : ''));
-        setStatus('Código manual pronto! Devolve ele pro anfitrião e espera ele conectar.');
-      })
-      .catch(function(){
-        setManualState('Não consegui gerar teu código a partir desse. Confere se colou inteiro e tenta de novo.');
-      });
-  }
-  /* colar um código válido já dispara o próximo passo sozinho */
-  var manualAutoTried = {};
-  function manualAutoCheck(inputId, fn){
-    var v = el(inputId) ? el(inputId).value : '';
-    if (v.indexOf('GNK1.') < 0 || v.length < 120) return;
-    if (manualAutoTried[inputId] === v) return;
-    manualAutoTried[inputId] = v;
-    setTimeout(fn, 350);
-  }
-  function pasteInto(inputId, fn){
-    ensureAudio();
-    var inp = el(inputId);
-    if (navigator.clipboard && navigator.clipboard.readText){
-      navigator.clipboard.readText().then(function(txt){
-        if (txt){ inp.value = txt; manualAutoTried[inputId] = null; manualAutoCheck(inputId, fn); }
-        else { inp.focus(); setManualState('A área de transferência veio vazia — cola o código manualmente aqui.'); }
-      }).catch(function(){
-        inp.focus();
-        setManualState('O navegador não deixou colar sozinho — toca no campo e cola o código manualmente.');
-      });
-    } else {
-      inp.focus();
-      setManualState('Toca no campo e cola o código manualmente.');
-    }
-  }
 
   /* ---------- canal com o rival ---------- */
   function bindConn(conn){
@@ -9614,14 +8768,10 @@ window.Net = (function(){
       Net.connected = true;
       Net.peerBye = false;
       if (Net.sig) logAttempt(Net.sig, 'canal de dados ABERTO via ' + (Net.via || '?'));
-      if (Net.sig && Net.role === 'guest' && Net.sig.answerSentAt && !Net.sig.answerAckAt)
-        Net.sig.answerAckAt = Date.now(); /* canal aberto confirma a resposta */
       Net.autoReconTried = false;
       Net.lastMsgAt = performance.now();
       hideNetOverlay();
       show('btnNetRetry', false);
-      show('btnManualToggle', false);
-      show('manualBox', false);
       if (Net.sig) Net.sig.failShown = false;
       stopSignaling(); /* pausa o carteiro; sala/token ficam pra reconexão */
       closeLosingPcs(conn);
@@ -9629,17 +8779,6 @@ window.Net = (function(){
         send({ t:'hello', v:1, char:selChar, build:BUILD_ID,
                sid:Net.sig ? Net.sig.sid : null });
         if (Net.reconnecting) send({ t:'rejoin' });
-      }
-      var winPc = conn._pc || conn.peerConnection;
-      if (winPc && Net.sig){
-        updateSelectedPair(winPc, Net.sig);
-        if (Net.statsTimer) clearInterval(Net.statsTimer);
-        Net.statsTimer = setInterval(function(){
-          if (!Net.connected || !Net.sig){
-            clearInterval(Net.statsTimer); Net.statsTimer = null; return;
-          }
-          updateSelectedPair(winPc, Net.sig);
-        }, 3000);
       }
       refreshDiag();
       refreshLobbyUI();
@@ -9943,16 +9082,13 @@ window.Net = (function(){
     show('btnLeaveRoom', true);
     stopTransport();
     Net.fastConn = null; Net.peerSid = null; Net.peerBuild = null;
-    Net.peerBye = false; Net.lastInSeq = 0; Net.autoFailReason = null;
+    Net.peerBye = false; Net.lastInSeq = 0;
     Net.rttSamples = []; Net.rttAvg = null; Net.rttP95 = null; Net.jitter = null;
     Net.pipeSamples = []; Net.pipeAvg = null; Net.peerRtt = null;
     refreshBuildMark();
     Net.sig = null; Net.via = null;
-    show('manualBox', false);
-    show('btnManualToggle', false);
     show('btnCopyDiag', false);
-    clearManualFields();
-    var dg = el('netDiag'); if (dg) dg.textContent = '';
+    var dg = el('netDiag'); if (dg){ dg.textContent = ''; dg._txt = ''; }
     Net.active = false; Net.role = null; Net.code = null;
     Net.connected = false; Net.inMatch = false; Net.frozen = false;
     Net.myReady = false; Net.peerReady = false; Net.peerChar = null;
@@ -10608,46 +9744,8 @@ window.Net = (function(){
     }
   }
 
-  el('btnManualClose').addEventListener('click', function(){ show('manualBox', false); });
-  el('btnManualToggle').addEventListener('click', function(){
-    ensureAudio();
-    if (el('manualBox').classList.contains('hidden')) showManual();
-    else show('manualBox', false);
-  });
-  el('btnManualHostGo').addEventListener('click', manualHostConnect);
-  el('btnManualGuestGo').addEventListener('click', manualGuestConnect);
-  el('btnCopyManualOffer').addEventListener('click', function(){
-    if (el('manualOfferOut').value) copyText(el('manualOfferOut').value, this, '✓ Código copiado');
-  });
-  el('btnCopyManualAnswer').addEventListener('click', function(){
-    if (el('manualAnswerOut').value) copyText(el('manualAnswerOut').value, this, '✓ Código copiado');
-  });
-  el('btnManualRegen').addEventListener('click', function(){
-    ensureAudio();
-    if (el('manualOfferOut')) el('manualOfferOut').value = '';
-    if (el('manualAnswerIn')) el('manualAnswerIn').value = '';
-    manualAutoTried.manualAnswerIn = null;
-    generateManualOffer(true);
-  });
-  el('btnPasteManualAnswer').addEventListener('click', function(){
-    pasteInto('manualAnswerIn', manualHostConnect);
-  });
-  el('btnPasteManualOffer').addEventListener('click', function(){
-    pasteInto('manualOfferIn', manualGuestConnect);
-  });
-  el('manualAnswerIn').addEventListener('input', function(){
-    manualAutoCheck('manualAnswerIn', manualHostConnect);
-  });
-  el('manualOfferIn').addEventListener('input', function(){
-    manualAutoCheck('manualOfferIn', manualGuestConnect);
-  });
-  el('btnManualEntry').addEventListener('click', function(){ Net.manualEntry(); });
   el('btnCopyDiag').addEventListener('click', function(){
-    var btn = this;
-    var pc = (Net.conn && (Net.conn._pc || Net.conn.peerConnection)) ||
-             (Net.sig && (Net.sig.manualPc || Net.sig.pc));
-    if (pc && Net.sig) updateSelectedPair(pc, Net.sig);
-    setTimeout(function(){ copyText(diagText(), btn, '✓ Diagnóstico copiado'); }, 400);
+    copyText(diagText(), this, '✓ Diagnóstico copiado');
   });
 
   /* ---------- botões ---------- */
@@ -10697,14 +9795,12 @@ window.Net = (function(){
   } catch(e){ /* sem parâmetro, menu normal */ }
 
   /* exposto pra simulação do protocolo em teste */
-  Net._test = { makeCode:makeCode, cleanCode:cleanCode, packFighter:packFighter,
+  Net._test = { cleanCode:cleanCode, packFighter:packFighter,
                 applyFighter:applyFighter, inputToWorld:inputToWorld,
                 acceptRemoteInput:acceptRemoteInput, acceptSnapshot:acceptSnapshot,
                 sendSnapshot:sendSnapshot, onMessage:onMessage,
                 encodeSdp:encodeSdp, decodeSdp:decodeSdp, trimSdp:trimSdp,
-                manualEncode:manualEncode,
-                manualEncodeAsync:manualEncodeAsync, decodeManualSdp:decodeManualSdp,
-                manualDecode:manualDecode, acceptConn:acceptConn,
+                acceptConn:acceptConn,
                 diagText:diagText, showRouteError:showRouteError,
                 iceServers:iceServers, turnRestCredential:turnRestCredential,
                 sha1Bytes:sha1Bytes, hmacSha1:hmacSha1,
@@ -10743,9 +9839,9 @@ window.Net = (function(){
 
   /* fetch com timeout; resolve {status, data} e rejeita só em
      falha de rede/timeout (erro da API vem em data.message).
-     v48: corpo como text/plain (JSON dentro) = requisição simples,
-     sem preflight CORS — no notebook o preflight não passava.
-     O servidor lê o JSON independente do content-type. */
+     Corpo como text/plain (JSON dentro) = requisição simples,
+     sem preflight CORS. O servidor lê o JSON independente do
+     content-type. */
   function apiFetch(path, opts, timeoutMs) {
     opts = opts || {};
     var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -10771,7 +9867,7 @@ window.Net = (function(){
     });
   }
 
-  /* v48: retry automático SÓ em falha de rede/timeout (fetch
+  /* retry automático SÓ em falha de rede/timeout (fetch
      rejeitado), com esperas crescentes cobrindo o Render acordando.
      Resposta da API (401 credencial, etc.) volta na hora, sem retry:
      erro de rede e erro de credencial nunca se confundem. */
@@ -10836,10 +9932,14 @@ window.Net = (function(){
     scr.classList.toggle('from-lobby', !!fromLobby);
     scr.classList.remove('hidden');
     document.body.classList.add('login-open');
+    var shell = el('gameShell');
+    if (shell) shell.inert = true; /* foco nao cai atras do login */
   }
   function hideLogin() {
     el('loginScreen').classList.add('hidden');
     document.body.classList.remove('login-open');
+    var shell = el('gameShell');
+    if (shell) shell.inert = false;
   }
 
   function showError(msg) {
@@ -10944,8 +10044,7 @@ window.Net = (function(){
       setBusy(false);
       showError('Não consegui falar com o servidor (falha de rede depois ' +
         'de várias tentativas). Confere a conexão e tenta de novo — ' +
-        'ou continua como convidado: a partida rápida funciona como ' +
-        'convidado pela rota alternativa de conexão.');
+        'ou continua como convidado.');
     });
   }
 
