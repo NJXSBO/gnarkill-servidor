@@ -153,6 +153,22 @@ function createSignalingServer(options = {}) {
     if (req.method === 'POST' && (path === '/http/message' || path === '/http/poll')) {
       return handleHttpTransport(req, res, path);
     }
+    // v49: mesma conversa por GET (d=<base64url do JSON>). A página
+    // pública do jogo pode não alcançar onrender.com direto (CSP),
+    // mas alcança proxies CORS públicos que só repassam GET de forma
+    // confiável. Só sinalização/fila passa por aqui — nunca senha.
+    if (req.method === 'GET' && (path === '/http/get' || path === '/http/pollget')) {
+      let body = {};
+      try {
+        const d = url.searchParams.get('d') || '';
+        if (d.length > 8000) throw new Error('too_large');
+        body = JSON.parse(Buffer.from(d, 'base64url').toString('utf8') || '{}');
+      } catch (e) {
+        return json(res, 400, { ok: false, error: 'bad_query' }, req);
+      }
+      return handleHttpTransport(req, res,
+        path === '/http/get' ? '/http/message' : '/http/poll', body);
+    }
     const isAuthRoute = path.startsWith('/auth/') || path === '/ranking';
     if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
     if (!accounts) {
@@ -457,9 +473,9 @@ function createSignalingServer(options = {}) {
     const messages = client.inbox.splice(0, client.inbox.length);
     return messages;
   }
-  async function handleHttpTransport(req, res, path) {
-    let body;
-    try { body = await readJsonBody(req, cfg.maxPayloadBytes + 16 * 1024); }
+  async function handleHttpTransport(req, res, path, presetBody) {
+    let body = presetBody;
+    try { if (!body) body = await readJsonBody(req, cfg.maxPayloadBytes + 16 * 1024); }
     catch (e) {
       return json(res, e.message === 'body_too_large' ? 413 : 400,
         { ok: false, error: e.message === 'body_too_large' ? 'body_too_large' : 'bad_json' }, req);
@@ -483,7 +499,32 @@ function createSignalingServer(options = {}) {
         return json(res, 429, { ok: false, error: 'rate_limited',
           message: 'Mensagens demais. Respira e tenta de novo.' }, req);
       }
-      processMessage(client, body.msg || {});
+      const msg = body.msg || {};
+      if (msg.type === '__chunk') {
+        // Mensagem grande fatiada pela rota GET/proxy (URL tem teto):
+        // remonta por id e só processa quando completar.
+        client.chunks = client.chunks || {};
+        const key = String(msg.id || '');
+        const slot = client.chunks[key] ||
+          (client.chunks[key] = { n: Math.min(64, Number(msg.n) || 0), parts: {}, got: 0, at: now() });
+        const idx = Number(msg.i);
+        if (key && slot.n > 0 && idx >= 0 && idx < slot.n && !(idx in slot.parts)) {
+          slot.parts[idx] = String(msg.data || '');
+          slot.got++;
+          if (slot.got === slot.n) {
+            delete client.chunks[key];
+            let whole = null;
+            try { whole = JSON.parse(
+              Array.from({ length: slot.n }, (_, i) => slot.parts[i]).join('')); }
+            catch (e) { /* fatia corrompida: ignora */ }
+            if (whole) processMessage(client, whole);
+          }
+        }
+        for (const k of Object.keys(client.chunks))
+          if (now() - client.chunks[k].at > 120000) delete client.chunks[k];
+      } else {
+        processMessage(client, msg);
+      }
       client.lastSeen = now();
       return json(res, 200, { ok: true, clientToken: client.token, messages: drainInbox(client) }, req);
     }

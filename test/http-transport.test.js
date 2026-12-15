@@ -186,3 +186,47 @@ test('sala por código também funciona via HTTP (create/join/presence)', async 
   const peerJoined = await host.next('peer-joined');
   assert.equal(peerJoined.room.guest.character, 'yuki');
 });
+
+test('rota GET (proxy) pareia e remonta mensagem fatiada', async () => {
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const getClient = () => {
+    const c = { token: null, inbox: [] };
+    const call = async (path, body) => {
+      const res = await fetch(`${httpBase}${path}?d=${enc({ clientToken: c.token, ...body })}&r=${Math.random()}`);
+      const data = await res.json();
+      assert.equal(res.status, 200, JSON.stringify(data));
+      if (data.clientToken) c.token = data.clientToken;
+      c.inbox.push(...(data.messages || []));
+      return data;
+    };
+    c.send = (msg) => call('/http/get', { msg });
+    c.poll = () => call('/http/pollget', { waitMs: 0 });
+    c.next = async (type) => {
+      for (let i = 0; i < 40; i++) {
+        const j = c.inbox.findIndex(m => m.type === type);
+        if (j >= 0) return c.inbox.splice(j, 1)[0];
+        await c.poll();
+      }
+      throw new Error(`timeout GET esperando "${type}"`);
+    };
+    return c;
+  };
+  const a = getClient();
+  await a.send({ type: 'queue-join', character: 'gnarkill', name: 'GM' });
+  assert.equal((await a.next('queue-waiting')).position, 1);
+  const b = getClient();
+  await b.send({ type: 'queue-join', character: 'momo', name: 'ADM' });
+  const matchedB = await b.next('matched');
+  const matchedA = await a.next('matched');
+  assert.equal(matchedA.code, matchedB.code);
+  // Offer grande fatiada em pedaços de ~40 chars, fora de ordem.
+  const whole = JSON.stringify({ type: 'signal', kind: 'offer',
+    payload: { sdp: 'SDP-' + 'x'.repeat(300) } });
+  const parts = [];
+  for (let i = 0; i < whole.length; i += 40) parts.push(whole.slice(i, i + 40));
+  const order = parts.map((_, i) => i).reverse();
+  for (const i of order)
+    await a.send({ type: '__chunk', id: 'c1', i, n: parts.length, data: parts[i] });
+  const offer = await b.next('signal');
+  assert.equal(offer.payload.sdp.length, 304);
+});
