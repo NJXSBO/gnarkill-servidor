@@ -2032,6 +2032,7 @@ function startMatch(){
   updateMatchupUI();
   /* Modelo inteiro troca com o personagem (visual, arma e acessórios) */
   if (typeof rebuildFighterMesh === 'function'){ rebuildFighterMesh(P, oldP); rebuildFighterMesh(E, oldE); }
+  battleMusicStart(); /* v63: trilha de batalha (solo e online) */
   startRound();
 }
 function pickEnemyChar(){
@@ -2098,6 +2099,7 @@ function startRound(){
 }
 function endRound(winner, reason){
   phase = 'roundEnd'; phaseT = 0;
+  battleMusicDuck(); /* v63: entre rounds a trilha continua, só respira */
   if (winner){
     winner.wins++;
     /* v60: quem venceu volta à pose mala e faz o gesto-assinatura
@@ -2119,6 +2121,7 @@ function endRound(winner, reason){
 }
 function endMatch(){
   phase = 'matchEnd';
+  lobbyMusicStart(); /* v63: crossfade batalha → lobby no resultado */
   var won = P.wins >= WINS_NEEDED;
   document.getElementById('resultTitle').textContent = won ? '🌸 Vitória de ' + P.name + '!' : '💀 ' + E.name + ' venceu';
   document.getElementById('resultText').textContent = P.wins + ' × ' + E.wins;
@@ -2465,7 +2468,7 @@ function ensureAudio(){
     }
     /* v61: contexto nasceu (primeiro gesto) — decodifica as
        amostras CC0 em segundo plano, sem travar o início. */
-    if (AC) loadSfxSamples();
+    if (AC){ loadSfxSamples(); preloadMusicTracks(); } /* v63: trilhas decodificam em segundo plano já no lobby */
   }
   if (AC && AC.state !== 'running'){
     try {
@@ -2473,6 +2476,11 @@ function ensureAudio(){
       if (p && p.catch) p.catch(function(){});
     } catch(e){}
   }
+  /* v63: trilha entra no primeiro gesto — batalha se a luta já
+     pediu, lobby se estamos na seleção fora do login. Nos
+     toques seguintes é idempotente (não reinicia). */
+  if (AC && MUSIC_TRACKS.battle.wanted) battleMusicStart();
+  else if (AC && phase === 'attract' && lobbyMusicAllowed()) lobbyMusicStart();
   return AC;
 }
 /* Primeiro toque/tecla acorda o contexto; sem gesto, sfx() só
@@ -5161,6 +5169,9 @@ function sfx(name){
                (action === 'idle' ? 900 :
                (action === 'denied' ? 90 : 0)));
     if (gate && !sfxGate(name, gate)) return;
+    /* v63: ducking leve da trilha no especial e no golpe fatal,
+       pra o efeito CC0 respirar por cima da música. */
+    if (action === 'special' || action === 'death') battleMusicDuck();
     /* v61: som real primeiro; se a amostra ainda não decodificou,
        o mesmo evento cai no sintetizado da v59 logo abaixo. */
     if (playSampleSfx(action, k, extra, extra2, parts)) return;
@@ -5211,6 +5222,149 @@ function sfx(name){
    de eventos do anfitrião: cada aparelho ouve só os seus. */
 var sfxImpl = sfx;
 function localSfx(name){ return sfxImpl(name); }
+
+/* ============================================================
+   TRILHAS v63 — batalha "Shamisen Clash" + lobby
+   "Village Game Menu" (Suno, do Umbra)
+   ------------------------------------------------------------
+   Lobby toca na seleção (personagem, mapa, online aguardando)
+   só depois do primeiro gesto e fora da tela de login; ao
+   começar a luta (solo e online) faz crossfade de ~1,2s para
+   a batalha, que segue entre rounds sem reiniciar e volta em
+   crossfade para o lobby no resultado/retorno. Arquivos
+   otimizados em assets/ (batalha 86,5s/96kbps ~1,0 MB, loop
+   12,25s→85,75s; lobby 81,5s/80kbps ~0,8 MB, loop
+   26,5s→80,5s): tocam do início e repetem o trecho em loop
+   exato de WebAudio. Carregam e decodificam de forma
+   assíncrona a partir do primeiro gesto, sem atrasar lobby,
+   luta nem online; a falha de uma não quebra a outra nem o
+   jogo (segue sem música, sem erro na tela). Passam pelo
+   ganho mestre: o mudo corta as duas. Volume de fundo,
+   abaixo dos efeitos CC0 (as músicas nascem altas,
+   ~-14,5 LUFS), com ducking breve da batalha no
+   especial/golpe fatal e no fim de round.
+   ============================================================ */
+var MUSIC_TRACKS = {
+  battle:{ url:'batalha-loop.mp3.b64', vol:0.34, loopStart:12.25, loopEnd:85.75, fadeTau:0.45 },
+  lobby: { url:'lobby-loop.mp3.b64',   vol:0.30, loopStart:26.5,  loopEnd:80.5,  fadeTau:0.5 }
+};
+for (var _mk in MUSIC_TRACKS){
+  MUSIC_TRACKS[_mk].buf = null; MUSIC_TRACKS[_mk].loading = false;
+  MUSIC_TRACKS[_mk].failed = false; MUSIC_TRACKS[_mk].src = null;
+  MUSIC_TRACKS[_mk].gain = null; MUSIC_TRACKS[_mk].wanted = false;
+}
+var musicPaused = false, musicDuckTimer = null, musicDuckAt = 0;
+
+function preloadMusicTrack(tr){
+  if (!AC || tr.buf || tr.loading || tr.failed) return;
+  if (typeof fetch !== 'function') { tr.failed = true; return; }
+  tr.loading = true;
+  fetch(tr.url).then(function(r){
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.text();
+  }).then(function(txt){
+    var bin = atob(txt.replace(/\s+/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }).then(function(ab){
+    return new Promise(function(resolve, reject){
+      try {
+        var pr = AC.decodeAudioData(ab, resolve, reject);
+        if (pr && pr.catch) pr.catch(reject);
+      } catch(e){ reject(e); }
+    });
+  }).then(function(buf){
+    tr.buf = buf; tr.loading = false;
+    if (tr.wanted) startMusicTrack(tr);
+  }).catch(function(){
+    tr.loading = false; tr.failed = true; /* sem essa trilha, sem drama */
+  });
+}
+function preloadMusicTracks(){
+  preloadMusicTrack(MUSIC_TRACKS.battle);
+  preloadMusicTrack(MUSIC_TRACKS.lobby);
+}
+function musicRampTo(tr, vol, tau){
+  if (!AC || !tr.gain) return;
+  try {
+    tr.gain.gain.cancelScheduledValues(AC.currentTime);
+    tr.gain.gain.setTargetAtTime(Math.max(0.0001, vol), AC.currentTime, tau || 0.25);
+  } catch(e){}
+}
+function musicTargetVol(tr){
+  return (tr === MUSIC_TRACKS.battle && musicPaused) ? tr.vol * 0.22 : tr.vol;
+}
+function startMusicTrack(tr){
+  if (!AC || !tr.buf) return;
+  if (tr.src){ musicRampTo(tr, musicTargetVol(tr), 0.4); return; }
+  try {
+    tr.gain = AC.createGain();
+    tr.gain.gain.value = 0.0001;
+    tr.gain.connect(aDest()); /* ganho mestre: mudo corta as trilhas */
+    tr.src = AC.createBufferSource();
+    tr.src.buffer = tr.buf;
+    tr.src.loop = true;
+    tr.src.loopStart = tr.loopStart;
+    tr.src.loopEnd = Math.min(tr.loopEnd, Math.max(tr.loopStart + 1, tr.buf.duration - 0.05));
+    tr.src.connect(tr.gain);
+    tr.src.start();
+    musicRampTo(tr, musicTargetVol(tr), tr.fadeTau); /* crossfade ~1,2s */
+  } catch(e){ tr.src = null; tr.gain = null; }
+}
+function stopMusicTrack(tr){
+  tr.wanted = false;
+  if (!AC || !tr.src) return;
+  var src = tr.src, gain = tr.gain;
+  tr.src = null; tr.gain = null;
+  try {
+    gain.gain.cancelScheduledValues(AC.currentTime);
+    gain.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4);
+    src.stop(AC.currentTime + 1.6);
+  } catch(e){ try { src.stop(); } catch(e2){} }
+}
+function battleMusicStart(){
+  stopMusicTrack(MUSIC_TRACKS.lobby); /* crossfade lobby → batalha */
+  var tr = MUSIC_TRACKS.battle;
+  tr.wanted = true; musicPaused = false;
+  if (!AC) return; /* sem gesto ainda: ensureAudio chama de novo */
+  preloadMusicTrack(tr);
+  if (tr.buf) startMusicTrack(tr);
+  /* se ainda decodifica, o .then do preload entra sozinho */
+}
+function lobbyMusicStart(){
+  stopMusicTrack(MUSIC_TRACKS.battle); /* crossfade batalha → lobby */
+  musicPaused = false;
+  if (musicDuckTimer){ clearTimeout(musicDuckTimer); musicDuckTimer = null; }
+  var tr = MUSIC_TRACKS.lobby;
+  tr.wanted = true;
+  if (!AC) return;
+  preloadMusicTrack(tr);
+  if (tr.buf) startMusicTrack(tr);
+}
+function battleMusicDuck(){
+  var tr = MUSIC_TRACKS.battle;
+  if (!tr.wanted || !tr.src || musicPaused) return;
+  var now = performance.now();
+  if (now - musicDuckAt < 1100) return; /* um mergulho por vez */
+  musicDuckAt = now;
+  musicRampTo(tr, tr.vol * 0.45, 0.06);
+  if (musicDuckTimer) clearTimeout(musicDuckTimer);
+  musicDuckTimer = setTimeout(function(){
+    musicDuckTimer = null;
+    if (tr.wanted && tr.src && !musicPaused) musicRampTo(tr, tr.vol, 0.45);
+  }, 1500);
+}
+function battleMusicSetPaused(paused){
+  musicPaused = !!paused;
+  var tr = MUSIC_TRACKS.battle;
+  if (tr.wanted && tr.src) musicRampTo(tr, musicTargetVol(tr), 0.3);
+}
+/* Lobby só fora da tela de login (sem forçar autoplay nela) */
+function lobbyMusicAllowed(){
+  var scr = document.getElementById('loginScreen');
+  return !scr || scr.classList.contains('hidden');
+}
 </script>
 
 <script>
@@ -13230,8 +13384,8 @@ function togglePause(){
   }
   localSfx('confirm:' + selChar + ':pause');
   autoPaused = false; /* pausa manual: só o jogador retoma */
-  if (phase === 'fight' || phase === 'intro'){ prevPhase = phase; phase = 'paused'; }
-  else if (phase === 'paused'){ phase = prevPhase; lastTs = 0; if (typeof kickFrameLoop === 'function') kickFrameLoop(); }
+  if (phase === 'fight' || phase === 'intro'){ prevPhase = phase; phase = 'paused'; battleMusicSetPaused(true); }
+  else if (phase === 'paused'){ phase = prevPhase; lastTs = 0; battleMusicSetPaused(false); if (typeof kickFrameLoop === 'function') kickFrameLoop(); }
 }
 document.getElementById('centerEl').addEventListener('click', function(){
   if (phase === 'paused') togglePause();
@@ -13321,6 +13475,7 @@ document.getElementById('btnChange').addEventListener('click', function(){
   document.getElementById('resultPanel').classList.add('hidden');
   document.getElementById('setupPanel').classList.remove('hidden');
   phase = 'attract';
+  lobbyMusicStart(); /* v63: de volta ao lobby, trilha do lobby */
 });
 document.getElementById('btnSound').addEventListener('click', function(){
   ensureAudio(); soundOn = !soundOn;
@@ -14405,7 +14560,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v62 · 16/12/2026'; /* v62: toque redundante + RTT reativo + snapshot leve (v62+v63 juntas) */
+  var BUILD_ID = 'v63 · 16/12/2026'; /* v63: trilhas Shamisen Clash (batalha) + Village Game Menu (lobby) */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -16093,6 +16248,7 @@ window.Net = (function(){
     maybeStart();
   };
   function enterLobby(notify){
+    if (typeof lobbyMusicStart === 'function') lobbyMusicStart(); /* v63 */
     Net.inMatch = false;
     Net.frozen = false;
     Net.myReady = false; Net.peerReady = false;
@@ -16113,6 +16269,7 @@ window.Net = (function(){
 
   /* ---------- sair ---------- */
   function leaveToMenu(msg){
+    if (typeof lobbyMusicStart === 'function') lobbyMusicStart(); /* v63 */
     ownLeave(); /* ack do servidor antes de fechar o socket */
     resetSessionState(); /* geração nova + estado zerado */
     Net.queueMode = false;
@@ -17446,6 +17603,10 @@ window.Net = (function(){
   }
   function hideLogin() {
     el('loginScreen').classList.add('hidden');
+    /* v63: entrou no lobby — trilha do lobby a partir deste gesto */
+    if (typeof ensureAudio === 'function') ensureAudio();
+    if (typeof lobbyMusicStart === 'function' &&
+        typeof phase !== 'undefined' && phase === 'attract') lobbyMusicStart();
     document.body.classList.remove('login-open');
     var shell = el('gameShell');
     if (shell) shell.inert = false;
