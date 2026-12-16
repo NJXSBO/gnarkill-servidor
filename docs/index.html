@@ -1994,7 +1994,7 @@ function makeFighter(isPlayer, charKey, x, z){
     cdV:0, cdH:0, cdS:0, cdVMax:1, cdHMax:1, cdSMax:1, bufferedAtk:null, bufferT:0, combo:0, comboTried:false, fade:1,
     dashT:0, dashCd:0, dashVX:0, dashVZ:0, dashBufX:0, dashBufZ:0, dashBufT:0, shunpoAmt:0, moving:false,
     armCrip:false, legCrip:false, dropped:false, fallen:false,
-    blindT:0, dirt:ch.dirt, wins:0, deadT:0, hitFlash:0, walkPhase:0,
+    blindT:0, dirt:ch.dirt, wins:0, deadT:0, hitFlash:0, walkPhase:0, stepAcc:0, stepSide:1,
     yaw: isPlayer ? Math.PI/2 : -Math.PI/2,
     ai:null, parts:null
   };
@@ -2085,6 +2085,7 @@ function startRound(){
   var cd0 = dirTo(P, E); camFwd.x = cd0.x; camFwd.z = cd0.z; camSnap = true;
   projectiles = [];
   phase = 'intro';
+  if (typeof localSfx === 'function') localSfx('round:' + P.charId);
   banner = { title:'ROUND ' + roundNum, sub:P.name + ' × ' + E.name, t:0, dur:1250 };
   syncHUD(true);
 }
@@ -2107,6 +2108,7 @@ function endMatch(){
   var won = P.wins >= WINS_NEEDED;
   document.getElementById('resultTitle').textContent = won ? '🌸 Vitória de ' + P.name + '!' : '💀 ' + E.name + ' venceu';
   document.getElementById('resultText').textContent = P.wins + ' × ' + E.wins;
+  if (typeof localSfx === 'function') localSfx('result:' + P.charId + ':' + (won ? 'win' : 'lose'));
   document.getElementById('resultPanel').classList.remove('hidden');
   document.getElementById('setupPanel').classList.add('hidden');
   joyReset();
@@ -2390,51 +2392,629 @@ function playerInput(){
   return inp;
 }
 
-/* ---------------- Audio (sintetizado) ---------------- */
+/* ============================================================
+   AUDIO v59 — identidades sonoras sintetizadas (WebAudio)
+   ------------------------------------------------------------
+   Nenhum arquivo de som: cada efeito nasce de osciladores,
+   ruído filtrado, sinos inarmônicos, metal, osso, corrente,
+   chama e pétalas. O nome do evento carrega ação/personagem
+   (ex.: "attack:rei:V:high:1"), então o online continua com
+   o mesmo campo de evento de sempre — só o conteúdo do nome
+   ficou mais expressivo, sem mudar o protocolo. Volumes são
+   contidos de propósito para conviver com a futura trilha.
+   ============================================================ */
 var AC = null, soundOn = true;
+var audioMaster = null, audioNoiseWhite = null, audioNoiseSoft = null;
+var audioVoices = 0, sfxLastAt = {};
+
 function ensureAudio(){
-  if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ AC = null; } }
-  if (AC && AC.state === 'suspended') AC.resume();
+  if (!AC){
+    try {
+      var Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) return null;
+      AC = new Ctor();
+      audioMaster = AC.createGain();
+      audioMaster.gain.value = 0.86;
+      if (AC.createDynamicsCompressor){
+        var comp = AC.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.knee.value = 18;
+        comp.ratio.value = 6;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.18;
+        audioMaster.connect(comp);
+        comp.connect(AC.destination);
+      } else {
+        audioMaster.connect(AC.destination);
+      }
+      /* Dois ruídos reutilizáveis: branco p/ metal/corrente e
+         macio (passa-baixas) p/ vento, terra e impacto. Reusar
+         evita alocar buffer a cada golpe no celular. */
+      var len = Math.floor(AC.sampleRate * 1.4);
+      audioNoiseWhite = AC.createBuffer(1, len, AC.sampleRate);
+      audioNoiseSoft = AC.createBuffer(1, len, AC.sampleRate);
+      var dw = audioNoiseWhite.getChannelData(0);
+      var ds = audioNoiseSoft.getChannelData(0);
+      var low = 0;
+      for (var i=0;i<len;i++){
+        dw[i] = Math.random()*2 - 1;
+        low = low*0.82 + dw[i]*0.18;
+        ds[i] = low * 2.4;
+      }
+    } catch(e){
+      AC = null; audioMaster = null;
+      audioNoiseWhite = null; audioNoiseSoft = null;
+    }
+  }
+  if (AC && AC.state !== 'running'){
+    try {
+      var p = AC.resume();
+      if (p && p.catch) p.catch(function(){});
+    } catch(e){}
+  }
+  return AC;
 }
+/* Primeiro toque/tecla acorda o contexto; sem gesto, sfx() só
+   retorna em silêncio — nenhum som tenta nascer sozinho. */
+['pointerdown','keydown','touchstart'].forEach(function(type){
+  document.addEventListener(type, function(){ ensureAudio(); }, { passive:true });
+});
+
+function aDest(){ return audioMaster || AC.destination; }
+function aVar(){ return 0.94 + Math.random()*0.12; } /* pitch/timbre nunca idênticos */
+function aVoice(src){
+  audioVoices++;
+  src.onended = function(){ audioVoices = Math.max(0, audioVoices - 1); };
+}
+function aGainNode(vol, t, dur, attack){
+  var g = AC.createGain();
+  var a = Math.max(0.001, Math.min(attack || 0.004, dur*0.8));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(a + 0.01, dur));
+  return g;
+}
+function aOsc(freq, dur, type, vol, slideTo, delay, attack, filterFreq, filterType){
+  if (!AC || !soundOn || audioVoices > 110) return;
+  var t = AC.currentTime + (delay || 0);
+  var o = AC.createOscillator();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(Math.max(20, freq), t);
+  if (o.detune) o.detune.value = Math.random()*8 - 4;
+  if (slideTo)
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+  var g = aGainNode(vol || 0.08, t, dur, attack);
+  if (filterFreq){
+    var f = AC.createBiquadFilter();
+    f.type = filterType || 'lowpass';
+    f.frequency.value = filterFreq;
+    o.connect(f); f.connect(g);
+  } else {
+    o.connect(g);
+  }
+  g.connect(aDest());
+  aVoice(o);
+  o.start(t); o.stop(t + dur + 0.04);
+}
+function aNoise(dur, vol, filterType, freqFrom, freqTo, q, delay, attack, soft){
+  if (!AC || !soundOn || audioVoices > 110) return;
+  var t = AC.currentTime + (delay || 0);
+  var src = AC.createBufferSource();
+  src.buffer = soft ? audioNoiseSoft : audioNoiseWhite;
+  src.loop = true;
+  src.playbackRate.value = 0.92 + Math.random()*0.16;
+  var f = AC.createBiquadFilter();
+  f.type = filterType || 'bandpass';
+  f.frequency.setValueAtTime(Math.max(30, freqFrom || 1200), t);
+  if (freqTo)
+    f.frequency.exponentialRampToValueAtTime(Math.max(30, freqTo), t + dur);
+  f.Q.value = q || 0.9;
+  var g = aGainNode(vol || 0.1, t, dur, attack);
+  src.connect(f); f.connect(g); g.connect(aDest());
+  aVoice(src);
+  src.start(t, Math.random()*0.7);
+  src.stop(t + dur + 0.04);
+}
+function aBell(freq, vol, dur, delay){
+  var partials = [[1,1],[2.76,0.42],[5.4,0.16]];
+  for (var i=0;i<partials.length;i++){
+    var fr = freq * partials[i][0] * aVar();
+    aOsc(fr, dur*(1 - i*0.16), 'sine', vol*partials[i][1],
+         fr*0.998, delay || 0, 0.002);
+  }
+}
+function aMetal(freq, vol, dur, delay){
+  var ratios = [1,1.48,2.09,2.94,4.2];
+  for (var i=0;i<ratios.length;i++){
+    var fr = freq * ratios[i] * aVar();
+    aOsc(fr, dur*(1 - i*0.11), i % 2 ? 'triangle' : 'square',
+         vol*(1 - i*0.16)*(i % 2 ? 1 : 0.62), fr*0.94, delay || 0, 0.001);
+  }
+  aNoise(Math.min(0.09, dur), vol*0.55, 'highpass',
+         Math.max(1800, freq*3), null, 0.7, delay || 0, 0.001);
+}
+function aThump(freq, vol, dur, delay){
+  aOsc(freq*aVar(), dur, 'sine', vol, Math.max(28, freq*0.48),
+       delay || 0, 0.004);
+  aNoise(Math.min(0.22, dur), vol*0.42, 'lowpass', 420, 120,
+         0.7, delay || 0, 0.002, true);
+}
+function aTicks(count, spread, freq, vol, delay, soft){
+  for (var i=0;i<count;i++){
+    var at = (delay || 0) + (count > 1 ? spread*i/(count-1) : 0) +
+             Math.random()*0.018;
+    aNoise(0.022 + Math.random()*0.032, vol*(0.65 + Math.random()*0.6),
+           'bandpass', freq*(0.75 + Math.random()*0.7), null, 7,
+           at, 0.001, soft);
+  }
+}
+function aWhisper(dur, vol, delay, rise){
+  aNoise(dur, vol, 'bandpass', rise ? 520 : 1500, rise ? 1900 : 460,
+         5.5, delay || 0, dur*0.32);
+  aNoise(dur*0.9, vol*0.55, 'bandpass', rise ? 980 : 2400,
+         rise ? 2900 : 760, 8, (delay || 0) + 0.02, dur*0.3);
+}
+function aFlame(dur, vol, delay){
+  aNoise(dur, vol, 'bandpass', 760, 2100, 0.75, delay || 0, dur*0.24);
+  aTicks(Math.max(4, Math.round(dur*22)), dur*0.82, 3100,
+         vol*0.34, (delay || 0) + 0.02);
+}
+function aPetals(dur, vol, delay){
+  aNoise(dur, vol, 'bandpass', 1450, 3600, 0.65, delay || 0, dur*0.3);
+  aNoise(dur*0.85, vol*0.45, 'highpass', 3200, null, 0.6,
+         (delay || 0) + 0.02, dur*0.28);
+}
+function aBone(vol, delay, count){
+  aTicks(count || 5, 0.16, 680, vol, delay || 0, true);
+  aOsc(96*aVar(), 0.2, 'sawtooth', vol*0.5, 61,
+       delay || 0, 0.01, 430, 'lowpass');
+}
+function aChain(vol, delay, dur){
+  var d = dur || 0.28;
+  aTicks(Math.max(5, Math.round(d*30)), d*0.9, 3500, vol, delay || 0);
+  aMetal(1560*aVar(), vol*0.32, Math.min(0.24, d), delay || 0);
+}
+function aStone(vol, delay){
+  aThump(82, vol, 0.3, delay || 0);
+  aNoise(0.2, vol*0.75, 'lowpass', 620, 180, 0.8, delay || 0, 0.002, true);
+  aTicks(6, 0.14, 950, vol*0.42, (delay || 0) + 0.01, true);
+}
+function aEarth(vol, delay){
+  aThump(58, vol, 0.78, delay || 0);
+  aNoise(0.72, vol*0.62, 'lowpass', 210, 70, 0.7, delay || 0, 0.03, true);
+  aThump(46, vol*0.62, 0.55, (delay || 0) + 0.13);
+  aTicks(7, 0.34, 520, vol*0.3, (delay || 0) + 0.04, true);
+}
+
+/* Assinatura de cada lutador: mesma família de sons, corpo e
+   brilho diferentes — dá pra reconhecer quem cortou de olho fechado. */
+var SFX_PROFILES = {
+  gnarkill:{ pitch:0.82, bell:196,  metal:523,  whoosh:620,  step:0.012 },
+  rei:     { pitch:0.58, bell:147,  metal:196,  whoosh:300,  step:0.034 },
+  yuki:    { pitch:1.28, bell:1568, metal:1760, whoosh:1250, step:0.018 },
+  momo:    { pitch:1.08, bell:1046, metal:1175, whoosh:980,  step:0.015 }
+};
+function aProfile(k){ return SFX_PROFILES[k] || SFX_PROFILES.gnarkill; }
+function aIdentity(k, vol, delay, long){
+  var d = delay || 0, v = aVar();
+  if (k === 'rei'){
+    aBone(vol*0.75, d, long ? 8 : 5);
+    aMetal(147*v, vol*0.55, long ? 0.55 : 0.32, d);
+    if (long) aEarth(vol*0.8, d + 0.03);
+  } else if (k === 'yuki'){
+    aBell(1568*v, vol, long ? 0.7 : 0.42, d);
+    aChain(vol*0.55, d + 0.015, long ? 0.34 : 0.2);
+    if (long) aFlame(0.42, vol*0.55, d + 0.02);
+  } else if (k === 'momo'){
+    aBell(1046*v, vol, long ? 0.72 : 0.44, d);
+    aBell(1568*v, vol*0.55, long ? 0.6 : 0.36, d + 0.07);
+    aPetals(long ? 0.5 : 0.3, vol*0.65, d);
+  } else {
+    aBell(196*v, vol*1.15, long ? 1.05 : 0.62, d);
+    aWhisper(long ? 0.62 : 0.36, vol*0.72, d + 0.015, false);
+    if (long){
+      aOsc(659*v, 0.55, 'sine', vol*0.42, 247, d + 0.04, 0.05);
+      aOsc(880*v, 0.48, 'sine', vol*0.3, 330, d + 0.13, 0.05);
+    }
+  }
+}
+
+function playAttackSfx(k, type, height, combo){
+  var p = aProfile(k), v = aVar();
+  var low = height === 'low';
+  var dur = k === 'rei' ? 0.31 : (k === 'momo' ? 0.23 :
+            (k === 'yuki' ? 0.19 : 0.17));
+  if (type === 'H') dur += 0.045;
+  if (low) dur += 0.025;
+  var pitch = p.pitch * v * (type === 'H' ? 0.93 : 1) * (low ? 0.76 : 1);
+  if (k === 'gnarkill' && combo >= 3) pitch *= 0.82;
+  var vol = k === 'rei' ? 0.155 : 0.115;
+  aNoise(dur, vol, 'bandpass', p.whoosh*pitch,
+         p.whoosh*pitch*(type === 'H' ? 2.45 : 3.15),
+         k === 'rei' ? 0.75 : 1.15, 0, dur*0.3, k === 'rei');
+  aNoise(dur*0.72, vol*0.34, 'highpass', 2600*pitch, null,
+         0.6, 0.012, dur*0.2);
+  if (k === 'gnarkill'){
+    aWhisper(dur + 0.05, 0.052, 0, false);
+    aMetal(392*v, 0.018, 0.2, 0.008);
+    if (combo >= 3){
+      aBell(196*v, 0.045, 0.62, 0.015);
+      aThump(74, 0.11, 0.32, 0.02);
+    }
+  } else if (k === 'rei'){
+    aMetal(98*v, 0.055, 0.38, 0.005);
+    aBone(0.045, 0, 5);
+    aThump(64, 0.14, 0.42, 0.035);
+    aTicks(5, 0.16, 560, 0.035, 0.04, true);
+  } else if (k === 'yuki'){
+    aChain(0.04, 0, dur + 0.08);
+    aBell(1568*v, 0.018, 0.3, 0.02);
+    aFlame(0.16, 0.025, 0.01);
+  } else {
+    aPetals(dur + 0.1, 0.062, 0);
+    aBell((type === 'H' ? 1318 : 1046)*v, 0.026, 0.42, 0.018);
+    if (type === 'H'){
+      aPetals(0.34, 0.055, 0.09);
+      aBell(1568*v, 0.022, 0.4, 0.11);
+      aBell(2093*v, 0.016, 0.34, 0.19);
+    }
+  }
+}
+
+function playSpecialSfx(k, stage){
+  var v = aVar(), release = stage === 'release';
+  if (!release){
+    /* Telegrafia sonora: cada poder se anuncia na preparação. */
+    if (k === 'gnarkill'){
+      aBell(196*v, 0.07, 0.95, 0);
+      aWhisper(0.58, 0.075, 0.02, true);
+      aOsc(220*v, 0.56, 'sine', 0.045, 659, 0.03, 0.12);
+      aOsc(330*v, 0.5, 'sine', 0.032, 880, 0.12, 0.12);
+      aNoise(0.56, 0.045, 'lowpass', 240, 720, 0.7, 0, 0.2, true);
+    } else if (k === 'rei'){
+      aBone(0.075, 0, 9);
+      aOsc(73*v, 0.82, 'sawtooth', 0.055, 55, 0, 0.16, 360, 'lowpass');
+      aMetal(147*v, 0.045, 0.62, 0.08);
+      aNoise(0.8, 0.075, 'lowpass', 150, 420, 0.7, 0, 0.28, true);
+      aThump(52, 0.1, 0.6, 0.32);
+    } else if (k === 'yuki'){
+      aBell(1568*v, 0.055, 0.62, 0);
+      aFlame(0.58, 0.075, 0.02);
+      aOsc(659*v, 0.54, 'sine', 0.04, 1568, 0.02, 0.1);
+      aChain(0.035, 0.05, 0.42);
+    } else {
+      aPetals(0.58, 0.075, 0);
+      aBell(784*v, 0.045, 0.62, 0);
+      aBell(1046*v, 0.045, 0.58, 0.13);
+      aBell(1318*v, 0.04, 0.54, 0.26);
+      aOsc(523*v, 0.52, 'sine', 0.032, 1046, 0.02, 0.12);
+    }
+    return;
+  }
+  if (k === 'gnarkill'){
+    playAttackSfx(k, 'H', 'mid', 3);
+    aWhisper(0.72, 0.1, 0.02, false);
+    aBell(196*v, 0.085, 1.15, 0);
+    aOsc(784*v, 0.62, 'sine', 0.055, 196, 0.02, 0.04);
+    aOsc(1046*v, 0.55, 'sine', 0.04, 262, 0.12, 0.04);
+    aThump(66, 0.15, 0.5, 0.03);
+  } else if (k === 'rei'){
+    playAttackSfx(k, 'H', 'high', 1);
+    aEarth(0.2, 0.015);
+    aMetal(110*v, 0.075, 0.72, 0);
+    aStone(0.11, 0.07);
+  } else if (k === 'yuki'){
+    aNoise(0.42, 0.13, 'bandpass', 900, 3200, 0.8, 0, 0.08);
+    aFlame(0.58, 0.11, 0);
+    aBell(1568*v, 0.06, 0.72, 0);
+    aOsc(880*v, 0.48, 'sine', 0.045, 1760, 0, 0.05);
+    aChain(0.035, 0.02, 0.3);
+  } else {
+    aPetals(0.72, 0.13, 0);
+    aNoise(0.55, 0.09, 'bandpass', 760, 2400, 0.7, 0, 0.12);
+    aBell(1046*v, 0.055, 0.78, 0);
+    aBell(1318*v, 0.045, 0.7, 0.1);
+    aBell(1760*v, 0.035, 0.62, 0.2);
+    aThump(92, 0.07, 0.36, 0.04);
+  }
+}
+
+function playImpactSfx(kind, defK, attK){
+  var pd = aProfile(defK), v = aVar();
+  if (kind === 'parry'){
+    aMetal(pd.metal*1.65*v, 0.085, 0.42, 0);
+    aBell(pd.bell*(defK === 'rei' || defK === 'gnarkill' ? 3 : 1)*v,
+          0.045, 0.55, 0.01);
+    aNoise(0.1, 0.09, 'highpass', 3400, null, 0.7, 0, 0.001);
+    if (attK === 'rei') aThump(70, 0.09, 0.3, 0.01);
+    return;
+  }
+  if (kind === 'guardBreak'){
+    aMetal(pd.metal*0.82*v, 0.09, 0.5, 0);
+    aTicks(9, 0.2, 1150, 0.075, 0, true);
+    aNoise(0.28, 0.13, 'lowpass', 900, 220, 0.8, 0, 0.002, true);
+    if (attK === 'rei') aEarth(0.18, 0.01);
+    else aThump(78, 0.14, 0.42, 0.01);
+    aIdentity(defK, 0.035, 0.04, false);
+    return;
+  }
+  if (kind === 'rock'){
+    aStone(0.14, 0);
+    aMetal(pd.metal*0.72*v, 0.035, 0.3, 0.01);
+    aIdentity(defK, 0.025, 0.03, false);
+    return;
+  }
+  /* clash: a arma de quem defendeu manda no timbre. */
+  aMetal(pd.metal*1.25*v, 0.075, 0.34, 0);
+  aNoise(0.09, 0.085, 'bandpass', 2800*pd.pitch, 1500, 1.2, 0, 0.001);
+  if (attK === 'rei') aThump(72, 0.1, 0.34, 0.005);
+  else if (attK === 'yuki') aChain(0.035, 0.01, 0.2);
+  else if (attK === 'momo') aPetals(0.22, 0.04, 0.01);
+  else if (attK === 'gnarkill') aWhisper(0.2, 0.04, 0.01, false);
+}
+
+function playWoundSfx(k, attK, zone, death, legs){
+  var v = aVar();
+  aNoise(death ? 0.34 : 0.2, death ? 0.17 : 0.13, 'lowpass',
+         760, 190, 0.8, 0, 0.002, true);
+  aThump(legs ? 62 : (death ? 68 : 92), death ? 0.2 : 0.14,
+         death ? 0.62 : 0.36, 0);
+  aNoise(0.14, 0.07, 'bandpass', zone === 'leg' ? 620 : 980,
+         340, 1, 0.01, 0.001, true);
+  if (k === 'rei') aBone(death ? 0.11 : 0.075, 0.01, death ? 12 : 7);
+  else if (k === 'yuki'){
+    aBell(1568*v, death ? 0.055 : 0.035, death ? 0.8 : 0.42, 0.01);
+    aFlame(death ? 0.5 : 0.24, 0.055, 0.01);
+    aChain(0.035, 0.02, 0.24);
+  } else if (k === 'momo'){
+    aPetals(death ? 0.62 : 0.34, 0.085, 0.01);
+    aBell(880*v, death ? 0.05 : 0.032, death ? 0.85 : 0.45, 0.02);
+  } else {
+    aWhisper(death ? 0.72 : 0.38, death ? 0.1 : 0.065, 0.01, false);
+    aBell(196*v, death ? 0.08 : 0.04, death ? 1.1 : 0.58, 0.01);
+  }
+  if (death){
+    aThump(54, 0.16, 0.58, 0.2);
+    aTicks(8, 0.28, 520, 0.045, 0.18, true);
+    if (attK === 'rei') aEarth(0.13, 0.03);
+  }
+}
+function playDropSfx(k){
+  var p = aProfile(k), v = aVar();
+  aMetal(p.metal*0.9*v, 0.065, 0.48, 0);
+  aTicks(8, 0.34, 1900*p.pitch, 0.055, 0.02);
+  aThump(82, 0.08, 0.28, 0.03);
+  aIdentity(k, 0.03, 0.05, false);
+}
+function playDirtSfx(k, blind, targetK){
+  var p = aProfile(k), v = aVar();
+  aNoise(blind ? 0.34 : 0.24, blind ? 0.13 : 0.095, 'bandpass',
+         blind ? 620 : 850, 260, 0.75, 0, 0.012, true);
+  aTicks(blind ? 12 : 9, blind ? 0.26 : 0.18, 1350, 0.045, 0.01, true);
+  if (blind){
+    aOsc(294*v, 0.34, 'triangle', 0.045, 147, 0, 0.01, 900, 'lowpass');
+    aIdentity(targetK || k, 0.035, 0.03, false);
+  } else {
+    aIdentity(k, 0.02, 0.02, false);
+  }
+}
+function playMoveSfx(action, k, extra){
+  var p = aProfile(k), v = aVar();
+  if (action === 'shunpo'){
+    if (k === 'gnarkill'){
+      aWhisper(0.34, 0.105, 0, false);
+      aNoise(0.3, 0.09, 'bandpass', 420, 1750, 1.1, 0, 0.045, true);
+      aBell(196*v, 0.032, 0.55, 0.02);
+      aOsc(392*v, 0.26, 'sine', 0.035, 98, 0, 0.02);
+    } else if (k === 'rei'){
+      aNoise(0.34, 0.13, 'lowpass', 980, 240, 0.8, 0, 0.025, true);
+      aBone(0.06, 0, 6);
+      aThump(62, 0.13, 0.42, 0.01);
+      aTicks(6, 0.2, 620, 0.04, 0.02, true);
+    } else if (k === 'yuki'){
+      aNoise(0.28, 0.1, 'bandpass', 1250, 3600, 1, 0, 0.035);
+      aFlame(0.3, 0.07, 0);
+      aBell(2093*v, 0.04, 0.42, 0.01);
+      aChain(0.035, 0.01, 0.22);
+    } else {
+      aPetals(0.38, 0.105, 0);
+      aNoise(0.3, 0.075, 'bandpass', 900, 2800, 0.8, 0, 0.04);
+      aBell(1318*v, 0.04, 0.5, 0.01);
+      aBell(1760*v, 0.028, 0.42, 0.08);
+    }
+    return;
+  }
+  if (action === 'jump'){
+    aNoise(0.18, k === 'rei' ? 0.075 : 0.055, 'bandpass',
+           520*p.pitch, 1500*p.pitch, 0.9, 0, 0.035, k === 'rei');
+    aIdentity(k, 0.018, 0.01, false);
+    return;
+  }
+  if (action === 'land'){
+    var mud = extra === 'mud';
+    aThump(k === 'rei' ? 58 : 76, k === 'rei' ? 0.15 : 0.085,
+           k === 'rei' ? 0.4 : 0.28, 0);
+    aNoise(0.16, mud ? 0.1 : 0.06, mud ? 'bandpass' : 'lowpass',
+           mud ? 760 : 520, mud ? 320 : 180, 0.8, 0, 0.002, true);
+    if (mud) aTicks(9, 0.22, 1700, 0.04, 0.01);
+    else aIdentity(k, 0.02, 0.015, false);
+    return;
+  }
+  if (action === 'step'){
+    var side = extra === '1' ? 1.06 : 0.95;
+    if (k === 'gnarkill'){
+      /* Ele levita: tecido e vento, quase sem pisada. */
+      aNoise(0.13, p.step, 'bandpass', 520*side, 980, 0.8, 0, 0.035, true);
+      aWhisper(0.12, 0.008, 0, false);
+    } else if (k === 'rei'){
+      aThump(64*side, 0.055, 0.24, 0);
+      aNoise(0.11, p.step, 'lowpass', 430, 170, 0.8, 0, 0.002, true);
+      aTicks(3, 0.07, 680, 0.026, 0.01, true);
+    } else if (k === 'yuki'){
+      aNoise(0.09, p.step, 'bandpass', 900*side, 520, 0.9, 0, 0.004, true);
+      if (Math.random() < 0.34) aOsc(2093*v, 0.28, 'sine', 0.012, 2080, 0.01, 0.002);
+      if (Math.random() < 0.25) aChain(0.014, 0.01, 0.12);
+    } else {
+      aNoise(0.1, p.step, 'bandpass', 1050*side, 620, 0.85, 0, 0.004, true);
+      aPetals(0.12, 0.018, 0);
+    }
+    return;
+  }
+  if (action === 'crouch'){
+    aNoise(0.16, k === 'rei' ? 0.07 : 0.045, 'bandpass',
+           760*p.pitch, 340*p.pitch, 0.85, 0, 0.025, true);
+    aIdentity(k, 0.016, 0.01, false);
+    return;
+  }
+  if (action === 'guard'){
+    aMetal(p.metal*1.05*v, 0.038, 0.28, 0);
+    aNoise(0.12, 0.04, 'bandpass', 900*p.pitch, 1800*p.pitch,
+           0.9, 0, 0.018);
+    aIdentity(k, 0.016, 0.015, false);
+  }
+}
+function playUiSfx(action, k, extra){
+  var v = aVar();
+  if (action === 'select'){
+    aIdentity(k, 0.052, 0, false);
+    aOsc(aProfile(k).bell*(k === 'rei' || k === 'gnarkill' ? 3 : 1)*v,
+         0.16, 'sine', 0.032, null, 0.015, 0.004);
+    return;
+  }
+  if (action === 'map'){
+    if (k === 'bambuzal'){
+      aOsc(587*v, 0.18, 'sine', 0.05, 440, 0, 0.002, 1800, 'lowpass');
+      aTicks(4, 0.12, 2100, 0.035, 0.01, true);
+      aNoise(0.28, 0.035, 'bandpass', 1500, 2600, 0.8, 0, 0.06);
+    } else if (k === 'pedras'){
+      aStone(0.075, 0);
+      aBell(523*v, 0.035, 0.5, 0.02);
+    } else if (k === 'arrozal'){
+      aNoise(0.34, 0.055, 'bandpass', 720, 1250, 0.75, 0, 0.06, true);
+      aTicks(7, 0.24, 1900, 0.032, 0.02);
+      aBell(659*v, 0.032, 0.52, 0.02);
+    } else {
+      aThump(98, 0.085, 0.34, 0);
+      aBell(494*v, 0.038, 0.55, 0.01);
+    }
+    return;
+  }
+  if (action === 'denied'){
+    var base = k === 'rei' ? 147 : (k === 'gnarkill' ? 196 :
+               (k === 'yuki' ? 392 : 330));
+    aOsc(base*v, 0.13, 'square', 0.032, base*0.78, 0, 0.003,
+         1200, 'lowpass');
+    aOsc(base*0.75*v, 0.11, 'triangle', 0.026, base*0.62, 0.07, 0.003);
+    return;
+  }
+  if (action === 'ready'){
+    var rp = aProfile(k);
+    var note = extra === 'S' ? 2 : (extra === 'H' ? 1.5 : 1.25);
+    aBell(rp.bell*(k === 'rei' || k === 'gnarkill' ? 4 : 1)*note*v,
+          extra === 'S' ? 0.04 : 0.026, 0.34, 0);
+    if (extra === 'S') aIdentity(k, 0.024, 0.015, false);
+    return;
+  }
+  /* confirm / round / result: motivo curto do personagem. */
+  if (action === 'round'){
+    aThump(82, 0.13, 0.48, 0);
+    aNoise(0.22, 0.06, 'lowpass', 520, 180, 0.8, 0, 0.004, true);
+    aIdentity(k, 0.045, 0.035, false);
+    return;
+  }
+  if (action === 'result'){
+    if (extra === 'win'){
+      aIdentity(k, 0.065, 0, true);
+      aThump(98, 0.09, 0.42, 0.02);
+    } else {
+      aBell(aProfile(k).bell*(k === 'rei' || k === 'gnarkill' ? 2 : 0.75)*v,
+            0.05, 0.8, 0);
+      aNoise(0.5, 0.045, 'lowpass', 620, 180, 0.8, 0, 0.08, true);
+    }
+    return;
+  }
+  aIdentity(k, 0.034, 0, false);
+  aOsc(aProfile(k).bell*(k === 'rei' || k === 'gnarkill' ? 3 : 1.5)*v,
+       0.14, 'sine', 0.026, null, 0.045, 0.004);
+}
+function playGongSfx(){
+  var v = aVar();
+  aThump(74, 0.17, 0.72, 0);
+  aBell(196*v, 0.085, 1.15, 0);
+  aBell(392*v, 0.045, 0.85, 0.015);
+  aNoise(0.34, 0.055, 'lowpass', 680, 220, 0.8, 0, 0.004, true);
+}
+
+/* Compatibilidade com chamadas antigas de UI/cooldown. */
 function tone(freq, dur, type, vol, slideTo){
-  if (!AC || !soundOn) return;
-  var o = AC.createOscillator(), g = AC.createGain();
-  o.type = type || 'square'; o.frequency.setValueAtTime(freq, AC.currentTime);
-  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, AC.currentTime + dur);
-  g.gain.setValueAtTime(vol || 0.12, AC.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
-  o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + dur);
+  aOsc(freq, dur, type || 'sine', vol || 0.08, slideTo, 0, 0.004);
 }
 function noiseBurst(dur, vol, freq){
-  if (!AC || !soundOn) return;
-  var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate);
-  var d = buf.getChannelData(0);
-  for (var i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
-  var src = AC.createBufferSource(); src.buffer = buf;
-  var f = AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value = freq || 1800; f.Q.value = 0.8;
-  var g = AC.createGain(); g.gain.value = vol || 0.2;
-  src.connect(f); f.connect(g); g.connect(AC.destination); src.start();
+  aNoise(dur, vol || 0.12, 'bandpass', freq || 1600, null, 0.85, 0, 0.003);
+}
+function sfxGate(name, minMs){
+  if (!minMs) return true;
+  var now = performance.now();
+  if (sfxLastAt[name] && now - sfxLastAt[name] < minMs) return false;
+  sfxLastAt[name] = now;
+  return true;
 }
 function sfx(name){
   if (!AC || !soundOn) return;
-  if (name==='whoosh'){ noiseBurst(0.14, 0.16, 900); }
-  else if (name==='whooshLow'){ noiseBurst(0.2, 0.2, 500); }
-  else if (name==='clash'){ tone(2400, 0.12, 'square', 0.1, 900); tone(3400, 0.08, 'square', 0.07, 1500); noiseBurst(0.08, 0.14, 3200); }
-  else if (name==='parry'){ tone(3100, 0.2, 'square', 0.12, 2100); tone(4200, 0.14, 'square', 0.08, 2600); noiseBurst(0.1, 0.16, 3800); }
-  else if (name==='flesh'){ noiseBurst(0.18, 0.3, 300); tone(120, 0.22, 'sine', 0.3, 55); }
-  else if (name==='dirt'){ noiseBurst(0.22, 0.14, 700); }
-  else if (name==='blind'){ noiseBurst(0.3, 0.2, 500); tone(300, 0.25, 'sawtooth', 0.06, 120); }
-  else if (name==='step'){ noiseBurst(0.05, 0.05, 400); }
-  else if (name==='shunpo'){ noiseBurst(0.22, 0.2, 1500); tone(540, 0.18, 'sine', 0.07, 1620); }
-  else if (name==='talent'){ tone(196, 0.42, 'sawtooth', 0.07, 784); tone(98, 0.5, 'sine', 0.14, 392); noiseBurst(0.34, 0.1, 2400); }
-  else if (name==='foxfire'){ tone(660, 0.5, 'sine', 0.09, 1320); tone(990, 0.42, 'triangle', 0.06, 1760); noiseBurst(0.3, 0.06, 3200); }
-  else if (name==='wave'){ tone(82, 0.7, 'sawtooth', 0.12, 196); tone(164, 0.55, 'sine', 0.16, 392); noiseBurst(0.45, 0.12, 700); }
-  else if (name==='petalwall'){ tone(523, 0.45, 'sine', 0.07, 1046); tone(784, 0.4, 'triangle', 0.05, 1318); noiseBurst(0.4, 0.08, 1900); }
-  else if (name==='chain'){ noiseBurst(0.26, 0.13, 2900); tone(1180, 0.22, 'triangle', 0.05, 620); }
-  else if (name==='boom'){ tone(72, 0.34, 'sine', 0.24, 40); noiseBurst(0.26, 0.16, 320); }
-  else if (name==='petal'){ noiseBurst(0.3, 0.1, 1700); tone(880, 0.2, 'sine', 0.04, 1320); }
-  else if (name==='gong'){ tone(196, 0.9, 'sine', 0.25, 190); tone(392, 0.7, 'sine', 0.12, 388); }
+  try {
+    var parts = String(name || '').split(':');
+    var action = parts[0], k = parts[1] || 'gnarkill';
+    var extra = parts[2] || '', extra2 = parts[3] || '';
+    if (action === 'attack')
+      playAttackSfx(k, extra || 'V', extra2 || 'mid', parseInt(parts[4], 10) || 1);
+    else if (action === 'special') playSpecialSfx(k, extra || 'windup');
+    else if (action === 'clash' || action === 'parry' ||
+             action === 'guardBreak' || action === 'rock')
+      playImpactSfx(action, k, extra);
+    else if (action === 'wound') playWoundSfx(k, extra, extra2, false, false);
+    else if (action === 'death')
+      playWoundSfx(k, extra, extra2, true, extra2 === 'legs');
+    else if (action === 'drop') playDropSfx(k);
+    else if (action === 'dirt') playDirtSfx(k, false, k);
+    else if (action === 'blind') playDirtSfx(extra || k, true, k);
+    else if (action === 'chain'){
+      playAttackSfx('yuki', 'H', extra || 'mid', 1);
+      aChain(0.055, 0.015, 0.42);
+    }
+    else if (action === 'chainCatch'){
+      aChain(0.04, 0, 0.18);
+      aBell(1568*aVar(), 0.028, 0.38, 0.015);
+    }
+    else if (action === 'shunpo' || action === 'jump' ||
+             action === 'land' || action === 'step' ||
+             action === 'crouch' || action === 'guard'){
+      var gate = action === 'step' ? 150 :
+                 (action === 'crouch' || action === 'guard' ? 180 : 0);
+      if (sfxGate(name, gate)) playMoveSfx(action, k, extra);
+    }
+    else if (action === 'select' || action === 'confirm' ||
+             action === 'denied' || action === 'ready' ||
+             action === 'map' || action === 'round' || action === 'result'){
+      if (sfxGate(name, action === 'denied' ? 90 : 0))
+        playUiSfx(action, k, extra);
+    }
+    else if (action === 'gong') playGongSfx();
+    else if (action === 'earth' || action === 'boom') aEarth(0.17, 0);
+    /* Nomes legados continuam funcionando. */
+    else if (action === 'whoosh') playAttackSfx('gnarkill', 'V', 'mid', 1);
+    else if (action === 'whooshLow') playAttackSfx('rei', 'V', 'mid', 1);
+    else if (action === 'talent') playSpecialSfx('gnarkill', 'windup');
+    else if (action === 'foxfire') playSpecialSfx('yuki', 'windup');
+    else if (action === 'wave') playSpecialSfx('rei', 'windup');
+    else if (action === 'petalwall') playSpecialSfx('momo', 'windup');
+    else if (action === 'petal') playAttackSfx('momo', 'H', 'mid', 1);
+    else if (action === 'flesh') playWoundSfx('gnarkill', '', 'torso', false, false);
+  } catch(e){ /* áudio nunca derruba a luta */ }
 }
+/* Sons locais (lobby, cooldown, confirmação) não entram no fluxo
+   de eventos do anfitrião: cada aparelho ouve só os seus. */
+var sfxImpl = sfx;
+function localSfx(name){ return sfxImpl(name); }
 </script>
 
 <script>
@@ -2839,7 +3419,7 @@ function startAttack(f, type, fromCombo, low){
     ? Math.min(f._atkCompMs, 50) : 0;
   f._atkCompMs = 0;
   f.atkType = type; f.atkSpecial = isSpecialAtk(f, type); f.atkThrows = isThrowAtk(f, type); f.fxAcc = 0; f.chargeRingT = 0; f.atkHitDone = false;
-  if (f.atkSpecial) sfx(specialOf(f).sfx); /* o poder se anuncia já na preparação: som próprio = telegrafia */
+  if (f.atkSpecial) sfx('special:' + f.charId + ':windup'); /* o poder se anuncia já na preparação: som próprio = telegrafia */
   f.atkWhoosh = false; f.atkWhiffFx = false;
   f.atkKey = spec.key; f.atkHeight = spec.height; f.atkZone = spec.zone; f.atkLow = spec.low;
   f.atkMove = mv; f.atkStep = 0;
@@ -2860,8 +3440,8 @@ function startAttack(f, type, fromCombo, low){
 function knock(f, dx, dz, power){ f.kx += dx * power; f.kz += dz * power; }
 /* Especial/projétil barrado pela pedra: impacto legível no ponto
    do bloqueio — faísca de pedra, cor do poder e poeira */
-function rockImpactFx(x, y, z, color, color2){
-  sfx('clash');
+function rockImpactFx(x, y, z, color, color2, ownerChar){
+  sfx('rock:' + (ownerChar || 'rei'));
   sparks(x, y, z, '#b8b2a2', 16, 2.6, { size:0.18, life:520, color2:color });
   sparks(x, y, z, color, 10, 2.0, { size:0.2, life:480, color2:color2 || '#e8dcc8' });
   if (typeof impactBurst === 'function') impactBurst(x, y, z, color, 0.85);
@@ -2914,7 +3494,7 @@ function killFighter(f, how){
   f.combo = 0; f.bufferedAtk = null;
   f.state = 'dead'; f.deadT = 0; f.fallen = false;
   slowmoTarget = 0.18; slowmoT = 720; shake = 10; flashRed = 0.5;
-  sfx('flesh'); soulPuff(f.x, 0.95, f.z, 1.55);
+  sfx('death:' + f.charId + ':' + foe(f).charId); soulPuff(f.x, 0.95, f.z, 1.55);
   sparks(f.x, 1.0, f.z, '#c04a34', 30, 3.4, { size:0.22, life:650 });
   if (typeof impactBurst === 'function') impactBurst(f.x, 1.0, f.z, '#93331f', 1.35);
   if (typeof dustPuff === 'function') dustPuff(f.x, 0.18, f.z, '#b98a6a', 14, 1.7);
@@ -2934,7 +3514,7 @@ function resolveHit(att, def){
     if (!att.atkWhiffFx){
       att.atkWhiffFx = true;
       rockImpactFx(meleeRock.x, ZONE_H[strikeZone(att, att.atkType)] || 0.95,
-                   meleeRock.z, att.char.accent, '#e8dcc8');
+                   meleeRock.z, att.char.accent, '#e8dcc8', att.charId);
     }
     return false;
   }
@@ -2976,7 +3556,7 @@ function resolveHit(att, def){
     if (!def.isPlayer && def.ai && def.ai.parryArm){ isParry = true; def.ai.parryArm = false; }
     if (isParry){
       hitstop(); att.combo = 0; att.bufferedAtk = null;
-      sfx('parry'); sparks(def.x, hy, def.z, '#ffe9a8', 24, 3.4, { size:0.2, life:560 });
+      sfx('parry:' + def.charId + ':' + att.charId); sparks(def.x, hy, def.z, '#ffe9a8', 24, 3.4, { size:0.2, life:560 });
       if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffd166', 0.95, -pd.x, -pd.z);
       shake = Math.max(shake, 4);
       /* Cambaleio do aparo acompanha a preparação longa: dá tempo de
@@ -2989,7 +3569,7 @@ function resolveHit(att, def){
     }
     if (w.heavy){
       hitstop(); def.combo = 0; def.bufferedAtk = null;
-      sfx('clash'); sparks(def.x, hy, def.z, '#ffc48f', 26, 3.2, { size:0.21, life:600 });
+      sfx('guardBreak:' + def.charId + ':' + att.charId); sparks(def.x, hy, def.z, '#ffc48f', 26, 3.2, { size:0.21, life:600 });
       if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffb84d', 1.15, pd.x, pd.z);
       shake = Math.max(shake, 8);
       def.state = 'stagger'; def.stateT = 0;
@@ -3000,7 +3580,7 @@ function resolveHit(att, def){
       return true;
     }
     hitstop();
-    sfx('clash'); sparks(def.x, hy, def.z, '#bfe8ff', 16, 2.5, { size:0.18 });
+    sfx('clash:' + def.charId + ':' + att.charId); sparks(def.x, hy, def.z, '#bfe8ff', 16, 2.5, { size:0.18 });
     if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#a8d8ff', 0.72, pd.x, pd.z);
     if (att.atkSpecial){
       /* Colheita na guarda: não quebra (isso é do Rei), mas joga o rival
@@ -3038,12 +3618,11 @@ function resolveHit(att, def){
   }
   if (zone === 'head' || zone === 'torso'){
     knock(def, pd.x, pd.z, att.charId === 'rei' ? 4.2 : 2.2); /* super forte: o corpo voa */
-    if (att.charId === 'rei') sfx('boom');
     killFighter(def, zone === 'head' ? 'Golpe fatal na cabeça' : 'Golpe fatal no tronco');
     return true;
   }
   hitstop(); def.combo = 0; def.bufferedAtk = null;
-  sfx('flesh'); shake = Math.max(shake, att.charId === 'rei' ? 7 : 5);
+  sfx('wound:' + def.charId + ':' + att.charId + ':' + zone); shake = Math.max(shake, att.charId === 'rei' ? 7 : 5);
   def.hitFlash = 160;
   sparks(def.x, hy, def.z, '#c04a34', 12, 2.2);
   /* Rei super forte NÃO PARA: ferido no braço/perna no meio do próprio
@@ -3052,7 +3631,7 @@ function resolveHit(att, def){
   if (zone === 'arm'){
     if (def.dropped){ killFighter(def, 'Desarmado, não pôde se defender'); return true; }
     if (def.armCrip){
-      def.dropped = true; armored = false;
+      def.dropped = true; armored = false; sfx('drop:' + def.charId);
       banner = { title:'ARMA NO CHÃO!', sub:(def.isPlayer?'Seu braço cedeu — a arma caiu!':def.name + ' perdeu a arma!'), t:0, dur:1100 };
     } else {
       def.armCrip = true;
@@ -3061,7 +3640,7 @@ function resolveHit(att, def){
   } else { /* leg */
     if (def.legCrip){
       def.state = 'dead'; def.deadT = 0; def.fallen = true; slowmo = 0.3;
-      sfx('flesh'); setTimeout(function(){ slowmo = 1; }, 500);
+      sfx('death:' + def.charId + ':' + att.charId + ':legs'); setTimeout(function(){ slowmo = 1; }, 500);
       endRound(att, 'Duas pernas feridas — não consegue mais ficar de pé');
       return true;
     }
@@ -3092,7 +3671,7 @@ var CHAIN_SPEED = 9.8, CHAIN_RANGE = 6.4; /* v42: corrente com peso, entre v40 e
 function spawnChainProjectile(f){
   var zone = strikeZone(f, 'H');
   var heights = { torso:1.08, arm:0.98, leg:0.38, head:1.38 };
-  sfx('chain');
+  sfx('chain:yuki:' + f.atkHeight);
   projectiles.push({
     kind:'chain', owner:f, height:f.atkHeight, zone:zone,
     x:f.x + f.atkDirX*0.55, z:f.z + f.atkDirZ*0.55, y:heights[zone] + f.airY,
@@ -3113,14 +3692,14 @@ function resolveChainHit(p, def){
     var isParry = (simTime - def.guardPressT) <= PARRY_WINDOW + (def._parryBonusMs || 0);
     if (!def.isPlayer && def.ai && def.ai.parryArm){ isParry = true; def.ai.parryArm = false; }
     if (isParry){
-      hitstop(); sfx('parry');
+      hitstop(); sfx('parry:' + def.charId + ':yuki');
       sparks(def.x, hy, def.z, '#ffe9a8', 22, 3.2, { size:0.2, life:560 });
       if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffd166', 0.9, -pd.x, -pd.z);
       banner = { title:'APARO!', sub:'A corrente foi desviada!', t:0, dur:800 };
       return;
     }
     /* A corrente enrola na defesa e puxa o rival pra perto da Yuki */
-    hitstop(); sfx('clash');
+    hitstop(); sfx('clash:' + def.charId + ':yuki');
     sparks(def.x, hy, def.z, '#5fd3ba', 16, 2.4, { color2:'#b8f1e4' });
     if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#5fd3ba', 0.8, -pd.x, -pd.z);
     knock(def, -pd.x, -pd.z, 2.9); knock(att, pd.x, pd.z, 0.4);
@@ -3135,13 +3714,13 @@ function resolveChainHit(p, def){
     return;
   }
   hitstop(); def.combo = 0; def.bufferedAtk = null;
-  sfx('flesh'); shake = Math.max(shake, 5);
+  sfx('wound:' + def.charId + ':yuki:' + zone); shake = Math.max(shake, 5);
   def.hitFlash = 160;
   var armored = def.charId === 'rei' && def.state === 'atk';
   if (zone === 'arm'){
     if (def.dropped){ killFighter(def, 'Desarmado, não pôde se defender'); return; }
     if (def.armCrip){
-      def.dropped = true; armored = false;
+      def.dropped = true; armored = false; sfx('drop:' + def.charId);
       banner = { title:'ARMA NO CHÃO!', sub:(def.isPlayer?'Seu braço cedeu — a arma caiu!':def.name + ' perdeu a arma!'), t:0, dur:1100 };
     } else {
       def.armCrip = true;
@@ -3150,7 +3729,7 @@ function resolveChainHit(p, def){
   } else {
     if (def.legCrip){
       def.state = 'dead'; def.deadT = 0; def.fallen = true; slowmo = 0.3;
-      sfx('flesh'); setTimeout(function(){ slowmo = 1; }, 500);
+      sfx('death:' + def.charId + ':' + att.charId + ':legs'); setTimeout(function(){ slowmo = 1; }, 500);
       endRound(att, 'Duas pernas feridas — não consegue mais ficar de pé');
       return;
     }
@@ -3202,7 +3781,7 @@ function resolveSpecialHit(p, def){
     if (isParry){
       /* Aparo perfeito: a onda parte, a chama apaga, as pétalas caem —
          e quem conjurou fica aberto um instante */
-      hitstop(); sfx('parry');
+      hitstop(); sfx('parry:' + def.charId + ':' + att.charId);
       sparks(def.x, hy, def.z, '#ffe9a8', 26, 3.4, { size:0.21, life:600, color2:sp.color });
       if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffd166', 1.05, -pd.x, -pd.z);
       if (att.state === 'atk' || att.state === 'idle'){
@@ -3217,7 +3796,7 @@ function resolveSpecialHit(p, def){
     }
     /* Defender segura, mas cada poder cobra seu preço */
     hitstop(); def.combo = 0; def.bufferedAtk = null;
-    sfx('clash');
+    sfx((p.kind === 'wave' ? 'guardBreak:' : 'clash:') + def.charId + ':' + att.charId);
     sparks(def.x, hy, def.z, sp.color, 22, 2.9, { size:0.21, life:600, color2:sp.color2 });
     if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, sp.color, 1.0, pd.x, pd.z);
     shake = Math.max(shake, p.kind === 'wave' ? 8 : 5);
@@ -3245,19 +3824,18 @@ function resolveSpecialHit(p, def){
   shake = Math.max(shake, 6);
   if (zone === 'head' || zone === 'torso'){
     knock(def, pd.x, pd.z, p.kind === 'wave' ? 4.2 : 2.6);
-    if (p.kind === 'wave') sfx('boom');
     killFighter(def, p.kind === 'wave' ? 'A onda do Horizonte cortou ' + (zone === 'head' ? 'a cabeça' : 'o tronco')
       : p.kind === 'foxfire' ? 'A chama azul acertou ' + (zone === 'head' ? 'a cabeça' : 'o tronco')
       : 'A parede de pétalas acertou ' + (zone === 'head' ? 'a cabeça' : 'o tronco'));
     return;
   }
   hitstop(); def.combo = 0; def.bufferedAtk = null;
-  sfx('flesh'); def.hitFlash = 160;
+  sfx('wound:' + def.charId + ':' + att.charId + ':' + zone); def.hitFlash = 160;
   var armored = def.charId === 'rei' && def.state === 'atk';
   if (zone === 'arm'){
     if (def.dropped){ killFighter(def, 'Desarmado, não pôde se defender'); return; }
     if (def.armCrip){
-      def.dropped = true; armored = false;
+      def.dropped = true; armored = false; sfx('drop:' + def.charId);
       banner = { title:'ARMA NO CHÃO!', sub:(def.isPlayer?'Seu braço cedeu — a arma caiu!':def.name + ' perdeu a arma!'), t:0, dur:1100 };
     } else {
       def.armCrip = true;
@@ -3266,7 +3844,7 @@ function resolveSpecialHit(p, def){
   } else {
     if (def.legCrip){
       def.state = 'dead'; def.deadT = 0; def.fallen = true; slowmo = 0.3;
-      sfx('flesh'); setTimeout(function(){ slowmo = 1; }, 500);
+      sfx('death:' + def.charId + ':' + att.charId + ':legs'); setTimeout(function(){ slowmo = 1; }, 500);
       endRound(att, 'Duas pernas feridas — não consegue mais ficar de pé');
       return;
     }
@@ -3288,7 +3866,7 @@ function throwDirt(f){
   if (f.dirt <= 0) return;
   f.dashT = 0;
   f.dirt--; f.state = 'thrown'; f.stateT = 0;
-  sfx('dirt');
+  sfx('dirt:' + f.charId);
   var d = dirTo(f, foe(f));
   projectiles.push({ x:f.x + d.x*0.55, z:f.z + d.z*0.55, y:1.32, vx:d.x*6.6, vz:d.z*6.6, vy:2.1, owner:f, t:0, mesh:null });
   syncHUD(true);
@@ -3304,7 +3882,7 @@ function updateProjectiles(dt){
       /* v58: onda/chama/parede morre na pedra — cobertura funciona */
       var sRock = segmentRockHit(spx0, spz0, p.x, p.z, (p.radius || 0.7) * 0.45);
       if (sRock){
-        rockImpactFx(sRock.x, p.y, sRock.z, ssp.color, ssp.color2);
+        rockImpactFx(sRock.x, p.y, sRock.z, ssp.color, ssp.color2, p.owner.charId);
         removeDirtMesh(p); projectiles.splice(i,1);
         continue;
       }
@@ -3346,7 +3924,7 @@ function updateProjectiles(dt){
         /* v58: a foice da corrente bate na pedra e volta pra mão */
         var cRock = segmentRockHit(cpx0, cpz0, p.x, p.z, 0.16);
         if (cRock){
-          rockImpactFx(cRock.x, p.y, cRock.z, '#5fd3ba', '#b8f1e4');
+          rockImpactFx(cRock.x, p.y, cRock.z, '#5fd3ba', '#b8f1e4', 'yuki');
           p.phase = 'return';
         } else if (!dodged && Math.sqrt(cdx*cdx + cdz*cdz) < 0.62){
           resolveChainHit(p, tgt);
@@ -3360,6 +3938,7 @@ function updateProjectiles(dt){
         var rl = Math.sqrt(rx*rx + rz*rz + ry*ry) || 1;
         var rsp = 11.8 * dt/1000;
         if (rl < Math.max(0.55, rsp)){
+          sfx('chainCatch:yuki');
           removeDirtMesh(p); projectiles.splice(i,1);
           continue;
         }
@@ -3374,7 +3953,7 @@ function updateProjectiles(dt){
     var dRock = segmentRockHit(dpx0, dpz0, p.x, p.z, 0.05);
     if (dRock && p.y < dRock.rock.h){
       sparks(dRock.x, p.y, dRock.z, '#8a6b42', 10, 1.1, { color2:'#c99a63' });
-      sfx('clash');
+      sfx('rock:' + p.owner.charId);
       removeDirtMesh(p); projectiles.splice(i,1);
       continue;
     }
@@ -3383,10 +3962,10 @@ function updateProjectiles(dt){
     if (target.dashT <= 0 && Math.sqrt(dx*dx + dz*dz) < 0.62 && p.y > 0.7 && p.y < 1.9){
       removeDirtMesh(p); projectiles.splice(i,1);
       if (!target.guardHeld && target.state !== 'dead'){
-        target.blindT = 2600; sfx('blind');
+        target.blindT = 2600; sfx('blind:' + target.charId + ':' + p.owner.charId);
         sparks(target.x, 1.36, target.z, '#c99a63', 10, 1.3);
         banner = { title:'TERRA NOS OLHOS!', sub: target.isPlayer ? 'Você está cego por alguns segundos!' : target.name + ' está cego!', t:0, dur:1000 };
-      } else { sfx('clash'); }
+      } else { sfx('clash:' + target.charId + ':' + p.owner.charId); }
       continue;
     }
     if (p.y <= 0.04 || p.t > 1600){ sparks(p.x, 0.12, p.z, '#8a6b42', 5, 0.7); removeDirtMesh(p); projectiles.splice(i,1); }
@@ -3653,7 +4232,7 @@ function startDash(f, inp){
   f.vx = f.dashVX * 15; f.vz = f.dashVZ * 15; /* arranque imediato */
   if (f.airborne) f.vy = Math.max(f.vy, 0.6);
   bufUse(f, 'dash');
-  sfx('shunpo');
+  sfx('shunpo:' + f.charId);
   if (f.isPlayer) shunpoFx = 1;
   if (typeof spawnShunpoLines === 'function') spawnShunpoLines(f, 'out'); /* riscos pretos na origem, na direção do passo */
 }
@@ -3673,6 +4252,22 @@ function integrate(f, dt){
      velocidade (passos largos, corpo inclinando, tecido atrasando
      atrás) — sensação de avanço sem pressa, não de pressa. */
   if (!f.airborne && f.state !== 'atk') f.walkPhase += dt * spd * 0.00215;
+  /* v59: passada por distância, bem baixinha — Rei carimba, Gnarkill
+     levita (tecido), Yuki tilinta às vezes, Momo roça pétalas. */
+  if (phase === 'fight' && !f.airborne && f.dashT <= 0 &&
+      (f.state === 'idle' || f.state === 'guard') && spd > 0.85){
+    f.stepAcc = (f.stepAcc || 0) + spd * dt/1000;
+    var stepLen = f.charId === 'rei' ? 0.82 :
+                  (f.charId === 'gnarkill' ? 1.05 :
+                  (f.charId === 'yuki' ? 0.74 : 0.7));
+    if (f.stepAcc >= stepLen){
+      f.stepAcc = 0;
+      f.stepSide = f.stepSide === 1 ? 0 : 1;
+      sfx('step:' + f.charId + ':' + f.stepSide);
+    }
+  } else if (spd <= 0.35) {
+    f.stepAcc = Math.min(f.stepAcc || 0, 0.34);
+  }
   f.moveAmt += (Math.min(1, spd/3.15) - f.moveAmt) * (1 - Math.exp(-6.5 * dt/1000));
 }
 function dampVel(f, desX, desZ, rate, dt){
@@ -3698,9 +4293,9 @@ function updateFighter(f, inp, dt){
     }
   }
   if (f.dashBufT && simTime > f.dashBufT) f.dashBufT = 0;
-  if (f.cdV > 0){ f.cdV -= dt; if (f.cdV <= 0 && f.isPlayer && phase === 'fight') tone(880, 0.06, 'sine', 0.035); }
-  if (f.cdH > 0){ f.cdH -= dt; if (f.cdH <= 0 && f.isPlayer && phase === 'fight') tone(990, 0.06, 'sine', 0.035); }
-  if (f.cdS > 0){ f.cdS -= dt; if (f.cdS <= 0 && f.isPlayer && phase === 'fight'){ tone(1320, 0.09, 'sine', 0.045); tone(1760, 0.12, 'sine', 0.035); } }
+  if (f.cdV > 0){ f.cdV -= dt; if (f.cdV <= 0 && f.isPlayer && phase === 'fight') localSfx('ready:' + f.charId + ':V'); }
+  if (f.cdH > 0){ f.cdH -= dt; if (f.cdH <= 0 && f.isPlayer && phase === 'fight') localSfx('ready:' + f.charId + ':H'); }
+  if (f.cdS > 0){ f.cdS -= dt; if (f.cdS <= 0 && f.isPlayer && phase === 'fight') localSfx('ready:' + f.charId + ':S'); }
   if (f.bufferT > 0){ f.bufferT -= dt; if (f.bufferT <= 0) f.bufferedAtk = null; }
   if (f.blindT > 0) f.blindT -= dt;
   if (f.hitFlash > 0) f.hitFlash -= dt;
@@ -3728,13 +4323,14 @@ function updateFighter(f, inp, dt){
     if (f.airY <= 0){
       f.airY = 0; f.airborne = false; f.vy = 0; f.landT = 190;
       if (typeof sparks === 'function') sparks(f.x, 0.06, f.z, '#ffd9e8', 4, 0.6);
-      if (fighterInMud(f)){ /* pouso na água rasa espirra */
+      var mudLand = fighterInMud(f);
+      if (mudLand){ /* pouso na água rasa espirra */
         sparks(f.x, 0.1, f.z, '#8fb8a8', 12, 1.5,
           { size:0.17, life:520, grav:0.7, color2:'#6b7a52' });
         if (typeof spawnRing === 'function')
           spawnRing(f.x, 0.04, f.z, '#bfe0d2', 1.15, 520, 0.5, 'ground');
       }
-      sfx('step');
+      sfx('land:' + f.charId + (mudLand ? ':mud' : ''));
     }
   }
 
@@ -3822,26 +4418,26 @@ function updateFighter(f, inp, dt){
         f.atkHitDone = true;
       } else if (f.atkType === 'S' && specialOf(f).kind !== 'souls'){
         /* Poder em projétil: sai em linha reta na altura própria dele */
-        sfx(f.charId === 'rei' ? 'whooshLow' : 'whoosh');
+        sfx('special:' + f.charId + ':release');
         if (typeof spawnSlashArc === 'function') spawnSlashArc(f);
         spawnSpecialProjectile(f);
         f.atkHitDone = true;
         shake = Math.max(shake, f.charId === 'rei' ? 4.2 : 2.6);
         if (f.charId === 'rei'){
-          sfx('boom');
           if (typeof dustPuff === 'function')
             dustPuff(f.x + f.atkDirX*1.0, 0.16, f.z + f.atkDirZ*1.0, '#e8dcc8', 16, 1.9);
         }
       } else {
-        sfx(f.weapon.heavy || f.atkSpecial ? 'whooshLow' : 'whoosh');
+        sfx(f.atkSpecial ? 'special:' + f.charId + ':release'
+                         : 'attack:' + f.charId + ':' + f.atkType + ':' + f.atkHeight + ':' + f.combo);
         if (typeof spawnSlashArc === 'function') spawnSlashArc(f);
         if (f.atkSpecial){
           shake = Math.max(shake, 4.0);
           if (typeof talentReleaseFx === 'function') talentReleaseFx(f);
         }
         if (f.charId === 'rei'){
-          /* Super forte: cada golpe do Rei racha o chão e levanta poeira */
-          sfx('boom');
+          /* Super forte: cada golpe do Rei racha o chão e levanta poeira
+             (o estrondo já mora na receita do ataque dele) */
           shake = Math.max(shake, 2.6);
           if (typeof spawnRing === 'function')
             spawnRing(f.x + f.atkDirX*0.9, 0.05, f.z + f.atkDirZ*0.9, '#ffc94d', 2.1, 520, 0.5, 'ground');
@@ -3850,8 +4446,7 @@ function updateFighter(f, inp, dt){
         }
         if (f.charId === 'momo' && f.atkType === 'H'){
           /* Controle de espaço: o redemoinho de pétalas empurra quem
-             está perto, mesmo sem a lâmina conectar */
-          sfx('petal');
+             está perto, mesmo sem a lâmina conectar (som no ataque) */
           var petalY = [0.42, 1.0, 1.42][heightIdx(f)];
           sparks(f.x, petalY, f.z, '#ff9ebb', 22, 2.6,
             { size:0.2, life:620, grav:0.12, swirl:2.6, centerX:f.x, centerZ:f.z, color2:'#ffd9e8' });
@@ -3879,6 +4474,7 @@ function updateFighter(f, inp, dt){
     if (inp.guard && !f.dropped && f.stateT >= recStart + tm.rec * 0.3){
       f.state = 'guard'; f.stateT = 0; f.combo = 0; f.bufferedAtk = null;
       f.guardHeld = true; f.guardPressT = simTime;
+      sfx('guard:' + f.charId);
       return;
     }
     /* Shunpo cancela a recuperação, mas só depois do zanshin segurado —
@@ -3900,8 +4496,13 @@ function updateFighter(f, inp, dt){
   }
 
   /* Estado livre: idle / guard */
+  var wasCrouch = f.crouch;
   f.crouch = !!inp.crouch && !f.airborne;
-  if (inp.guard && !f.dropped && !f.crouch){ f.guardHeld = true; f.state = 'guard'; if (!wasGuard) f.guardPressT = simTime; }
+  if (f.crouch && !wasCrouch && phase === 'fight') sfx('crouch:' + f.charId);
+  if (inp.guard && !f.dropped && !f.crouch){
+    f.guardHeld = true; f.state = 'guard';
+    if (!wasGuard){ f.guardPressT = simTime; if (phase === 'fight') sfx('guard:' + f.charId); }
+  }
   else if (f.state === 'guard') f.state = 'idle';
 
   if ((inp.dash || bufHas(f,'dash')) && f.dashCd <= 0 && !f.legCrip){
@@ -3909,6 +4510,7 @@ function updateFighter(f, inp, dt){
   }
   if ((inp.jump || bufHas(f,'jump')) && !f.airborne && !f.legCrip && !f.crouch){
     f.airborne = true; f.vy = 7.2; f.airY = 0.02; bufUse(f,'jump');
+    sfx('jump:' + f.charId);
   }
 
   if (!f.guardHeld && phase === 'fight'){
@@ -9982,7 +10584,7 @@ function cdDenied(type){
     void btn.offsetWidth;
     btn.classList.add('denied');
   }
-  tone(180, 0.07, 'square', 0.05, 140);
+  if (typeof localSfx === 'function') localSfx('denied:' + selChar + ':' + type);
 }
 
 /* ---------------- Modo vertical em tela inteira ----------------
@@ -10043,7 +10645,13 @@ window.addEventListener('focus', function(){ if (!document.hidden && autoPaused)
 
 /* ---------------- UI ---------------- */
 function togglePause(){
-  if (window.Net && Net.active){ Net.statusFlash('Sem pausa no online — o duelo segue nos dois aparelhos.'); return; }
+  ensureAudio();
+  if (window.Net && Net.active){
+    Net.statusFlash('Sem pausa no online — o duelo segue nos dois aparelhos.');
+    localSfx('denied:' + selChar);
+    return;
+  }
+  localSfx('confirm:' + selChar + ':pause');
   autoPaused = false; /* pausa manual: só o jogador retoma */
   if (phase === 'fight' || phase === 'intro'){ prevPhase = phase; phase = 'paused'; }
   else if (phase === 'paused'){ phase = prevPhase; lastTs = 0; if (typeof kickFrameLoop === 'function') kickFrameLoop(); }
@@ -10068,7 +10676,7 @@ document.getElementById('weaponCards').addEventListener('click', function(ev){
     rebuildFighterMesh(E, oldE);
     syncHUD(true);
   }
-  ensureAudio(); tone(720, 0.07, 'sine', 0.05, 980);
+  ensureAudio(); localSfx('select:' + selChar);
 });
 document.getElementById('mapCards').addEventListener('click', function(ev){
   var card = ev.target.closest('.map-card'); if (!card) return;
@@ -10077,14 +10685,13 @@ document.getElementById('mapCards').addEventListener('click', function(ev){
   selMap = key;
   setActiveMap(key); /* a vitrine do lobby já mostra o mapa escolhido */
   syncMapCards();
-  ensureAudio();
-  var mt = MAP_TONES[key] || MAP_TONES.arena;
-  tone(mt[0], 0.08, 'sine', 0.05, mt[1]);
+  ensureAudio(); localSfx('map:' + key);
 });
 document.getElementById('diffSeg').addEventListener('click', function(ev){
   var b = ev.target.closest('button'); if (!b) return;
   selDiff = b.getAttribute('data-diff');
   document.querySelectorAll('#diffSeg button').forEach(function(x){ x.classList.toggle('sel', x === b); });
+  ensureAudio(); localSfx('confirm:' + selChar + ':' + selDiff);
 });
 /* A partida começa e o modo vertical entra no mesmo toque: é só
    layout da página, sem transição de navegador pra travar o duelo */
@@ -10113,14 +10720,23 @@ function beginMatch(){
   try { enterImmersive(); } catch(e){ /* segue no layout da página */ }
 }
 document.getElementById('btnStart').addEventListener('click', function(){
-  if (window.Net && Net.active){ Net.statusFlash('No online, a luta começa quando os dois marcarem pronto.'); return; }
+  ensureAudio();
+  if (window.Net && Net.active){
+    Net.statusFlash('No online, a luta começa quando os dois marcarem pronto.');
+    localSfx('denied:' + selChar);
+    return;
+  }
+  localSfx('confirm:' + selChar + ':start');
   beginMatch();
 });
 document.getElementById('btnRematch').addEventListener('click', function(){
+  ensureAudio();
   if (window.Net && Net.active){ Net.rematch(); return; }
+  localSfx('confirm:' + selChar + ':rematch');
   beginMatch();
 });
 document.getElementById('btnChange').addEventListener('click', function(){
+  ensureAudio(); localSfx('confirm:' + selChar + ':lobby');
   if (window.Net && Net.active){ Net.toLobby(); return; }
   exitImmersive();
   joyReset();
@@ -10132,6 +10748,7 @@ document.getElementById('btnChange').addEventListener('click', function(){
 document.getElementById('btnSound').addEventListener('click', function(){
   ensureAudio(); soundOn = !soundOn;
   this.classList.toggle('muted', !soundOn);
+  if (soundOn) localSfx('confirm:' + selChar + ':sound');
 });
 document.getElementById('btnPause').addEventListener('click', function(){ togglePause(); });
 document.getElementById('gl').addEventListener('pointerdown', function(){ ensureAudio(); });
@@ -11196,7 +11813,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 1000, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v58 · 16/12/2026'; /* v58: Jardim de Pedras + Arrozal Inundado */
+  var BUILD_ID = 'v59 · 16/12/2026'; /* v59: identidades sonoras por personagem (WebAudio) */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -12654,7 +13271,7 @@ window.Net = (function(){
     if (Net.inMatch) return;
     if (Net.peerChar && key === Net.peerChar){
       Net.statusFlash(charName(key) + ' já é do rival — personagem e arma não repetem. Escolhe outro!');
-      tone(220, 0.09, 'square', 0.05, 160);
+      localSfx('denied:' + key);
       return;
     }
     selChar = key;
@@ -12664,7 +13281,7 @@ window.Net = (function(){
     if (Net.peerChar) enemyChar = Net.peerChar;
     syncLobbyPreview();
     refreshLobbyUI();
-    tone(720, 0.07, 'sine', 0.05, 980);
+    localSfx('select:' + selChar);
   };
   function syncLobbyPreview(){
     if (Net.inMatch || phase !== 'attract') { if (typeof updateMatchupUI === 'function') updateMatchupUI(); return; }
@@ -12688,15 +13305,14 @@ window.Net = (function(){
     if (Net.role === 'guest'){
       Net.statusFlash('Quem escolhe o mapa é o anfitrião — agora está em ' +
         MAP_NAMES[validMap(selMap)] + '.');
-      tone(220, 0.09, 'square', 0.05, 160);
+      localSfx('denied:' + selChar);
       return;
     }
     selMap = validMap(key);
     setActiveMap(selMap);
     if (Net.connected) send({ t:'map', map:selMap });
     refreshLobbyUI();
-    var mt2 = MAP_TONES[selMap] || MAP_TONES.arena;
-    tone(mt2[0], 0.08, 'sine', 0.05, mt2[1]);
+    localSfx('map:' + selMap);
   };
 
   /* ---------- pronto / início sincronizado ---------- */
@@ -12705,9 +13321,12 @@ window.Net = (function(){
     if (!Net.connected || Net.inMatch) return;
     if (Net.peerChar && selChar === Net.peerChar){
       Net.statusFlash('Vocês estão com o mesmo personagem — um dos dois precisa trocar.');
+      localSfx('denied:' + selChar);
       return;
     }
     Net.myReady = !Net.myReady;
+    localSfx(Net.myReady ? 'confirm:' + selChar + ':ready'
+                         : 'confirm:' + selChar + ':unready');
     send({ t:'ready', ready:Net.myReady });
     if (Net.ownSig){ Net.ownSig.presence(selChar);
                      Net.ownSig.pronto(Net.myReady, selChar); }
@@ -12830,8 +13449,10 @@ window.Net = (function(){
     ensureAudio();
     if (!Net.connected){
       Net.statusFlash('O rival desconectou — sem revanche. Sai da sala e cria outra pra jogar de novo.');
+      localSfx('denied:' + selChar);
       return;
     }
+    localSfx('confirm:' + selChar + ':rematch');
     Net.myReady = true;
     send({ t:'ready', ready:true });
     if (Net.ownSig){ Net.ownSig.presence(selChar);
@@ -13407,9 +14028,12 @@ window.Net = (function(){
       /* relógios locais entre snapshots pra animação não travar */
       if (f.state === 'atk' || f.state === 'dead' || f.state === 'thrown' || f.state === 'stagger')
         f.stateT += rawDt;
-      if (f.cdV > 0) f.cdV = Math.max(0, f.cdV - rawDt);
-      if (f.cdH > 0) f.cdH = Math.max(0, f.cdH - rawDt);
-      if (f.cdS > 0) f.cdS = Math.max(0, f.cdS - rawDt);
+      if (f.cdV > 0){ f.cdV = Math.max(0, f.cdV - rawDt);
+        if (f === P && f.cdV <= 0 && phase === 'fight') localSfx('ready:' + f.charId + ':V'); }
+      if (f.cdH > 0){ f.cdH = Math.max(0, f.cdH - rawDt);
+        if (f === P && f.cdH <= 0 && phase === 'fight') localSfx('ready:' + f.charId + ':H'); }
+      if (f.cdS > 0){ f.cdS = Math.max(0, f.cdS - rawDt);
+        if (f === P && f.cdS <= 0 && phase === 'fight') localSfx('ready:' + f.charId + ':S'); }
       if (f.dashCd > 0) f.dashCd = Math.max(0, f.dashCd - rawDt);
       if (f.dashT > 0) f.dashT = Math.max(0, f.dashT - rawDt);
       if (f.blindT > 0) f.blindT = Math.max(0, f.blindT - rawDt);
@@ -13551,16 +14175,16 @@ window.Net = (function(){
   });
 
   /* ---------- botões ---------- */
-  el('btnQuickMatch').addEventListener('click', function(){ Net.quickMatch(); });
-  el('btnCancelQueue').addEventListener('click', function(){ Net.cancelQueue(); });
-  el('btnCreateRoom').addEventListener('click', function(){ Net.createRoom(); });
+  el('btnQuickMatch').addEventListener('click', function(){ ensureAudio(); localSfx('confirm:' + selChar + ':queue'); Net.quickMatch(); });
+  el('btnCancelQueue').addEventListener('click', function(){ ensureAudio(); localSfx('confirm:' + selChar + ':cancel'); Net.cancelQueue(); });
+  el('btnCreateRoom').addEventListener('click', function(){ ensureAudio(); localSfx('confirm:' + selChar + ':room'); Net.createRoom(); });
   el('btnJoinRoom').addEventListener('click', function(){
-    ensureAudio();
+    ensureAudio(); localSfx('confirm:' + selChar + ':join');
     var box = el('joinBox');
     box.classList.toggle('hidden');
     if (!box.classList.contains('hidden')) el('joinCode').focus();
   });
-  el('btnJoinGo').addEventListener('click', function(){ Net.joinRoom(el('joinCode').value); });
+  el('btnJoinGo').addEventListener('click', function(){ ensureAudio(); localSfx('confirm:' + selChar + ':join'); Net.joinRoom(el('joinCode').value); });
   el('joinCode').addEventListener('keydown', function(ev){
     if (ev.key === 'Enter') Net.joinRoom(el('joinCode').value);
   });
@@ -13568,7 +14192,7 @@ window.Net = (function(){
     this.value = cleanCode(this.value);
   });
   el('btnReady').addEventListener('click', function(){ Net.toggleReady(); });
-  el('btnLeaveRoom').addEventListener('click', function(){ ensureAudio(); Net.leave(); });
+  el('btnLeaveRoom').addEventListener('click', function(){ ensureAudio(); localSfx('confirm:' + selChar + ':leave'); Net.leave(); });
   el('btnNetRetry').addEventListener('click', function(){
     show('btnNetRetry', false);
     if (Net.lastAction && Net.lastAction.kind === 'join') Net.joinRoom(Net.lastAction.code);
@@ -13584,8 +14208,8 @@ window.Net = (function(){
       ' (abre o jogo, toca em "Entrar com código" e digita o código). Que vença o melhor golpe!',
       this, '✓ Convite copiado');
   });
-  el('btnNetMenu').addEventListener('click', function(){ ensureAudio(); Net.leave(); });
-  el('btnNetReconnect').addEventListener('click', function(){ ensureAudio(); Net.reconnect(); });
+  el('btnNetMenu').addEventListener('click', function(){ ensureAudio(); localSfx('confirm:' + selChar + ':leave'); Net.leave(); });
+  el('btnNetReconnect').addEventListener('click', function(){ ensureAudio(); localSfx('confirm:' + selChar + ':reconnect'); Net.reconnect(); });
 
   /* Link de convite com ?sala=CODIGO já entra direto na sala */
   try {
