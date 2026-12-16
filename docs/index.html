@@ -890,6 +890,21 @@
         box-shadow:0 2px 0 rgba(0,0,0,.55), inset 0 0 0 1.5px rgba(185,151,79,.4);
       }
       .profile-btn:hover{ background:rgba(236,224,196,.2); }
+      /* v55: barra de XP pro próximo level, tinta sobre madeira */
+      .profile-main .xp-track{
+        display:block; height:5px; margin-top:3px; max-width:220px;
+        border:1px solid rgba(185,151,79,.55); border-radius:2px;
+        background:rgba(10,11,10,.65); overflow:hidden;
+      }
+      .profile-main .xp-track i{
+        display:block; height:100%; width:0%;
+        background:linear-gradient(90deg,#93331f,#c04a34 60%,#b9974f);
+        transition:width .6s ease;
+      }
+      #profileBar.guest .xp-track{ display:none; }
+      @media (prefers-reduced-motion: reduce){
+        .profile-main .xp-track i{ transition:none; }
+      }
 
       /* ---------- Cards de personagem: fichas de papel washi ---------- */
       .weapon-card{
@@ -992,6 +1007,26 @@
       #resultPanel .big{ font-family:var(--serif); letter-spacing:.06em; color:var(--washi);
         text-shadow:2px 2px 0 var(--vermilion-dk), 4px 4px 0 rgba(0,0,0,.5); }
       #resultPanel p{ color:var(--washi2); font-family:var(--mono); }
+      /* v55: estado da pontuacao no resultado */
+      .result-reward{
+        margin:8px auto 10px; max-width:430px; padding:9px 12px;
+        border:2px solid var(--sumi); border-radius:4px;
+        outline:1.5px solid rgba(185,151,79,.45); outline-offset:-5px;
+        background:rgba(16,18,17,.55); color:var(--washi2);
+        font-family:var(--mono); font-size:.82rem; font-weight:700;
+        line-height:1.55; text-align:center;
+      }
+      .result-reward b{ color:var(--washi); font-family:var(--serif); letter-spacing:.05em; }
+      .result-reward .rr-gain{ color:#e0a184; }
+      .result-reward .rr-levelup{
+        display:block; margin-top:4px; color:var(--gold-old);
+        font-family:var(--serif); font-size:1.02rem; letter-spacing:.14em;
+        text-shadow:2px 2px 0 #000;
+      }
+      .result-reward.warn{ outline-color:rgba(179,64,46,.65);
+        background:rgba(58,26,20,.55); color:#f0c9b8; }
+      .result-reward.ok{ outline-color:rgba(125,143,87,.7);
+        background:rgba(44,51,36,.55); }
 
       /* ---------- Painel online / sala ---------- */
       #netStatus{ color:var(--washi); font-family:var(--serif); letter-spacing:.03em; }
@@ -1161,6 +1196,13 @@
       .rank-name span{ color:var(--stone); font-family:var(--mono); }
       .rank-pts b{ color:#e0a184; font-family:var(--mono); }
       .rank-pts span{ color:var(--stone); font-family:var(--mono); }
+      .ranking-rules{
+        margin-top:12px; padding-top:10px;
+        border-top:1.5px solid rgba(185,151,79,.4);
+        color:var(--washi2); font-family:var(--mono);
+        font-size:.72rem; font-weight:700; line-height:1.6; text-align:center;
+      }
+      .ranking-rules b{ color:var(--gold-old); }
 
     </style>
   </head>
@@ -1264,6 +1306,7 @@
           <span class="profile-main">
             <b id="profileName">Convidado</b>
             <span id="profileStats">Entre para valer no ranking</span>
+            <span class="xp-track" id="profileXpTrack" role="img" aria-label="Progresso de XP"><i id="profileXpFill"></i></span>
           </span>
           <button class="profile-btn" id="btnRanking" type="button" aria-label="Ver o ranking" title="Ranking">🏆</button>
           <button class="profile-btn" id="btnProfileAction" type="button">Entrar</button>
@@ -1349,6 +1392,7 @@
       <div class="panel hidden" id="resultPanel">
         <div class="big" id="resultTitle">Vitória de Gnarkill</div>
         <p id="resultText"></p>
+        <div class="result-reward hidden" id="resultReward" aria-live="polite"></div>
         <div class="row">
           <button class="cta" id="btnRematch" type="button">Revanche</button>
           <button class="cta ghost" id="btnChange" type="button">Trocar de personagem</button>
@@ -1404,6 +1448,7 @@
         </div>
         <div class="ranking-note" id="rankingNote" aria-live="polite">Carregando…</div>
         <div class="rank-list" id="rankingList"></div>
+        <div class="ranking-rules">Vitória <b>+60 XP</b> ou mais · empate <b>+30</b> · derrota <b>+25</b>, com pontos e Elo junto — só em partida online com os dois logados e o resultado confirmado dos dois lados. Repetir o mesmo rival em 1h rende metade, depois um quarto. Contra a IA não pontua.</div>
       </div>
     </div>
 
@@ -1647,6 +1692,8 @@ function endMatch(){
   document.getElementById('touchControls').classList.remove('on');
   if (typeof exitImmersive === 'function') exitImmersive();
   if (window.Net && Net.active) Net.onMatchEnd();
+  else if (window.GnarkillAuth && GnarkillAuth.showTrainingResult)
+    GnarkillAuth.showTrainingResult(); /* v55: IA e treino, nao pontua */
   setTimeout(function(){
     var rp = document.getElementById('resultPanel');
     if (rp && rp.scrollIntoView) rp.scrollIntoView({ block:'center', behavior:'smooth' });
@@ -8118,6 +8165,8 @@ function showIconHint(){
 }
 function beginMatch(){
   ensureAudio();
+  if (window.GnarkillAuth && GnarkillAuth.clearResultReward)
+    GnarkillAuth.clearResultReward();
   autoPaused = false;
   document.getElementById('setupPanel').classList.add('hidden');
   document.getElementById('resultPanel').classList.add('hidden');
@@ -8213,6 +8262,9 @@ syncHUD(true);
       wsOpenTimer: null, pingStarted: false,
       inRoom: false, code: null, role: null, token: null,
       peerPresent: false, peerCharSeen: null, serverBothReady: false,
+      /* v55: matchId da sala + conta do rival; peerKnown separa
+         "rival nao entrou" de "rival convidado" (accountId null) */
+      matchId: null, peerAccountId: null, peerKnown: false,
       serverRttMs: null, lastSignalAt: 0, lastError: '',
       started: false, paused: false, leftIntentionally: false,
       everOpened: false, fallbackNotified: false,
@@ -8279,6 +8331,7 @@ syncHUD(true);
     function resetSessionState() {
       st.inRoom = false; st.peerPresent = false;
       st.peerCharSeen = null; st.serverBothReady = false;
+      st.matchId = null; st.peerAccountId = null; st.peerKnown = false;
       st.code = null; st.role = null; st.token = null;
       st.queue = false; st.queueWaiting = false; st.queuePosition = null;
       st.queueJoinSent = false;
@@ -8383,6 +8436,24 @@ syncHUD(true);
     function pname() {
       try { return deps.playerName ? deps.playerName() : undefined; }
       catch (e) { return undefined; }
+    }
+    /* v55: id da conta logada (profile.id) ou null se convidado;
+       vai em create/join/queue-join/presence */
+    function aid() {
+      try { return deps.accountId ? (deps.accountId() || null) : null; }
+      catch (e) { return null; }
+    }
+    /* v55: guarda matchId compartilhado e conta do rival de
+       qualquer estado de sala devolvido pelo servidor */
+    function noteRoom(room) {
+      if (!room) return;
+      if (room.matchId) st.matchId = room.matchId;
+      var peer = role() === 'host' ? room.guest : room.host;
+      if (peer) {
+        st.peerKnown = true;
+        st.peerAccountId = peer.accountId || null;
+        if (peer.character) st.peerCharSeen = peer.character;
+      }
     }
     function sendSignal(kind, payload) {
       return send({ type: 'signal', kind: kind, payload: payload });
@@ -8533,18 +8604,18 @@ syncHUD(true);
         // already_in_room/fila dupla no servidor.
         if (st.inRoom || st.queueJoinSent) return;
         st.queueJoinSent = true;
-        send({ type: 'queue-join',
+        send({ type: 'queue-join', accountId: aid(),
                character: deps.character ? deps.character() : undefined, name: pname() });
         return;
       }
       if (wantedCode && saved && saved.role === r) {
         st.code = wantedCode; st.role = r; st.token = saved.token;
-        send({ type: 'resume', code: wantedCode, token: saved.token,
+        send({ type: 'resume', code: wantedCode, token: saved.token, accountId: aid(),
                character: deps.character ? deps.character() : undefined, name: pname() });
         return;
       }
       if (r === 'host') {
-        send({ type: 'create',
+        send({ type: 'create', accountId: aid(),
                character: deps.character ? deps.character() : undefined, name: pname() });
       } else {
         st.joinRetries = 0;
@@ -8552,7 +8623,7 @@ syncHUD(true);
       }
     }
     function sendJoin(code) {
-      send({ type: 'join', code: code,
+      send({ type: 'join', code: code, accountId: aid(),
              character: deps.character ? deps.character() : undefined, name: pname() });
     }
 
@@ -8566,6 +8637,7 @@ syncHUD(true);
       saveToken();
       if (deps.setCode) deps.setCode(msg.code); // código vem do servidor
       var room = msg.room || {};
+      noteRoom(room);
       var peer = msg.role === 'host' ? room.guest : room.host;
       st.peerPresent = !!(peer && peer.connected);
       if (peer && peer.character) st.peerCharSeen = peer.character;
@@ -8616,6 +8688,7 @@ syncHUD(true);
           break;
         case 'peer-joined': case 'peer-reconnected':
           st.peerPresent = true;
+          noteRoom(msg.room);
           if (msg.room) {
             var peer = role() === 'host' ? msg.room.guest : msg.room.host;
             if (peer && peer.character) st.peerCharSeen = peer.character;
@@ -8649,6 +8722,7 @@ syncHUD(true);
           }
           onPeerLeft();
           st.peerCharSeen = null;
+          st.peerAccountId = null; st.peerKnown = false;
           st.serverBothReady = false;
           log('rival saiu da sala');
           if (!connected() && active()) {
@@ -8664,6 +8738,7 @@ syncHUD(true);
           break;
         case 'presence': {
           var pr = msg.room || {};
+          noteRoom(pr);
           var pp = role() === 'host' ? pr.guest : pr.host;
           if (pp && pp.character) st.peerCharSeen = pp.character;
           break;
@@ -8671,6 +8746,7 @@ syncHUD(true);
         case 'ready-state':
           // espelho pré-conexão p/ diagnóstico; NÃO inicia a luta
           st.serverBothReady = !!msg.bothReady;
+          noteRoom(msg.room);
           break;
         case 'signal':
           st.lastSignalAt = Date.now();
@@ -8725,7 +8801,7 @@ syncHUD(true);
         if (role() === 'host') {
           // sala sumiu (servidor reiniciou): cria outra e avisa o código novo
           clearToken(st.code); st.code = null; st.token = null;
-          send({ type: 'create',
+          send({ type: 'create', accountId: aid(),
                  character: deps.character ? deps.character() : undefined, name: pname() });
           onStatus('A sala anterior expirou no servidor — criei uma nova, confere o código novo aí embaixo.');
           return;
@@ -8738,7 +8814,7 @@ syncHUD(true);
         clearToken(st.code); st.token = null;
         if (role() === 'host') {
           st.code = null;
-          send({ type: 'create',
+          send({ type: 'create', accountId: aid(),
                  character: deps.character ? deps.character() : undefined, name: pname() });
           onStatus('A sala anterior não existe mais no servidor — criei uma nova, confere o código novo aí embaixo.');
         } else {
@@ -9117,10 +9193,10 @@ syncHUD(true);
       // espelho pré-conexão (pickChar/toggleReady chamam junto do
       // DataChannel; a verdade da luta segue no onMessage do jogo)
       presence: function (character) {
-        if (st.inRoom && !st.leaving) send({ type: 'presence', character: character, name: pname() });
+        if (st.inRoom && !st.leaving) send({ type: 'presence', character: character, name: pname(), accountId: aid() });
       },
       pronto: function (ready, character) {
-        if (st.inRoom && !st.leaving) send({ type: 'ready', ready: !!ready, character: character, name: pname() });
+        if (st.inRoom && !st.leaving) send({ type: 'ready', ready: !!ready, character: character, name: pname(), accountId: aid() });
       },
       state: function () { return st; },
       diagLines: function () {
@@ -9139,6 +9215,11 @@ syncHUD(true);
             ' · rival no servidor: ' + (st.peerPresent ? 'sim' : 'não') +
             (st.lastError ? ' · último erro: ' + st.lastError : '')
         ];
+        lines.push('partida valendo (v55): ' +
+          (st.peerKnown
+            ? (st.peerAccountId ? 'rival com conta' : 'rival convidado (nao pontua)')
+            : 'rival ainda nao identificado') +
+          (st.matchId ? ' - matchId da sala presente' : ' - sem matchId da sala'));
         if (st.queueWaiting)
           lines.push('fila da partida rápida: procurando rival' +
             (st.queuePosition ? ' (posição ' + st.queuePosition + ')' : ''));
@@ -9179,7 +9260,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 1000, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v54 · 15/12/2026';
+  var BUILD_ID = 'v55 · 15/12/2026';
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -9208,6 +9289,15 @@ window.Net = (function(){
        registro de TODOS os PeerConnections criados, pra fechar
        também os perdedores ao sair/cancelar/buscar de novo */
     gen:0, allPcs:[], requeueTimer:null, searching:false,
+    /* v55 ranking/XP: matchId da partida atual (1a = room.matchId;
+       revanche = room.matchId + '_r' + sequencial, gerado pelo
+       anfitriao e mandado no 'start' pro convidado usar o mesmo),
+       conta do rival, inicio pra duracao real e trava anti-duplo
+       relato do mesmo matchId */
+    baseMatchId:null, matchId:null, matchSeq:0,
+    pendingMatchId:null, pendingMatchSeq:0,
+    opponentId:null, opponentKnown:false,
+    matchStartedAt:0, matchReportedId:null,
     /* latência medida (v34): RTT ida-e-volta amostrado, pipeline
        input->snapshot confirmado pelo ack, compensações aplicadas */
     rttSamples:[], rttAvg:null, rttP95:null, jitter:null, lastRtt:null, peerRtt:null,
@@ -9227,6 +9317,29 @@ window.Net = (function(){
   function r3(n){ return Math.round(n * 1000) / 1000; }
   function cleanCode(txt){
     return String(txt || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  }
+  /* ---------- v55: identidade da partida valendo ---------- */
+  function myAccountId(){
+    return (window.GnarkillAuth && GnarkillAuth.accountId)
+      ? GnarkillAuth.accountId() : null;
+  }
+  /* Puxa matchId/conta do rival do estado da sala (sinalizacao).
+     Nao apaga o que o hello/welcome P2P ja confirmou se a
+     sinalizacao ainda nao sabe quem e o rival. */
+  function syncRoomInfo(){
+    if (!Net.ownSig) return;
+    var st = Net.ownSig.state();
+    if (st.matchId) Net.baseMatchId = st.matchId;
+    if (st.peerKnown){
+      Net.opponentKnown = true;
+      Net.opponentId = st.peerAccountId || null;
+    }
+  }
+  function noteOpponentAccount(id){
+    /* hello/welcome trazem accountId (null = convidado): rede de
+       seguranca se a presenca da sinalizacao nao chegou */
+    Net.opponentKnown = true;
+    Net.opponentId = id || null;
   }
 
   /* ---------- status / UI do lobby ---------- */
@@ -9974,6 +10087,11 @@ window.Net = (function(){
     Net.searching = false;
     Net.peerChar = null; Net.peerReady = false; Net.myReady = false;
     Net.peerSid = null; Net.peerBuild = null; Net.peerBye = false;
+    Net.baseMatchId = null; Net.matchId = null; Net.matchSeq = 0;
+    Net.pendingMatchId = null; Net.pendingMatchSeq = 0;
+    Net.opponentId = null; Net.opponentKnown = false;
+    Net.matchStartedAt = 0; Net.matchReportedId = null;
+    if (Net._beginTimer){ clearTimeout(Net._beginTimer); Net._beginTimer = null; }
     Net.rttSamples = []; Net.rttAvg = null; Net.rttP95 = null;
     Net.jitter = null; Net.lastRtt = null; Net.peerRtt = null;
     Net.pipeSamples = []; Net.pipeAvg = null;
@@ -10163,6 +10281,7 @@ window.Net = (function(){
       setRole:function(r){ Net.role = r; Net.searching = false; refreshLobbyUI(); },
       character:function(){ return selChar; },
       playerName:function(){ return window.GnarkillAuth ? window.GnarkillAuth.playerName() : undefined; },
+      accountId:function(){ return myAccountId(); },
       isConnected:function(){ return Net.connected; },
       isActive:function(){ return Net.active; },
       reconnecting:function(){ return Net.reconnecting; },
@@ -10359,6 +10478,7 @@ window.Net = (function(){
       closeLosingPcs(conn);
       if (Net.role === 'guest'){
         send({ t:'hello', v:1, char:selChar, build:BUILD_ID,
+               accountId:myAccountId(),
                sid:Net.sig ? Net.sig.sid : null });
         if (Net.reconnecting) send({ t:'rejoin' });
       }
@@ -10410,6 +10530,7 @@ window.Net = (function(){
     if (Net.role === 'host'){
       /* rival saiu do lobby: estado dele não vaza pro próximo */
       Net.peerChar = null; Net.peerSid = null; Net.peerRtt = null;
+      Net.opponentId = null; Net.opponentKnown = false;
       Net.rttSamples = []; Net.rttAvg = null; Net.lastInSeq = 0;
       startTransport();
       refreshLobbyUI();
@@ -10445,9 +10566,13 @@ window.Net = (function(){
         if (Net.role !== 'host') return;
         if (m.sid) Net.peerSid = m.sid;
         if (m.build) checkPeerBuild(m.build);
+        syncRoomInfo();
+        if ('accountId' in m) noteOpponentAccount(m.accountId);
+        if (Net.ownSig) Net.ownSig.presence(selChar);
         Net.lastInSeq = 0; /* página recarregada recomeça a sequência */
         if (m.char && m.char !== selChar) Net.peerChar = m.char;
         send({ t:'welcome', v:1, hostChar:selChar, code:Net.code,
+               accountId:myAccountId(),
                build:BUILD_ID, sid:Net.sig ? Net.sig.sid : null });
         send({ t:'sel', char:selChar, ready:Net.myReady });
         syncLobbyPreview();
@@ -10457,6 +10582,9 @@ window.Net = (function(){
         if (Net.role !== 'guest') return;
         if (m.sid) Net.peerSid = m.sid;
         if (m.build) checkPeerBuild(m.build);
+        syncRoomInfo();
+        if ('accountId' in m) noteOpponentAccount(m.accountId);
+        if (Net.ownSig) Net.ownSig.presence(selChar);
         Net.peerChar = m.hostChar;
         if (selChar === Net.peerChar){
           /* sem repetir personagem/arma: troca pro primeiro livre */
@@ -10485,11 +10613,20 @@ window.Net = (function(){
         maybeStart();
         break;
       case 'start':
-        if (Net.role === 'guest') scheduleBegin(m.delay || 900);
+        if (Net.role === 'guest'){
+          /* v55: matchId da revanche vem do anfitriao, igual dos
+             dois lados (room.matchId na 1a, sufixo _rN depois) */
+          if (m.matchId){ Net.pendingMatchId = m.matchId;
+                          Net.pendingMatchSeq = m.seq || 0; }
+          scheduleBegin(m.delay || 900);
+        }
         break;
       case 'rejoin': /* convidado reconectou no meio da luta */
         if (Net.role === 'host' && Net.inMatch){
-          send({ t:'resume', hostChar:selChar, guestChar:enemyChar });
+          send({ t:'resume', hostChar:selChar, guestChar:enemyChar,
+                 matchId:Net.matchId, seq:Net.matchSeq,
+                 elapsedSec:Net.matchStartedAt
+                   ? Math.round((Date.now() - Net.matchStartedAt) / 1000) : 0 });
           Net.frozen = false;
           hideNetOverlay();
           refreshNetHud();
@@ -10500,7 +10637,15 @@ window.Net = (function(){
         if (Net.role === 'guest'){
           selChar = m.guestChar; enemyChar = m.hostChar; Net.peerChar = m.hostChar;
           Net.reconnecting = false;
-          beginOnlineMatch();
+          /* pagina recarregada no meio: recupera identidade e
+             relogio da partida pelo anfitriao */
+          if (m.matchId && !Net.matchId){
+            Net.matchId = m.matchId;
+            Net.matchSeq = m.seq || Net.matchSeq;
+            Net.matchStartedAt = Date.now() - (m.elapsedSec || 0) * 1000;
+            Net.matchReportedId = null;
+          }
+          beginOnlineMatch(true); /* reconexao: mesma partida, mesmo matchId */
           Net.frozen = false;
           hideNetOverlay();
         }
@@ -10577,7 +10722,8 @@ window.Net = (function(){
     }
     Net.myReady = !Net.myReady;
     send({ t:'ready', ready:Net.myReady });
-    if (Net.ownSig) Net.ownSig.pronto(Net.myReady, selChar);
+    if (Net.ownSig){ Net.ownSig.presence(selChar);
+                     Net.ownSig.pronto(Net.myReady, selChar); }
     refreshLobbyUI();
     maybeStart();
   };
@@ -10588,18 +10734,52 @@ window.Net = (function(){
     if (selChar === Net.peerChar) return;
     enemyChar = Net.peerChar;
     var delay = 900;
-    send({ t:'start', delay:delay });
+    /* v55: anfitriao fixa a identidade da partida. 1a partida usa
+       o room.matchId do servidor; revanche (e qualquer partida
+       seguinte na mesma sala) deriva room.matchId + '_r' + N, com
+       N sequencial sincronizado pelo 'start' — os dois relatam o
+       mesmo matchId sem depender de relogio nem de nova sala.
+       Sem base da sala (servidor antigo), gera um id e manda. */
+    syncRoomInfo();
+    var seq = Net.matchSeq + 1;
+    var base = Net.baseMatchId || ('m_' + randId(16));
+    Net.pendingMatchSeq = seq;
+    Net.pendingMatchId = seq <= 1 ? base : base + '_r' + seq;
+    send({ t:'start', delay:delay,
+           matchId:Net.pendingMatchId, seq:seq });
     scheduleBegin(delay);
   }
   function scheduleBegin(delay){
+    if (Net._beginTimer) return; /* inicio ja agendado */
     setStatus('Os dois prontos! Começando o duelo…');
     var g = Net.gen;
-    setTimeout(function(){
+    Net._beginTimer = setTimeout(function(){
+      Net._beginTimer = null;
       if (g === Net.gen && Net.active && Net.connected) beginOnlineMatch();
     }, Math.max(0, delay - (Net.ping ? Net.ping / 2 : 0)));
   }
-  function beginOnlineMatch(){
+  function beginOnlineMatch(resume){
     ensureAudio();
+    if (!resume){
+      /* v55: consome a identidade fixada no 'start' (anfitriao) ou
+         recebida dele (convidado); reconexao mantem matchId,
+         sequencial e relogio da partida em andamento */
+      syncRoomInfo();
+      if (Net.pendingMatchId){
+        Net.matchId = Net.pendingMatchId;
+        Net.matchSeq = Net.pendingMatchSeq || (Net.matchSeq + 1);
+      } else {
+        Net.matchSeq = Net.matchSeq + 1;
+        var b = Net.baseMatchId || null;
+        Net.matchId = b ? (Net.matchSeq <= 1 ? b : b + '_r' + Net.matchSeq)
+                        : null;
+      }
+      Net.pendingMatchId = null; Net.pendingMatchSeq = 0;
+      Net.matchStartedAt = Date.now();
+      Net.matchReportedId = null;
+      if (window.GnarkillAuth && GnarkillAuth.clearResultReward)
+        GnarkillAuth.clearResultReward();
+    }
     Net.inMatch = true;
     Net.frozen = false;
     Net.myReady = false; Net.peerReady = false;
@@ -10631,6 +10811,26 @@ window.Net = (function(){
   }
   Net.onMatchEnd = function(){
     Net.myReady = false; Net.peerReady = false;
+    /* v55: relata a partida online real pro servidor (ranking/XP).
+       P/E aqui sao sempre eu/rival nos dois aparelhos (convidado
+       espelha), entao roundsMe/roundsOpponent saem do placar local.
+       IA/solo nunca passa por aqui. Trava por matchId impede
+       relato duplo se o fim disparar duas vezes. */
+    if (Net.matchReportedId !== (Net.matchId || '__sem_id__') &&
+        window.GnarkillAuth && GnarkillAuth.reportMatch){
+      Net.matchReportedId = Net.matchId || '__sem_id__';
+      var dur = Net.matchStartedAt
+        ? Math.round((Date.now() - Net.matchStartedAt) / 1000) : 0;
+      GnarkillAuth.reportMatch({
+        matchId: Net.matchId,
+        opponentId: Net.opponentId,
+        opponentKnown: Net.opponentKnown,
+        winner: P.wins > E.wins ? 'me'
+              : (E.wins > P.wins ? 'opponent' : 'draw'),
+        roundsMe: P.wins, roundsOpponent: E.wins,
+        durationSec: Math.max(0, Math.min(3600, dur))
+      });
+    }
     show('onlinePanel', true);
     show('btnReady', false);
     setStatus(Net.connected
@@ -10646,7 +10846,8 @@ window.Net = (function(){
     }
     Net.myReady = true;
     send({ t:'ready', ready:true });
-    if (Net.ownSig) Net.ownSig.pronto(true, selChar);
+    if (Net.ownSig){ Net.ownSig.presence(selChar);
+                     Net.ownSig.pronto(true, selChar); }
     var b = el('btnRematch');
     if (b) b.textContent = 'Aguardando o rival aceitar…';
     setStatus('Você quer revanche! Aguardando o rival aceitar…');
@@ -11413,7 +11614,7 @@ window.Net = (function(){
 })();
 </script>
 <script>
-/* ---------- v46: contas (login, perfil no lobby, ranking) ----------
+/* ---------- v46 contas + v55 ranking/XP (login, perfil, ranking) ----------
    API no mesmo servidor próprio do online (Render Free: pode levar
    até ~1 min pra acordar, por isso o timeout generoso). Token e
    perfil ficam no localStorage pra pular direto pro lobby; a
@@ -11496,11 +11697,24 @@ window.Net = (function(){
       bar.classList.remove('guest');
       el('profileAvatar').textContent = name.charAt(0).toUpperCase();
       el('profileName').textContent = name;
+      /* v55: XP acumulado e meta do próximo level (curva do
+         servidor: xpForLevel(L) = 50*L*(L-1); L2=100, L3=300…) */
+      var lvl = p.level != null ? p.level : 1;
+      var xp = p.xp != null ? p.xp : 0;
+      var xpNext = p.xpNextLevel != null ? p.xpNextLevel : 50 * (lvl + 1) * lvl;
+      var xpPrev = 50 * lvl * (lvl - 1);
+      var xpPct = xpNext > xpPrev
+        ? Math.max(0, Math.min(100, (xp - xpPrev) / (xpNext - xpPrev) * 100))
+        : 0;
       el('profileStats').textContent =
-        'Nv ' + (p.level != null ? p.level : 1) +
+        'Nv ' + lvl + ' · ' + xp + '/' + xpNext + ' XP' +
         ' · Elo ' + (p.elo != null ? p.elo : 1000) +
         ' · ' + (p.points != null ? p.points : 0) + ' pts' +
         ' · ' + (p.wins || 0) + 'V ' + (p.losses || 0) + 'D';
+      var fill = el('profileXpFill'), track = el('profileXpTrack');
+      if (fill) fill.style.width = xpPct.toFixed(1) + '%';
+      if (track) track.setAttribute('aria-label',
+        'XP: ' + xp + ' de ' + xpNext + ' para o nível ' + (lvl + 1));
       el('btnProfileAction').textContent = 'Sair';
     } else {
       bar.classList.add('guest');
@@ -11667,11 +11881,14 @@ window.Net = (function(){
         return;
       }
       note.classList.add('hidden');
+      var myId = (state.profile && state.token) ? state.profile.id : null;
       var myName = state.profile
         ? (state.profile.displayName || state.profile.username) : null;
       d.ranking.forEach(function (row) {
         var div = document.createElement('div');
-        div.className = 'rank-row' + (myName && row.displayName === myName ? ' me' : '');
+        var isMe = myId ? row.id === myId
+                        : !!(myName && row.displayName === myName);
+        div.className = 'rank-row' + (isMe ? ' me' : '');
         var pos = document.createElement('span');
         pos.className = 'rank-pos';
         pos.textContent = row.position != null ? row.position : '–';
@@ -11681,7 +11898,10 @@ window.Net = (function(){
         b.textContent = row.displayName || 'Lutador';
         var sub = document.createElement('span');
         sub.textContent = 'Nv ' + (row.level != null ? row.level : 1) +
-          ' · ' + (row.wins || 0) + 'V ' + (row.losses || 0) + 'D';
+          ' · ' + (row.xp != null ? row.xp : 0) +
+          (row.xpNextLevel != null ? '/' + row.xpNextLevel : '') + ' XP' +
+          ' · ' + (row.wins || 0) + 'V ' + (row.losses || 0) + 'D' +
+          ' ' + (row.draws || 0) + 'E';
         name.appendChild(b); name.appendChild(sub);
         var pts = document.createElement('span');
         pts.className = 'rank-pts';
@@ -11696,6 +11916,184 @@ window.Net = (function(){
     }, function () {
       note.textContent = 'Não consegui falar com o servidor para carregar o ranking. Confere a conexão e tenta de novo.';
     });
+  }
+
+  /* ---------- v55: resultado valendo (ranking/XP) ----------
+     So partida online real entre duas contas pontua. O relato vai
+     pros dois lados com o mesmo matchId: o servidor guarda o 1o
+     (pending), aplica no 2o igual (applied) e marca divergencia
+     como disputed sem pontuar. Reenviar o mesmo relato e
+     idempotente, entao enquanto pending a gente reconsulta por
+     ~30s pra pegar a confirmacao do rival. IA e treino e
+     convidado (eu ou rival) nao chama o endpoint. */
+  var reportSeq = 0;
+
+  function rewardBox() { return el('resultReward'); }
+  function showReward(html, cls, matchId) {
+    var box = rewardBox();
+    if (!box) return;
+    box.className = 'result-reward' + (cls ? ' ' + cls : '');
+    box.innerHTML = html;
+    if (matchId) box.setAttribute('data-match', matchId);
+    else box.removeAttribute('data-match');
+  }
+  function clearResultReward() {
+    /* nao cancela a reconsulta: se o rival confirmar depois da
+       revanche comecar, o perfil do lobby ainda atualiza; a caixa
+       nova tem outro data-match, entao nada escreve nela */
+    var box = rewardBox();
+    if (box) {
+      box.className = 'result-reward hidden';
+      box.innerHTML = '';
+      box.removeAttribute('data-match');
+    }
+  }
+  function showTrainingResult() {
+    reportSeq++;
+    showReward('<b>Treino contra a IA</b> — não pontua. ' +
+      'XP, pontos e Elo só valem contra jogador real, ' +
+      'com os dois logados.', '', null);
+  }
+  function signed(n) {
+    n = Number(n) || 0;
+    return (n > 0 ? '+' : '') + n;
+  }
+  function reportMatch(info) {
+    info = info || {};
+    var mySeq = ++reportSeq;
+    var matchId = info.matchId || null;
+    function alive() {
+      /* escreve so se este relato ainda e o da tela; o perfil do
+         lobby atualiza mesmo se o jogador ja saiu do resultado */
+      var box = rewardBox();
+      return mySeq === reportSeq && box &&
+        box.getAttribute('data-match') === matchId;
+    }
+    if (!state.token || !state.profile || !state.profile.id) {
+      showReward('<b>Não pontuou</b> — você jogou como convidado. ' +
+        'Partida valendo exige duas contas: entra com tua conta ' +
+        'pra valer no ranking.', 'warn', matchId);
+      return;
+    }
+    if (info.opponentKnown && !info.opponentId) {
+      showReward('<b>Não pontuou</b> — o rival jogou como convidado. ' +
+        'Partida valendo exige duas contas.', 'warn', matchId);
+      return;
+    }
+    if (!info.opponentId || !matchId) {
+      showReward('<b>Não pontuou</b> — não consegui identificar a ' +
+        'conta do rival nesta sala, então não enviei o relato. ' +
+        'Confere se os dois estão na mesma versão e logados.',
+        'warn', matchId);
+      return;
+    }
+    if (info.opponentId === state.profile.id) {
+      showReward('<b>Não pontuou</b> — a mesma conta está nos dois ' +
+        'aparelhos. Pra valer, cada jogador entra com a própria ' +
+        'conta.', 'warn', matchId);
+      return;
+    }
+    var token = state.token;
+    var payload = {
+      matchId: matchId,
+      opponentId: info.opponentId,
+      winner: info.winner,
+      roundsMe: info.roundsMe,
+      roundsOpponent: info.roundsOpponent,
+      durationSec: info.durationSec
+    };
+    showReward('<b>Partida valendo</b> — enviando o resultado e ' +
+      'aguardando a confirmação do rival…', '', matchId);
+    var delays = [0, 3000, 5000, 7000, 8000, 8000]; /* ~31s no total */
+    var attempt = 0, reachedServer = false;
+    function giveUp() {
+      if (!alive()) return;
+      showReward(reachedServer
+        ? '<b>Aguardando o rival</b> — teu relato já está no ' +
+          'servidor. Quando ele confirmar, XP/pontos/Elo entram ' +
+          'e o perfil do lobby atualiza.'
+        : '<b>Não consegui falar com o servidor</b> pra relatar ' +
+          'esta partida, então ela não pontuou por aqui. ' +
+          'Confere a conexão — o servidor pode estar acordando.',
+        'warn', matchId);
+    }
+    function tryOnce() {
+      if (mySeq !== reportSeq) return;
+      var wait = delays[Math.min(attempt, delays.length - 1)];
+      attempt++;
+      setTimeout(function () {
+        if (mySeq !== reportSeq) return;
+        apiFetch('/match/result',
+          { method: 'POST', token: token, body: payload }, 20000)
+        .then(function (r) {
+          if (mySeq !== reportSeq) return;
+          var d = r.data;
+          if (d && d.ok && d.profile && state.token === token)
+            saveSession(token, d.profile); /* perfil do lobby */
+          if (d && d.ok && d.status === 'applied') {
+            if (!alive()) return;
+            var rw = d.reward || {};
+            var zero = !(rw.xp || rw.points || rw.elo);
+            showReward('<b>Resultado confirmado!</b> ' +
+              '<span class="rr-gain">' + signed(rw.xp) + ' XP · ' +
+              signed(rw.points) + ' pts · Elo ' + signed(rw.elo) +
+              '</span>' +
+              (zero ? '<br>Partida curta demais rendeu 0 — ' +
+                      'duelos valendo precisam durar de verdade.' : '') +
+              (rw.leveledUp
+                ? '<span class="rr-levelup">LEVEL UP! Nv ' +
+                  (rw.previousLevel != null ? rw.previousLevel : '?') +
+                  ' → Nv ' + (rw.level != null ? rw.level : '?') +
+                  '</span>'
+                : ''),
+              'ok', matchId);
+            return;
+          }
+          if (d && d.ok && d.status === 'disputed') {
+            if (!alive()) return;
+            showReward('<b>Resultado disputado</b> — os relatos dos ' +
+              'dois lados não bateram, então ninguém pontuou ' +
+              'nesta partida.', 'warn', matchId);
+            return;
+          }
+          if (d && d.ok && d.status === 'pending') {
+            reachedServer = true;
+            if (attempt >= delays.length) { giveUp(); return; }
+            if (alive()) showReward(
+              '<b>Aguardando confirmação do rival…</b> ' +
+              'Teu relato já foi; pontua quando o dele chegar.',
+              '', matchId);
+            tryOnce();
+            return;
+          }
+          /* erros terminais: nao adianta reenviar o mesmo relato */
+          if (!alive()) return;
+          if (r.status === 401)
+            showReward('<b>Não pontuou</b> — tua sessão expirou. ' +
+              'Entra de novo com tua conta pra próxima valer.',
+              'warn', matchId);
+          else if (d && d.error === 'guest_no_points')
+            showReward('<b>Não pontuou</b> — partida valendo exige ' +
+              'duas contas e o rival está sem conta.', 'warn', matchId);
+          else
+            showReward('<b>Não pontuou</b> — o servidor recusou o ' +
+              'relato desta partida' +
+              (d && d.message
+                ? ' (' + String(d.message).replace(/[<>&"]/g, '') + ')'
+                : '') + '.',
+              'warn', matchId);
+        }, function () {
+          /* rede/servidor acordando: reenvia o mesmo relato */
+          if (mySeq !== reportSeq) return;
+          if (attempt >= delays.length) { giveUp(); return; }
+          if (alive()) showReward(
+            '<b>Partida valendo</b> — servidor demorando ' +
+            '(pode estar acordando), tentando de novo…', '', matchId);
+          tryOnce();
+        });
+      }, wait);
+    }
+    tryOnce();
   }
 
   /* ---------- sair / entrar pelo lobby ---------- */
@@ -11768,7 +12166,15 @@ window.Net = (function(){
       if (!state.profile || !state.token) return undefined;
       return state.profile.displayName || state.profile.username || undefined;
     },
-    profile: function () { return state.profile; }
+    profile: function () { return state.profile; },
+    /* v55 */
+    accountId: function () {
+      return (state.profile && state.token && state.profile.id)
+        ? state.profile.id : null;
+    },
+    reportMatch: reportMatch,
+    showTrainingResult: showTrainingResult,
+    clearResultReward: clearResultReward
   };
 
   if (document.readyState === 'loading')
