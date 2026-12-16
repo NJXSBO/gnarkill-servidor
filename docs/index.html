@@ -14394,11 +14394,18 @@ syncHUD(true);
 window.Net = (function(){
   /* v34 latência: snapshot/input a ~60Hz (antes 33ms cada somavam
      ~33ms de espera média no pipeline), ping a cada 1s pra RTT
-     médio/p95/jitter de verdade em vez de amostra única a cada 2s */
-  var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 1000, WATCHDOG_MS = 4500;
+     médio/p95/jitter de verdade em vez de amostra única a cada 2s.
+     v62 (v62+v63 juntas): toque do convidado repetido nos 2 inputs
+     seguintes com id (anfitrião deduplica), RTT reativo (EWMA +
+     ping a cada 500ms em luta) e snapshot compacto em arrays
+     posicionais (alvo <600 bytes; antes ~1,7 KB a 60 Hz, acima do
+     MTU — fragmentava em rede móvel). Formato novo dos dois lados:
+     os dois aparelhos precisam estar na mesma build, como o aviso
+     de versões diferentes já cobra. */
+  var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v61 · 16/12/2026'; /* v61: efeitos sonoros reais CC0 (Kenney/StarNinjas/rubberduck) + fallback sintetizado */
+  var BUILD_ID = 'v62 · 16/12/2026'; /* v62: toque redundante + RTT reativo + snapshot leve (v62+v63 juntas) */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -14416,9 +14423,23 @@ window.Net = (function(){
     ping:null,
     /* internos */
     conn:null, seq:0, inSeq:0, lastMsgAt:0, lastAction:null,
-    remote:{ f:0, r:0, guard:false, crouch:false, camX:1, camZ:0, press:{}, shunpo:null, at:0 },
-    latch:{}, latchShunpo:null,
-    snap:null, snapAt:0, events:[], fxDepth:0,
+    remote:{ f:0, r:0, guard:false, crouch:false, camX:1, camZ:0, press:{},
+             shunpo:null, shunpoCam:null, dashMove:null,
+             guardTap:false, pressCrouch:false, at:0 },
+    /* v62 toque redundante: cada toque discreto do convidado ganha
+       id e viaja em 3 inputs seguidos (o do toque + 2 repetições);
+       o anfitrião aplica cada id uma vez só. pressSeq/evSeq nunca
+       zeram na página — reconexão e revanche não reusam id que o
+       outro lado já viu; quem limpa é a janela de ids vistos. */
+    pressSeq:0, pressQueue:[], seenPress:{}, seenPressMax:0,
+    pressDeduped:0, guardWasHeld:false,
+    snap:null, snapAt:0, events:[], prevEv:[], fxDepth:0,
+    evSeq:0, seenEv:{}, seenEvMax:0, evDeduped:0,
+    /* banner viaja inteiro só nas 6 primeiras snapshots da troca;
+       depois vai só o número da troca (texto repetido a 60 Hz era
+       ~80 bytes por snapshot durante todo o banner) */
+    bannerSeq:0, bannerKey:null, bannerRepeat:0, guestBannerSeq:-1,
+    snapBytesLast:0, snapBytesAvg:null,
     createTries:0, joinTimer:null, openTimer:null, statusTimer:null,
     reconnecting:false, sig:null, via:null, ownSig:null, queueMode:false,
     fastConn:null, peerSid:null, peerBuild:null, peerBye:false, lastInSeq:0,
@@ -14725,11 +14746,15 @@ window.Net = (function(){
   }
   function recordRtt(ms){
     if (!(ms >= 0 && ms < 5000)) return;
+    /* v62: RTT exibido e compensação usam EWMA (peso 0,35 na
+       amostra nova, ping a cada 500ms em luta): uma piora real da
+       rede aparece em ~2s em vez dos ~20s da média de 40 amostras
+       a 1s, sem o número do HUD pular a cada amostra isolada.
+       O mesmo número, medido do mesmo jeito, nos dois lados. */
+    Net.rttAvg = Net.rttAvg == null ? ms : Net.rttAvg * 0.65 + ms * 0.35;
     Net.rttSamples.push(ms);
-    if (Net.rttSamples.length > 40) Net.rttSamples.shift();
+    if (Net.rttSamples.length > 20) Net.rttSamples.shift(); /* p95 dos últimos ~10s */
     var sorted = Net.rttSamples.slice().sort(function(a, b){ return a - b; });
-    var sum = 0; sorted.forEach(function(v){ sum += v; });
-    Net.rttAvg = sum / sorted.length;
     Net.rttP95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
     if (Net.lastRtt != null){
       var d = Math.abs(ms - Net.lastRtt);
@@ -14960,7 +14985,7 @@ window.Net = (function(){
          (ping/pong ida-e-volta) — comparável. A resposta
          percebida é estimativa local e NÃO comparável entre
          anfitrião e convidado (arquitetura host-autoritativo). */
-      lines.push('latência comparável: meu RTT médio ' +
+      lines.push('latência comparável: meu RTT reativo ' +
         (Net.rttAvg != null ? Math.round(Net.rttAvg) + 'ms' : '?') +
         ' · RTT do rival ' +
         (Net.peerRtt != null ? Math.round(Net.peerRtt) + 'ms' : 'ainda não reportado') +
@@ -14972,6 +14997,11 @@ window.Net = (function(){
         lines.push('resposta percebida estimada (não comparável entre anfitrião/convidado): ~' +
           Math.round(perc) + 'ms');
     }
+    if (Net.snapBytesAvg != null)
+      lines.push('snapshot compacto: ~' + Math.round(Net.snapBytesAvg) +
+        ' bytes em média (último ' + Net.snapBytesLast + '), a ~60 Hz' +
+        ' · toques repetidos deduplicados aqui: ' + Net.pressDeduped +
+        ' · eventos repetidos deduplicados: ' + Net.evDeduped);
     if (sig) lines.push('tempo tentando: ' +
       Math.round((Date.now() - sig.startedAt) / 1000) + 's');
     if (Net.ownSig) Net.ownSig.diagLines().forEach(function(l){ lines.push(l); });
@@ -15258,10 +15288,17 @@ window.Net = (function(){
     Net.compParryMs = 0; Net.compAtkMs = 0; Net.interpTau = 30;
     Net.ping = null;
     Net.seq = 0; Net.inSeq = 0; Net.lastInSeq = 0;
-    Net.snap = null; Net.snapAt = 0; Net.events = [];
+    Net.snap = null; Net.snapAt = 0; Net.events = []; Net.prevEv = [];
     Net.remote = { f:0, r:0, guard:false, crouch:false, camX:1, camZ:0,
-                   press:{}, shunpo:null, at:0 };
-    Net.latch = {}; Net.latchShunpo = null;
+                   press:{}, shunpo:null, shunpoCam:null, dashMove:null,
+                   guardTap:false, pressCrouch:false, at:0 };
+    /* ids vistos limpam (rival novo), contadores de id NÃO zeram:
+       id reusado seria deduplicado como repetição pelo outro lado */
+    Net.pressQueue = []; Net.seenPress = {}; Net.seenPressMax = 0;
+    Net.pressDeduped = 0; Net.guardWasHeld = false;
+    Net.seenEv = {}; Net.seenEvMax = 0; Net.evDeduped = 0;
+    Net.bannerKey = null; Net.bannerRepeat = 0;
+    Net.snapBytesLast = 0; Net.snapBytesAvg = null;
     Net.pred = { ox:0, oz:0, oy:0, vx:0, vz:0, atkAt:0, atkType:null,
                  dashAt:0, jumpAt:0, corrections:0, corrWindowAt:0, corrPerMin:0 };
     Net.snapCount = 0; Net.snapWindowAt = 0; Net.snapPerSec = 0;
@@ -15692,6 +15729,7 @@ window.Net = (function(){
       Net.peerChar = null; Net.peerSid = null; Net.peerRtt = null;
       Net.opponentId = null; Net.opponentKnown = false;
       Net.rttSamples = []; Net.rttAvg = null; Net.lastInSeq = 0;
+      Net.seenPress = {}; Net.seenPressMax = 0;
       startTransport();
       refreshLobbyUI();
       setStatus('O rival saiu da sala. O código continua valendo — espera ele voltar ou manda pra outro amigo.');
@@ -15730,6 +15768,9 @@ window.Net = (function(){
         if ('accountId' in m) noteOpponentAccount(m.accountId);
         if (Net.ownSig) Net.ownSig.presence(selChar);
         Net.lastInSeq = 0; /* página recarregada recomeça a sequência */
+        Net.seenPress = {}; Net.seenPressMax = 0; /* ids de toque idem */
+        Net.remote.press = {}; Net.remote.shunpo = null;
+        Net.remote.guardTap = false; Net.remote.pressCrouch = false;
         if (m.char && m.char !== selChar) Net.peerChar = m.char;
         send({ t:'welcome', v:1, hostChar:selChar, code:Net.code,
                accountId:myAccountId(), map:validMap(selMap),
@@ -15798,6 +15839,8 @@ window.Net = (function(){
                  elapsedSec:Net.matchStartedAt
                    ? Math.round((Date.now() - Net.matchStartedAt) / 1000) : 0 });
           Net.frozen = false;
+          Net.prevEv = []; /* evento de antes da queda não repete */
+          Net.bannerRepeat = 0; /* banner atual vai inteiro de novo */
           hideNetOverlay();
           refreshNetHud();
           sendSnapshot();
@@ -15975,7 +16018,9 @@ window.Net = (function(){
     Net.frozen = false;
     Net.myReady = false; Net.peerReady = false;
     Net.snap = null;
-    Net.events = [];
+    Net.events = []; Net.prevEv = [];
+    Net.pressQueue = []; /* toque da luta anterior não vaza pra revanche */
+    Net.guardWasHeld = false;
     Net.pred = { ox:0, oz:0, oy:0, vx:0, vz:0, atkAt:0, atkType:null,
       dashAt:0, jumpAt:0,
       corrections:0, corrWindowAt:performance.now(), corrPerMin:0 };
@@ -16139,32 +16184,98 @@ window.Net = (function(){
     }, 95000); /* mesma paciência de ~90s: servidor pode estar acordando */
   };
 
-  /* ---------- input do convidado -> anfitrião ---------- */
+  /* ---------- input do convidado -> anfitrião ----------
+     v62 toque redundante: ataque, especial, terra, shunpo, pulo e
+     o aperto da guarda (aparo) são eventos discretos com id. Cada
+     um viaja no input do toque e repetido nos 2 inputs seguintes;
+     o anfitrião aplica cada id uma única vez. Perder 1 pacote não
+     apaga mais o toque (antes press/shunpo iam num pacote só pelo
+     canal sem retransmissão); perder os 3 seguidos continua
+     perdendo — redundância não é retransmissão infinita.
+     Formato compacto do input:
+       { t:'in', s:seq, f,r: movimento ×100, g: bits guarda(1)/
+         agachado(2), cx,cz: câmera ×100, rtt,
+         pr:[ [id, código, flags], ... ] }
+       toque de shunpo leva a direção e a câmera DO INSTANTE do
+       gesto: [id, 5, flags, shX×100, shY×100, camX×100, camZ×100,
+       f×100, r×100] (shX=999 = sem direção de slide, vale o
+       movimento capturado no toque). flags bit0 = agachado no
+       instante do ataque (varredura baixa não vira golpe em pé se
+       o pacote do agachado se perder). */
+  var PRESS_KEYS = [null, 'atkV', 'atkH', 'atkS', 'dirt', 'dash', 'jump', 'guard'];
+  var PRESS_CODES = { atkV:1, atkH:2, atkS:3, dirt:4, dash:5, jump:6, guard:7 };
+  function q100(n){ return Math.round((+n || 0) * 100); }
+  /* Convidado: registra o toque na fila de redundância. A previsão
+     local continua no guestFrame, no frame do toque — a fila só
+     cuida de o anfitrião receber, sem duplicar a ação prevista. */
+  function queuePress(k){
+    var code = PRESS_CODES[k];
+    if (!code) return;
+    var ev = { id:++Net.pressSeq, k:k, code:code, sends:0,
+               at:performance.now(),
+               flags:(held.crouch && (k === 'atkV' || k === 'atkH')) ? 1 : 0 };
+    if (k === 'dash'){
+      ev.sh = pendingShunpo ? { x:pendingShunpo.x, y:pendingShunpo.y } : null;
+      ev.camX = camFwd.x; ev.camZ = camFwd.z;
+      ev.f = (held.fwd?1:0) - (held.back?1:0) + joyVec.y;
+      ev.r = (held.right?1:0) - (held.left?1:0) + joyVec.x;
+    }
+    Net.pressQueue.push(ev);
+    if (Net.pressQueue.length > 12) Net.pressQueue.shift(); /* fila travada não vira rajada velha */
+  }
+  function encodePress(ev){
+    if (ev.code !== 5) return [ev.id, ev.code, ev.flags];
+    return [ev.id, 5, ev.flags,
+            ev.sh ? q100(ev.sh.x) : 999, ev.sh ? q100(ev.sh.y) : 0,
+            q100(ev.camX), q100(ev.camZ), q100(ev.f), q100(ev.r)];
+  }
   function acceptRemoteInput(m){
-    if (m.seq){
-      if (m.seq <= Net.lastInSeq) return; /* input velho fora de ordem */
-      Net.lastInSeq = m.seq;
+    if (m.s){
+      if (m.s <= Net.lastInSeq) return; /* input velho fora de ordem */
+      Net.lastInSeq = m.s;
     }
     var R = Net.remote;
-    var f = Math.max(-1.2, Math.min(1.2, +m.f || 0));
-    var r = Math.max(-1.2, Math.min(1.2, +m.r || 0));
+    var f = Math.max(-1.2, Math.min(1.2, (+m.f || 0) / 100));
+    var r = Math.max(-1.2, Math.min(1.2, (+m.r || 0) / 100));
     var mag = Math.sqrt(f*f + r*r);
     if (mag > 1){ f /= mag; r /= mag; }
     R.f = f; R.r = r;
-    R.guard = !!m.guard; R.crouch = !!m.crouch;
-    var cx = +m.camX || 0, cz = +m.camZ || 0;
+    R.guard = !!(m.g & 1); R.crouch = !!(m.g & 2);
+    var cx = (+m.cx || 0) / 100, cz = (+m.cz || 0) / 100;
     var cl = Math.sqrt(cx*cx + cz*cz);
     if (cl > 0.01){ R.camX = cx / cl; R.camZ = cz / cl; }
-    if (m.press){
-      for (var k in m.press) if (m.press[k]) R.press[k] = true;
+    if (m.pr && m.pr.length){
+      var newAtk = false;
+      for (var i = 0; i < m.pr.length; i++){
+        var p = m.pr[i], id = p[0], k = PRESS_KEYS[p[1]];
+        if (!k || !(id > 0)) continue;
+        if (Net.seenPress[id]){ Net.pressDeduped++; continue; } /* repetição: já aplicado */
+        Net.seenPress[id] = true;
+        if (id > Net.seenPressMax){
+          Net.seenPressMax = id;
+          /* janela de ids vistos: esquece os muito velhos */
+          if (id % 64 === 0)
+            for (var old in Net.seenPress)
+              if (+old < id - 256) delete Net.seenPress[old];
+        }
+        if (k === 'guard') R.guardTap = true; /* aperto do aparo, mesmo se soltar rápido */
+        else R.press[k] = true;
+        if ((k === 'atkV' || k === 'atkH') && (p[2] & 1)) R.pressCrouch = true;
+        if (k === 'dash'){
+          R.shunpo = (p[3] !== 999) ? { x:(+p[3] || 0) / 100, y:(+p[4] || 0) / 100 } : null;
+          R.shunpoCam = { x:(+p[5] || 0) / 100, z:(+p[6] || 0) / 100 };
+          R.dashMove = { f:(+p[7] || 0) / 100, r:(+p[8] || 0) / 100 };
+        }
+        if (k === 'atkV' || k === 'atkH' || k === 'atkS') newAtk = true;
+      }
       /* golpe do convidado: credita o atraso de ida no início
-         (teto 50ms) se ele começar agora na simulação */
-      if ((m.press.atkV || m.press.atkH || m.press.atkS) && typeof E !== 'undefined' && E){
+         (teto 50ms) se ele começar agora na simulação — só no
+         primeiro recebimento, repetição não renova a compensação */
+      if (newAtk && typeof E !== 'undefined' && E){
         E._atkCompMs = Net.compAtkMs;
         E._atkCompUntil = simTime + 150;
       }
     }
-    if (m.shunpo) R.shunpo = m.shunpo;
     if (m.rtt > 0){ Net.peerRtt = m.rtt; updateCompensation(m.rtt); }
     Net.inputRecv++;
     var nowIn = performance.now();
@@ -16179,12 +16290,25 @@ window.Net = (function(){
     var mx = R.camX * R.f + (-R.camZ) * R.r;
     var mz = R.camZ * R.f + R.camX * R.r;
     var dashDir = null;
-    if (R.shunpo && R.press.dash){
+    if (R.press.dash && R.shunpo){
+      /* direção do slide com a câmera do instante do gesto, não a
+         do pacote repetido que por acaso chegou */
+      var cam = R.shunpoCam || R;
+      var cl = Math.sqrt(cam.x*cam.x + cam.z*cam.z) || 1;
+      var cx = cam.x / cl, cz = cam.z / cl;
       dashDir = {
-        x: R.camX * R.shunpo.y + (-R.camZ) * R.shunpo.x,
-        z: R.camZ * R.shunpo.y + R.camX * R.shunpo.x
+        x: cx * R.shunpo.y + (-cz) * R.shunpo.x,
+        z: cz * R.shunpo.y + cx * R.shunpo.x
       };
       mx = dashDir.x; mz = dashDir.z;
+    } else if (R.press.dash && R.dashMove){
+      /* shunpo sem slide (botão/Shift): movimento do instante do
+         toque, convertido pela câmera daquele instante */
+      var cam2 = R.shunpoCam || { x:R.camX, z:R.camZ };
+      var cl2 = Math.sqrt(cam2.x*cam2.x + cam2.z*cam2.z) || 1;
+      var cx2 = cam2.x / cl2, cz2 = cam2.z / cl2;
+      mx = cx2 * R.dashMove.f + (-cz2) * R.dashMove.r;
+      mz = cz2 * R.dashMove.f + cx2 * R.dashMove.r;
     }
     return { mx:mx, mz:mz, dashDir:dashDir };
   }
@@ -16194,7 +16318,10 @@ window.Net = (function(){
     var w = stale ? { mx:0, mz:0, dashDir:null } : inputToWorld(R);
     var inp = {
       mx:w.mx, mz:w.mz,
-      crouch:!stale && R.crouch, guard:!stale && R.guard,
+      crouch:!stale && (R.crouch || (first && R.pressCrouch)),
+      /* aperto da guarda vale neste subpasso mesmo se o estado
+         "segurando" já soltou: é o instante do aparo que não some */
+      guard:!stale && (R.guard || (first && R.guardTap)),
       jump:false,
       atkV:false, atkH:false, atkS:false, dirt:false, dash:false,
       dashDir:w.dashDir
@@ -16203,7 +16330,8 @@ window.Net = (function(){
       inp.jump = !!R.press.jump; inp.atkV = !!R.press.atkV;
       inp.atkH = !!R.press.atkH; inp.atkS = !!R.press.atkS; inp.dirt = !!R.press.dirt;
       inp.dash = !!R.press.dash;
-      R.press = {}; R.shunpo = null;
+      R.press = {}; R.shunpo = null; R.shunpoCam = null; R.dashMove = null;
+      R.guardTap = false; R.pressCrouch = false;
     }
     return inp;
   };
@@ -16212,18 +16340,23 @@ window.Net = (function(){
     /* toque manda na hora (force), sem esperar o ciclo de 16ms;
        coalescência só evita rajada de pacotes redundantes */
     if (!force && now - Net.lastInputSentAt < 10) return;
+    /* toque velho demais (queda/reconexão) não dispara atrasado */
+    Net.pressQueue = Net.pressQueue.filter(function(ev){
+      return ev.sends < 3 && now - ev.at < 1000;
+    });
     var f = (held.fwd?1:0) - (held.back?1:0) + joyVec.y;
     var r = (held.right?1:0) - (held.left?1:0) + joyVec.x;
     var seq = Net.inSeq + 1;
-    var ok = send({
-      t:'in', seq:seq, ts:now,
-      f:r3(f), r:r3(r),
-      guard:!!held.guard, crouch:!!held.crouch,
-      press:Net.latch, shunpo:Net.latchShunpo,
-      camX:r3(camFwd.x), camZ:r3(camFwd.z),
+    var msg = {
+      t:'in', s:seq,
+      f:q100(f), r:q100(r),
+      g:(held.guard ? 1 : 0) | (held.crouch ? 2 : 0),
+      cx:q100(camFwd.x), cz:q100(camFwd.z),
       rtt:Net.rttAvg ? Math.round(Net.rttAvg) : 0
-    });
-    if (!ok) return; /* fila cheia: latch fica pro próximo ciclo */
+    };
+    if (Net.pressQueue.length) msg.pr = Net.pressQueue.map(encodePress);
+    var ok = send(msg);
+    if (!ok) return; /* fila cheia: toque fica pra próxima tentativa, sem contar envio */
     Net.inSeq = seq;
     Net.lastInputSentAt = now;
     Net.inputSentAtBySeq[seq] = now;
@@ -16232,7 +16365,9 @@ window.Net = (function(){
       keys.slice(0, keys.length - 90).forEach(function(k){
         delete Net.inputSentAtBySeq[k];
       });
-    Net.latch = {}; Net.latchShunpo = null;
+    /* cada toque sai 3 vezes no total e sai da fila */
+    Net.pressQueue.forEach(function(ev){ ev.sends++; });
+    Net.pressQueue = Net.pressQueue.filter(function(ev){ return ev.sends < 3; });
     Net.inputSent++;
     if (now - Net.inputWindowAt >= 1000){
       Net.inputPerSec = Net.inputSent; Net.inputSent = 0;
@@ -16247,10 +16382,92 @@ window.Net = (function(){
     'walkPhase','moveAmt','crouchAmt','yaw','landT','staggerDur'];
   var BOOLS = ['airborne','crouch','atkSpecial','atkThrows','atkLow','armCrip','legCrip',
     'dropped','fallen','guardHeld','moving'];
+  /* v62 snapshot leve: lutador em array posicional, sem nome de
+     campo repetido 60×/s. Ordem fixa (mudar = mudar os dois lados
+     juntos, mesma build):
+       [estado, tipo, chave, altura, zona, bits booleanos,
+        x,z,airY, vy,vx,vz,kx,kz, stateT, atkDirX,atkDirZ,
+        atkStep, atkWindMult, combo, cdV,cdH,cdS, cdVMax,cdHMax,
+        cdSMax, dashT,dashCd, dashVX,dashVZ, blindT, dirt, wins,
+        deadT, hitFlash, walkPhase, moveAmt, crouchAmt, yaw,
+        landT, staggerDur]
+     Posição/direção/velocidade ×100 (2 casas), tempos em ms
+     inteiros, walkPhase/yaw dobrados pra uma volta. O decode
+     devolve o objeto de sempre: interpolação, previsão, idle
+     mala, glint local e HUD não mudam de comportamento. */
+  var STATE_CODES = { idle:0, atk:1, guard:2, stagger:3, dead:4, thrown:5 };
+  var STATE_NAMES = ['idle', 'atk', 'guard', 'stagger', 'dead', 'thrown'];
+  var ATK_CODES = { V:0, H:1, S:2 };
+  var ATK_NAMES = ['V', 'H', 'S'];
+  var ATKKEY_CODES = { '2V':0, '2H':1, '1V':2, '1H':3, '0V':4, '0H':5, '1S':6 };
+  var ATKKEY_NAMES = ['2V', '2H', '1V', '1H', '0V', '0H', '1S'];
+  var HEIGHT_CODES = { low:0, mid:1, high:2 };
+  var HEIGHT_NAMES = ['low', 'mid', 'high'];
+  var ZONE_CODES = { leg:0, arm:1, torso:2, head:3 };
+  var ZONE_NAMES = ['leg', 'arm', 'torso', 'head'];
+  function codeOf(map, v, fallback){
+    var c = map[v];
+    return c == null ? fallback : c;
+  }
+  function wrapAngle(a){
+    var w = (a + Math.PI) % (Math.PI * 2);
+    if (w < 0) w += Math.PI * 2;
+    return w - Math.PI;
+  }
   function packFighter(f){
-    var d = { state:f.state, atkType:f.atkType, atkKey:f.atkKey, atkHeight:f.atkHeight, atkZone:f.atkZone };
-    FIELDS.forEach(function(k){ d[k] = r3(f[k] || 0); });
-    BOOLS.forEach(function(k){ d[k] = !!f[k]; });
+    var bits = 0;
+    for (var i = 0; i < BOOLS.length; i++) if (f[BOOLS[i]]) bits |= (1 << i);
+    return [
+      codeOf(STATE_CODES, f.state, 0),
+      codeOf(ATK_CODES, f.atkType, 0),
+      codeOf(ATKKEY_CODES, f.atkKey, 2),
+      codeOf(HEIGHT_CODES, f.atkHeight, 1),
+      codeOf(ZONE_CODES, f.atkZone, 2),
+      bits,
+      q100(f.x), q100(f.z), q100(f.airY),
+      q100(f.vy), q100(f.vx), q100(f.vz), q100(f.kx), q100(f.kz),
+      Math.round(f.stateT || 0),
+      q100(f.atkDirX), q100(f.atkDirZ),
+      q100(f.atkStep), q100(f.atkWindMult == null ? 1 : f.atkWindMult),
+      f.combo || 0,
+      Math.round(f.cdV || 0), Math.round(f.cdH || 0), Math.round(f.cdS || 0),
+      Math.round(f.cdVMax || 0), Math.round(f.cdHMax || 0), Math.round(f.cdSMax || 0),
+      Math.round(f.dashT || 0), Math.round(f.dashCd || 0),
+      q100(f.dashVX), q100(f.dashVZ),
+      Math.round(f.blindT || 0), f.dirt || 0, f.wins || 0,
+      Math.round(f.deadT || 0), Math.round(f.hitFlash || 0),
+      q100(wrapAngle(f.walkPhase || 0)), q100(f.moveAmt), q100(f.crouchAmt),
+      q100(wrapAngle(f.yaw || 0)),
+      Math.round(f.landT || 0), Math.round(f.staggerDur || 0)
+    ];
+  }
+  function unpackFighter(a){
+    a = a || [];
+    var d = {
+      state:STATE_NAMES[a[0]] || 'idle',
+      atkType:ATK_NAMES[a[1]] || 'V',
+      atkKey:ATKKEY_NAMES[a[2]] || '1V',
+      atkHeight:HEIGHT_NAMES[a[3]] || 'mid',
+      atkZone:ZONE_NAMES[a[4]] || 'torso'
+    };
+    var bits = a[5] || 0;
+    for (var i = 0; i < BOOLS.length; i++) d[BOOLS[i]] = !!(bits & (1 << i));
+    d.x = (a[6] || 0) / 100; d.z = (a[7] || 0) / 100; d.airY = (a[8] || 0) / 100;
+    d.vy = (a[9] || 0) / 100; d.vx = (a[10] || 0) / 100; d.vz = (a[11] || 0) / 100;
+    d.kx = (a[12] || 0) / 100; d.kz = (a[13] || 0) / 100;
+    d.stateT = a[14] || 0;
+    d.atkDirX = (a[15] || 0) / 100; d.atkDirZ = (a[16] || 0) / 100;
+    d.atkStep = (a[17] || 0) / 100; d.atkWindMult = (a[18] == null ? 100 : a[18]) / 100;
+    d.combo = a[19] || 0;
+    d.cdV = a[20] || 0; d.cdH = a[21] || 0; d.cdS = a[22] || 0;
+    d.cdVMax = a[23] || 0; d.cdHMax = a[24] || 0; d.cdSMax = a[25] || 0;
+    d.dashT = a[26] || 0; d.dashCd = a[27] || 0;
+    d.dashVX = (a[28] || 0) / 100; d.dashVZ = (a[29] || 0) / 100;
+    d.blindT = a[30] || 0; d.dirt = a[31] || 0; d.wins = a[32] || 0;
+    d.deadT = a[33] || 0; d.hitFlash = a[34] || 0;
+    d.walkPhase = (a[35] || 0) / 100; d.moveAmt = (a[36] || 0) / 100;
+    d.crouchAmt = (a[37] || 0) / 100; d.yaw = (a[38] || 0) / 100;
+    d.landT = a[39] || 0; d.staggerDur = a[40] || 0;
     return d;
   }
   function applyFighter(f, d, isOwn){
@@ -16314,29 +16531,248 @@ window.Net = (function(){
     f._tx = d.x; f._tz = d.z; f._ty = d.airY;
     if (f._ix === undefined){ f._ix = d.x; f._iz = d.z; f._iy = d.airY; }
   }
+  /* ----- envelope compacto da snapshot (v62) -----
+     { t:'snap', s:seq, a:ack do input, p:fase, r:round,
+       tm:tempo×10, b:banner, x:[shake×10, flash×100, slow×100],
+       h:[lutador anfitrião], g:[lutador convidado],
+       pr:[[projétil],...] (só se houver),
+       ev:[[evento],...] (só se houver) }
+     Banner: [seq, título, sub] inteiro nas 6 primeiras snapshots
+     da troca, [seq, 0] quando apaga, depois só o seq.
+     Evento importante (som, impact frame, nome do golpe, arco,
+     riscos do shunpo) repete 1× na snapshot seguinte com o mesmo
+     id; o convidado deduplica — som de impacto não some com uma
+     snapshot perdida, e não toca duas vezes se as duas chegarem. */
+  var PHASE_CODES = { attract:0, intro:1, fight:2, roundEnd:3, matchEnd:4, paused:5 };
+  var PHASE_NAMES = ['attract', 'intro', 'fight', 'roundEnd', 'matchEnd', 'paused'];
+  var PROJ_CODES = { dirt:0, chain:1, foxfire:2, wave:3, petalwall:4 };
+  var PROJ_NAMES = ['dirt', 'chain', 'foxfire', 'wave', 'petalwall'];
+  function packProjectile(p){
+    return [codeOf(PROJ_CODES, p.kind || 'dirt', 0),
+            q100(p.x), q100(p.y), q100(p.z),
+            q100(p.vx), q100(p.vy), q100(p.vz),
+            p.zone ? codeOf(ZONE_CODES, p.zone, -1) : -1,
+            codeOf(HEIGHT_CODES, p.height || 'mid', 1),
+            p.owner === P ? 1 : 0,
+            p.phase === 'return' ? 1 : (p.phase === 'out' ? 0 : -1)];
+  }
+  function unpackProjectile(a){
+    return { kind:PROJ_NAMES[a[0]] || 'dirt',
+             x:(a[1] || 0) / 100, y:(a[2] || 0) / 100, z:(a[3] || 0) / 100,
+             vx:(a[4] || 0) / 100, vy:(a[5] || 0) / 100, vz:(a[6] || 0) / 100,
+             zone:a[7] >= 0 ? (ZONE_NAMES[a[7]] || null) : null,
+             height:HEIGHT_NAMES[a[8]] || 'mid',
+             ownerHost:!!a[9],
+             phase:a[10] === 1 ? 'return' : (a[10] === 0 ? 'out' : null) };
+  }
+  /* Eventos de FX/som em array: [código, id, ...args].
+     1 sfx nome · 2 impact força×100, tom · 3 sparks · 4 soulPuff
+     5 dustPuff · 6 spawnRing · 7 spawnImpactStar · 8 spawnGlow
+     9 slash quem · 10 shunpoLines quem, tipo · 11 move quem, nome,
+     combo, especial. Cor vai sem '#'; opts de sparks vai como
+     [códigoDaChave, valor, ...] com valor numérico em 3 casas. */
+  var EV_IMPORTANT = { sfx:true, impact:true, slash:true, shunpoLines:true, move:true };
+  var OPT_KEYS = ['dirX', 'dirZ', 'spread', 'color2', 'size', 'life', 'grav',
+                  'swirl', 'centerX', 'centerZ', 'alpha', 'drag', 'spin',
+                  'grow', 'pull', 'spreadPos', 'spreadY', 'vx', 'vy', 'vz',
+                  'jitter', 'rot', 'rotSpread'];
+  function packColor(c){
+    return (typeof c === 'string' && c.charAt(0) === '#') ? c.slice(1) : c;
+  }
+  function unpackColor(c){
+    return (typeof c === 'string' && /^[0-9a-fA-F]{6}$/.test(c)) ? '#' + c : c;
+  }
+  function packOpts(o){
+    if (!o) return 0;
+    var out = [];
+    for (var k in o){
+      var idx = OPT_KEYS.indexOf(k);
+      if (idx < 0) continue; /* chave desconhecida não viaja (só visual) */
+      out.push(idx, k === 'color2' ? packColor(o[k]) : r3(+o[k] || 0));
+    }
+    return out.length ? out : 0;
+  }
+  function unpackOpts(a){
+    if (!a || !a.length) return null;
+    var o = {};
+    for (var i = 0; i + 1 < a.length; i += 2){
+      var k = OPT_KEYS[a[i]];
+      if (k) o[k] = k === 'color2' ? unpackColor(a[i + 1]) : a[i + 1];
+    }
+    return o;
+  }
+  function encodeEvent(ev){
+    var id = ev._eid || 0, a = ev.a || [];
+    switch (ev.k){
+      case 'sfx': return [1, id, ev.n];
+      case 'impact':
+        return [2, id, q100(a[0] == null ? 0.7 : a[0]),
+                a[1] === 'gold' ? 1 : (a[1] === 'red' ? 2 : 0)];
+      case 'sparks':
+        return [3, id, q100(a[0]), q100(a[1]), q100(a[2]), packColor(a[3]),
+                a[4] || 0, q100(a[5]), packOpts(a[6])];
+      case 'soulPuff':
+        return [4, id, q100(a[0]), q100(a[1]), q100(a[2]), q100(a[3] == null ? 1 : a[3])];
+      case 'dustPuff':
+        return [5, id, q100(a[0]), q100(a[1]), q100(a[2]), packColor(a[3]),
+                a[4] || 0, q100(a[5])];
+      case 'spawnRing':
+        return [6, id, q100(a[0]), q100(a[1]), q100(a[2]), packColor(a[3]),
+                q100(a[4]), Math.round(a[5] || 0), q100(a[6] == null ? 0.68 : a[6]),
+                a[7] === 'billboard' ? 1 : 0, a[8] ? 1 : 0];
+      case 'spawnImpactStar':
+        return [7, id, q100(a[0]), q100(a[1]), q100(a[2]), packColor(a[3]),
+                q100(a[4] == null ? 1 : a[4])];
+      case 'spawnGlow':
+        return [8, id, q100(a[0]), q100(a[1]), q100(a[2]), packColor(a[3]),
+                q100(a[4]), Math.round(a[5] || 0), q100(a[6] == null ? 0.72 : a[6])];
+      case 'slash': return [9, id, ev.who === 'h' ? 1 : 0];
+      case 'shunpoLines': return [10, id, ev.who === 'h' ? 1 : 0, ev.kind === 'in' ? 1 : 0];
+      case 'move': /* nome sai da técnica no convidado, não viaja texto */
+        return [11, id, ev.who === 'h' ? 1 : 0,
+                codeOf(ATKKEY_CODES, ev.atkKey, 2),
+                ev.combo || 1, ev.special ? 1 : 0];
+    }
+    return null;
+  }
+  function decodeEvent(a){
+    if (!a || !a.length) return null;
+    var id = a[1] || 0, ev = null;
+    function xyz(i){ return [(a[i] || 0) / 100, (a[i + 1] || 0) / 100, (a[i + 2] || 0) / 100]; }
+    switch (a[0]){
+      case 1: ev = { k:'sfx', n:a[2] }; break;
+      case 2: ev = { k:'impact', a:[(a[2] || 0) / 100,
+                    a[3] === 1 ? 'gold' : (a[3] === 2 ? 'red' : 'white')] }; break;
+      case 3: ev = { k:'sparks', a:xyz(2).concat([unpackColor(a[5]), a[6] || 0,
+                    (a[7] || 0) / 100, unpackOpts(a[8])]) }; break;
+      case 4: ev = { k:'soulPuff', a:xyz(2).concat([(a[5] || 0) / 100]) }; break;
+      case 5: ev = { k:'dustPuff', a:xyz(2).concat([unpackColor(a[5]), a[6] || 0,
+                    (a[7] || 0) / 100]) }; break;
+      case 6: ev = { k:'spawnRing', a:xyz(2).concat([unpackColor(a[5]),
+                    (a[6] || 0) / 100, a[7] || 0, (a[8] || 0) / 100,
+                    a[9] ? 'billboard' : 'ground', !!a[10]]) }; break;
+      case 7: ev = { k:'spawnImpactStar', a:xyz(2).concat([unpackColor(a[5]),
+                    (a[6] || 0) / 100]) }; break;
+      case 8: ev = { k:'spawnGlow', a:xyz(2).concat([unpackColor(a[5]),
+                    (a[6] || 0) / 100, a[7] || 0, (a[8] || 0) / 100]) }; break;
+      case 9: ev = { k:'slash', who:a[2] ? 'h' : 'g' }; break;
+      case 10: ev = { k:'shunpoLines', who:a[2] ? 'h' : 'g',
+                      kind:a[3] ? 'in' : 'out' }; break;
+      case 11: {
+        var mf = a[2] ? E : P; /* no convidado, E é o anfitrião */
+        var mkey = ATKKEY_NAMES[a[3]] || '1V';
+        var mmv = (typeof CHAR_MOVES !== 'undefined' && mf && CHAR_MOVES[mf.charId])
+          ? CHAR_MOVES[mf.charId][mkey] : null;
+        ev = { k:'move', who:a[2] ? 'h' : 'g', name:mmv ? mmv.name : '',
+               combo:a[4] || 1, special:!!a[5] };
+        break;
+      }
+    }
+    if (ev) ev._eid = id;
+    return ev;
+  }
+  function encodeBanner(){
+    var key = banner ? banner.title + '\n' + (banner.sub || '') : '';
+    if (key !== Net.bannerKey){
+      Net.bannerKey = key;
+      Net.bannerSeq++;
+      Net.bannerRepeat = 0;
+    }
+    /* contador de repetições só avança com envio confirmado
+       (sendSnapshot): fila cheia não consome as 6 chances */
+    if (Net.bannerRepeat < 6)
+      return banner ? [Net.bannerSeq, banner.title, banner.sub || '']
+                    : [Net.bannerSeq, 0];
+    return Net.bannerSeq;
+  }
+  function noteSnapBytes(n){
+    if (!(n > 0)) return;
+    Net.snapBytesLast = n;
+    Net.snapBytesAvg = Net.snapBytesAvg == null ? n
+      : Net.snapBytesAvg * 0.95 + n * 0.05;
+  }
   function sendSnapshot(){
     if (Net.role !== 'host' || !Net.connected || !Net.inMatch) return;
-    var ev = Net.events;
-    var ok = send({
-      t:'snap', seq:Net.seq + 1, ts:performance.now(),
-      ack:Net.lastInSeq, /* convidado mede o pipeline input->snapshot */
-      phase:phase, round:roundNum, time:r3(timeLeft),
-      banner:banner ? { title:banner.title, sub:banner.sub || '' } : null,
-      shake:r3(shake), flash:r3(flashRed), slow:r3(slowmo),
-      h:packFighter(P), g:packFighter(E),
-      proj:projectiles.map(function(p){
-        return { kind:p.kind || 'dirt', x:r3(p.x), y:r3(p.y), z:r3(p.z),
-                 vx:r3(p.vx||0), vy:r3(p.vy||0), vz:r3(p.vz||0),
-                 zone:p.zone || null, height:p.height || 'mid',
-                 ownerHost:p.owner === P, phase:p.phase || null };
-      }),
-      ev:ev
-    });
-    if (ok){ Net.seq++; Net.events = []; }
+    var evAll = Net.prevEv.concat(Net.events);
+    var msg = {
+      t:'snap', s:Net.seq + 1,
+      a:Net.lastInSeq, /* convidado mede o pipeline input->snapshot */
+      p:codeOf(PHASE_CODES, phase, 2), r:roundNum,
+      tm:Math.round((timeLeft || 0) * 10),
+      b:encodeBanner(),
+      x:[Math.round((shake || 0) * 10), q100(flashRed), q100(slowmo)],
+      h:packFighter(P), g:packFighter(E)
+    };
+    if (projectiles.length) msg.pr = projectiles.map(packProjectile);
+    if (evAll.length){
+      msg.ev = [];
+      evAll.forEach(function(ev, i){
+        var enc = encodeEvent(ev);
+        if (enc){ enc._repeat = i < Net.prevEv.length; msg.ev.push(enc); }
+      });
+      /* orçamento de bytes: snapshot típica fica ~320-400B; num
+         frame carregado, poda primeiro o visual descartável
+         (partícula/anel/brilho) e depois a cópia repetida do
+         importante — estado, som, impact e nome do golpe frescos
+         nunca são podados */
+      var size = JSON.stringify(msg).length;
+      while (size > 600 && msg.ev.length){
+        var drop = -1;
+        for (var i = msg.ev.length - 1; i >= 0; i--)
+          if ([1,2,9,10,11].indexOf(msg.ev[i][0]) < 0){ drop = i; break; }
+        if (drop < 0)
+          for (var j = msg.ev.length - 1; j >= 0; j--)
+            if (msg.ev[j]._repeat){ drop = j; break; }
+        if (drop < 0) break;
+        msg.ev.splice(drop, 1);
+        size = JSON.stringify(msg).length;
+      }
+      msg.ev.forEach(function(enc){ delete enc._repeat; });
+      if (!msg.ev.length) delete msg.ev;
+    }
+    var ok = send(msg);
+    if (ok){
+      Net.seq++;
+      if (Array.isArray(msg.b)) Net.bannerRepeat++;
+      noteSnapBytes(JSON.stringify(msg).length);
+      /* importante repete na próxima; o resto já foi */
+      Net.prevEv = Net.events.filter(function(ev){ return EV_IMPORTANT[ev.k]; });
+      Net.events = [];
+    }
+    /* se a fila estava cheia, eventos ficam pra próxima tentativa
+       com os mesmos ids — nada se perde nem duplica no convidado */
   }
-  function acceptSnapshot(m){
+  /* Decode devolve o objeto que acceptSnapshot sempre consumiu */
+  function decodeSnapshot(m){
+    var d = {
+      seq:m.s || 0, ack:m.a || 0,
+      phase:PHASE_NAMES[m.p] || 'fight',
+      round:m.r, time:(m.tm || 0) / 10,
+      shake:((m.x && m.x[0]) || 0) / 10,
+      flash:((m.x && m.x[1]) || 0) / 100,
+      slow:((m.x && m.x[2]) == null ? 100 : m.x[2]) / 100,
+      h:unpackFighter(m.h), g:unpackFighter(m.g),
+      proj:(m.pr || []).map(unpackProjectile),
+      ev:[], banner:undefined /* undefined = sem troca; null = apagou */
+    };
+    if (Array.isArray(m.b)){
+      d.bannerSeq = m.b[0];
+      d.banner = m.b[1] ? { title:m.b[1], sub:m.b[2] || '' } : null;
+    } else if (typeof m.b === 'number'){
+      d.bannerSeq = m.b;
+      if (m.b !== Net.guestBannerSeq) d.banner = null; /* perdeu o texto: não mostra o velho */
+    }
+    (m.ev || []).forEach(function(a){
+      var ev = decodeEvent(a);
+      if (ev) d.ev.push(ev);
+    });
+    return d;
+  }
+  function acceptSnapshot(raw){
     if (!Net.inMatch) return;
-    if (Net.snap && m.seq <= Net.snap.seq) return;
+    if (Net.snap && (raw.s || 0) <= Net.snap.seq) return;
+    noteSnapBytes(JSON.stringify(raw).length);
+    var m = decodeSnapshot(raw);
     var prevPhase = phase;
     var nowSnap = performance.now();
     if (Net.lastSnapAt){
@@ -16371,10 +16807,17 @@ window.Net = (function(){
       flashRed = Math.max(flashRed, m.flash || 0);
     }
     slowmo = m.slow || 1;
-    if (m.banner){
-      if (!banner || banner.title !== m.banner.title || banner.sub !== m.banner.sub)
-        banner = { title:m.banner.title, sub:m.banner.sub, t:0, dur:2300 };
-    } else banner = null;
+    /* banner por número de troca: texto inteiro só quando troca
+       (repetido 6× contra perda); seq igual = mantém o que está
+       na tela, inclusive o relógio dele */
+    if (m.banner !== undefined){
+      if (m.bannerSeq !== Net.guestBannerSeq || !banner ||
+          (m.banner && (banner.title !== m.banner.title || banner.sub !== m.banner.sub)))
+        banner = m.banner
+          ? { title:m.banner.title, sub:m.banner.sub, t:0, dur:2300 }
+          : null;
+      Net.guestBannerSeq = m.bannerSeq;
+    }
     applyFighter(P, m.g, true); /* eu sou o convidado */
     applyFighter(E, m.h, false); /* rival é o anfitrião */
     if (roundChanged){
@@ -16394,7 +16837,21 @@ window.Net = (function(){
     if (banner && banner.title === 'TERRA NOS OLHOS!')
       banner.sub = P.blindT > 0 ? 'Você está cego por alguns segundos!' : E.name + ' está cego!';
     applyProjectiles(m.proj || []);
-    (m.ev || []).forEach(replayEvent);
+    /* evento importante repete 1× na snapshot seguinte: aqui ele
+       toca uma vez só, tenha chegado na primeira ou na repetição */
+    (m.ev || []).forEach(function(ev){
+      if (ev._eid){
+        if (Net.seenEv[ev._eid]){ Net.evDeduped++; return; }
+        Net.seenEv[ev._eid] = true;
+        if (ev._eid > Net.seenEvMax){
+          Net.seenEvMax = ev._eid;
+          if (ev._eid % 64 === 0)
+            for (var old in Net.seenEv)
+              if (+old < ev._eid - 512) delete Net.seenEv[old];
+        }
+      }
+      replayEvent(ev);
+    });
     if (phase === 'matchEnd' && prevPhase !== 'matchEnd') guestMatchEnd();
     syncHUD(false);
   }
@@ -16437,15 +16894,18 @@ window.Net = (function(){
   };
   Net.guestFrame = function(rawDt){
     var pred = Net.pred, now = performance.now();
-    var hadPress = false;
+    var hadPress = false, guardQueued = false;
     /* trava os toques e prevê a ação na hora: o convidado vê o
        próprio golpe/shunpo no frame do toque, não um RTT
        depois. A previsão é só visual — quem julga é o anfitrião,
-       e o snapshot reconcilia sem teleporte (applyFighter). */
+       e o snapshot reconcilia sem teleporte (applyFighter).
+       v62: o toque entra na fila redundante com id (queuePress)
+       e repete nos 2 inputs seguintes; a previsão não repete. */
     for (var k in pressed){
       if (pressed[k]){
         hadPress = true;
-        Net.latch[k] = true;
+        if (PRESS_CODES[k]) queuePress(k);
+        if (k === 'guard') guardQueued = true;
         if (k === 'atkV' && P.cdV > 0 && typeof cdDenied === 'function') cdDenied('V');
         if (k === 'atkH' && P.cdH > 0 && typeof cdDenied === 'function') cdDenied('H');
         if (k === 'atkS' && P.cdS > 0 && typeof cdDenied === 'function') cdDenied('S');
@@ -16499,7 +16959,15 @@ window.Net = (function(){
       }
       delete pressed[k];
     }
-    if (pendingShunpo){ Net.latchShunpo = pendingShunpo; pendingShunpo = null; hadPress = true; }
+    if (pendingShunpo){ pendingShunpo = null; hadPress = true; }
+    /* aperto da guarda (aparo): botão de toque só segura held.guard,
+       sem pressed — a borda de subida vira evento redundante igual
+       ao teclado, sem duplicar quando os dois sinais vêm juntos */
+    if (held.guard && !Net.guardWasHeld && !guardQueued){
+      queuePress('guard');
+      hadPress = true;
+    }
+    Net.guardWasHeld = !!held.guard;
     if (hadPress) sendGuestInput(true); /* toque não espera o ciclo */
     simTime += rawDt;
 
@@ -16640,7 +17108,7 @@ window.Net = (function(){
     window[name] = function(){
       if (recording() && Net.events.length < 80){
         var ev = makeEvent.apply(null, arguments);
-        if (ev) Net.events.push(ev);
+        if (ev){ ev._eid = ++Net.evSeq; Net.events.push(ev); }
       }
       Net.fxDepth++;
       try { return orig[name].apply(null, arguments); }
@@ -16671,7 +17139,7 @@ window.Net = (function(){
   wrapFx('spawnSlashArc', function(f){ return { k:'slash', who:whoOf(f) }; });
   wrapFx('spawnShunpoLines', function(f, kind){ return { k:'shunpoLines', who:whoOf(f), kind:kind }; });
   wrapFx('showMoveLabel', function(f, mv){
-    return { k:'move', who:whoOf(f), name:mv ? mv.name : '',
+    return { k:'move', who:whoOf(f), atkKey:f.atkKey,
              combo:f.combo || 1, special:!!f.atkSpecial };
   });
   function replayEvent(ev){
@@ -16710,7 +17178,11 @@ window.Net = (function(){
   setInterval(function(){
     if (!Net.active || !Net.connected) return;
     if (Net.role === 'host'){
-      if (phase !== 'fight'){ Net.remote.press = {}; Net.remote.shunpo = null; }
+      if (phase !== 'fight'){
+        Net.remote.press = {}; Net.remote.shunpo = null;
+        Net.remote.shunpoCam = null; Net.remote.dashMove = null;
+        Net.remote.guardTap = false; Net.remote.pressCrouch = false;
+      }
       sendSnapshot();
     } else if (Net.role === 'guest' && Net.inMatch){
       sendGuestInput();
@@ -16733,10 +17205,14 @@ window.Net = (function(){
              rtt:Net.rttAvg ? Math.round(Net.rttAvg) : 0 });
     }
   });
+  /* v62: ping a cada 500ms em luta (RTT reativo), 1s no lobby */
+  var pingTick = 0;
   setInterval(function(){
-    if (Net.active && Net.connected)
-      send({ t:'ping', ts:performance.now(),
-             rtt:Net.rttAvg ? Math.round(Net.rttAvg) : 0 });
+    pingTick++;
+    if (!Net.active || !Net.connected) return;
+    if (!Net.inMatch && pingTick % 2) return;
+    send({ t:'ping', ts:performance.now(),
+           rtt:Net.rttAvg ? Math.round(Net.rttAvg) : 0 });
   }, PING_MS);
 
   /* ---------- copiar código / convite ---------- */
@@ -16813,6 +17289,9 @@ window.Net = (function(){
 
   /* exposto pra simulação do protocolo em teste */
   Net._test = { cleanCode:cleanCode, packFighter:packFighter,
+                unpackFighter:unpackFighter,
+                encodeEvent:encodeEvent, decodeEvent:decodeEvent,
+                decodeSnapshot:decodeSnapshot, queuePress:queuePress,
                 applyFighter:applyFighter, inputToWorld:inputToWorld,
                 acceptRemoteInput:acceptRemoteInput, acceptSnapshot:acceptSnapshot,
                 sendSnapshot:sendSnapshot, onMessage:onMessage,
