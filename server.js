@@ -134,6 +134,11 @@ function createSignalingServer(options = {}) {
     weak_password: [400, 'Senha deve ter pelo menos 8 caracteres.'],
     username_taken: [409, 'Esse usuário já existe. Tenta entrar ou escolhe outro nome.'],
     user_not_found: [404, 'Conta não encontrada.'],
+    invalid_match: [400, 'Partida inválida.'],
+    invalid_reporter: [400, 'Quem relata precisa ser um dos jogadores.'],
+    invalid_winner: [400, 'Vencedor inválido.'],
+    match_mismatch: [409, 'Jogadores não batem com o registro da partida.'],
+    guest_no_points: [400, 'Partida valendo exige duas contas. Convidado não pontua.'],
   };
 
   async function handleHttp(req, res) {
@@ -175,7 +180,7 @@ function createSignalingServer(options = {}) {
       return handleHttpTransport(req, res,
         path === '/http/get' ? '/http/message' : '/http/poll', body);
     }
-    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking';
+    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result';
     if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
     if (!accounts) {
       return json(res, 503, { ok: false, error: 'accounts_unavailable',
@@ -216,6 +221,54 @@ function createSignalingServer(options = {}) {
       if (req.method === 'POST' && path === '/auth/logout') {
         await accounts.logout(bearer(req));
         return json(res, 200, { ok: true }, req);
+      }
+
+      if (req.method === 'POST' && path === '/match/result') {
+        // Ranking/XP (v55): só partida online real entre duas contas,
+        // confirmada pelos dois lados. IA/convidado nunca chegam aqui
+        // pontuando: sem sessão não relata; rival sem conta é recusado.
+        const profile = await accounts.authenticate(bearer(req));
+        if (!profile) return json(res, 401, { ok: false, error: 'invalid_session',
+          message: 'Sessão expirada. Entra de novo.' }, req);
+        const body = await readJsonBody(req);
+        const matchId = String(body.matchId || '').trim();
+        const opponentId = String(body.opponentId || '').trim();
+        const roundsMe = Number(body.roundsMe), roundsOpponent = Number(body.roundsOpponent);
+        const durationSec = Math.floor(Number(body.durationSec) || 0);
+        const winner = String(body.winner || ''); // 'me' | 'opponent' | 'draw'
+        const validRounds = [roundsMe, roundsOpponent].every(
+          n => Number.isInteger(n) && n >= 0 && n <= 3) && !(roundsMe === 3 && roundsOpponent === 3);
+        const validWinner = (winner === 'me' && roundsMe > roundsOpponent) ||
+          (winner === 'opponent' && roundsOpponent > roundsMe) ||
+          (winner === 'draw' && roundsMe === roundsOpponent);
+        if (!/^[A-Za-z0-9_-]{6,80}$/.test(matchId) || !opponentId || opponentId === profile.id ||
+            !validRounds || !validWinner || durationSec < 0 || durationSec > 3600) {
+          return json(res, 400, { ok: false, error: 'invalid_match',
+            message: 'Relato de partida inválido.' }, req);
+        }
+        const opponent = accountsStore.getUserById
+          ? await accountsStore.getUserById(opponentId) : null;
+        if (!opponent) {
+          return json(res, 400, { ok: false, error: 'guest_no_points',
+            message: 'Partida valendo exige duas contas. Convidado não pontua.' }, req);
+        }
+        // Ordem canônica A/B para os dois relatos baterem independente
+        // de quem relata primeiro.
+        const meFirst = profile.id < opponentId;
+        const playerA = meFirst ? profile.id : opponentId;
+        const playerB = meFirst ? opponentId : profile.id;
+        const winnerId = winner === 'draw' ? null : winner === 'me' ? profile.id : opponentId;
+        const { match, appliedNow } = await accounts.recordMatch({
+          matchId, playerA, playerB, winnerId,
+          roundsA: meFirst ? roundsMe : roundsOpponent,
+          roundsB: meFirst ? roundsOpponent : roundsMe,
+          reportedBy: profile.id, durationSec,
+        });
+        const fresh = await accounts.authenticate(bearer(req));
+        const reward = match.status === 'applied' && match.rewards
+          ? (match.rewards[profile.id] || null) : null;
+        return json(res, 200, { ok: true, status: match.status, appliedNow,
+          reward, profile: fresh }, req);
       }
       if (req.method === 'GET' && path === '/ranking') {
         const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
@@ -278,10 +331,11 @@ function createSignalingServer(options = {}) {
   function publicPeer(slot) {
     if (!slot) return null;
     return { role: slot.role, name: slot.name || null, character: slot.character || null,
+             accountId: slot.accountId || null,
              ready: !!slot.ready, connected: clientConnected(slot.client) };
   }
   function roomState(room) {
-    return { code: room.code, host: publicPeer(room.host), guest: publicPeer(room.guest) };
+    return { code: room.code, matchId: room.matchId, host: publicPeer(room.host), guest: publicPeer(room.guest) };
   }
   function peerOf(room, slot) { return slot.role === 'host' ? room.guest : room.host; }
   function touch(room) { room.lastActivityAt = now(); }
@@ -289,13 +343,14 @@ function createSignalingServer(options = {}) {
   function makeRoom() {
     let code;
     do { code = randomCode(6); } while (rooms.has(code));
-    const room = { code, host: null, guest: null, createdAt: now(), lastActivityAt: now() };
+    const room = { code, matchId: 'm_' + randomToken(), host: null, guest: null, createdAt: now(), lastActivityAt: now() };
     rooms.set(code, room);
     return room;
   }
 
   function attach(client, room, role, meta = {}) {
     const slot = { role, client, token: randomToken(), name: meta.name || null,
+                   accountId: meta.accountId ? String(meta.accountId).slice(0, 80) : null,
                    character: meta.character || null, ready: false, disconnectedAt: null };
     room[role] = slot;
     client.session = { room, slot };
@@ -379,7 +434,7 @@ function createSignalingServer(options = {}) {
       cand.client.queueEntry = null;
     }
     if (!rival) {
-      const entry = { client, character: msg.character || null, name: msg.name || null, since: now() };
+      const entry = { client, character: msg.character || null, name: msg.name || null, accountId: msg.accountId || null, since: now() };
       queue.push(entry);
       client.queueEntry = entry;
       return send(client, { type: 'queue-waiting', position: queue.length });
@@ -430,6 +485,7 @@ function createSignalingServer(options = {}) {
     if (!s) return fail(client, 'not_in_room', 'Entra numa sala antes.');
     if (msg.character) s.slot.character = msg.character;
     if (msg.name) s.slot.name = String(msg.name).slice(0, 40);
+    if (msg.accountId) s.slot.accountId = String(msg.accountId).slice(0, 80);
     touch(s.room);
     const peer = peerOf(s.room, s.slot);
     if (peer && peer.client) sendToSlot(peer, { type: 'presence', from: s.slot.role, room: roomState(s.room) });

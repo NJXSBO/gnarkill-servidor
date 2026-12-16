@@ -280,3 +280,24 @@ servidor ganhou uma segunda rota com a **mesma lógica** de salas/fila:
   dentro = requisição simples, sem preflight CORS.
 - Testes: `test/http-transport.test.js` (dois clientes só-HTTP, HTTP×WS,
   cancelamento, expiração, sala por código).
+
+## Ranking e XP por partida real (v55, 15/12/2026)
+
+`POST /match/result` (Bearer da sessão) registra o relato de uma partida
+online real: `{matchId, opponentId, winner: me|opponent|draw, roundsMe,
+roundsOpponent, durationSec}`. Regras:
+
+- **Só contra jogador real com conta**: sem sessão não relata; rival sem
+  conta (convidado) é recusado com `guest_no_points`. IA/solo nunca pontua.
+- **Confirmação dos dois lados**: 1º relato fica `pending`; 2º relato
+  coincidente aplica uma única vez (`applied`, idempotente por `matchId`);
+  divergência vira `disputed` e não pontua.
+- Pontos: vitória 25 + 5/round de diferença, derrota 5, empate 10.
+  XP: vitória 60 + 10/round, derrota 25, empate 30. Elo K=32, inicial 1000.
+  Level pela curva `50·L·(L−1)`. Ranking: Elo → pontos → vitórias.
+- Anti-farm: repetir o mesmo adversário no mesmo dia rende metade, depois
+  um quarto; partida com menos de 20s não rende nada nem conta V/D.
+- Salas/fila agora carregam `accountId` de cada jogador e `room.matchId`
+  compartilhado, para o cliente relatar a partida certa.
+- Limite honesto: sem servidor autoritativo da luta, dois clientes em
+  conluio ainda podem forjar relatos coincidentes.

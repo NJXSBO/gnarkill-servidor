@@ -46,7 +46,7 @@ class AccountsService {
   constructor(store, options = {}) {
     this.store = store;
     this.sessionTtlMs = options.sessionTtlMs ?? SESSION_TTL_MS;
-    this.antiFarmWindowMs = options.antiFarmWindowMs ?? 60 * 60 * 1000;
+    this.antiFarmWindowMs = options.antiFarmWindowMs ?? 24 * 60 * 60 * 1000; // mesmo dia
   }
 
   async register({ username, password, displayName } = {}) {
@@ -170,7 +170,7 @@ class AccountsService {
     }
     let match = await this.store.getMatch(matchId);
     if (match && match.status === 'applied') return { match, appliedNow: false };
-    const report = { winnerId, roundsA, roundsB };
+    const report = { winnerId, roundsA, roundsB, durationSec };
     if (!match) {
       match = {
         id: matchId, playerA, playerB, durationSec,
@@ -193,6 +193,7 @@ class AccountsService {
     }
     match.status = 'applied';
     match.winnerId = winnerId; match.roundsA = roundsA; match.roundsB = roundsB;
+    match.durationSec = Math.min(...reports.map(r => Number(r.durationSec) || 0));
     match.appliedAt = now();
     match.rewards = await this._applyRewards(match);
     await this.store.saveMatch(match);
@@ -209,8 +210,8 @@ class AccountsService {
       m.id !== match.id && m.status === 'applied' &&
       ((m.playerA === a.id && m.playerB === b.id) || (m.playerA === b.id && m.playerB === a.id)) &&
       now() - (m.appliedAt || 0) < this.antiFarmWindowMs);
-    const farmFactor = [1, 1, 0.5, 0.25][Math.min(past.length, 3)] ?? 0;
-    const tooShort = match.durationSec > 0 && match.durationSec < 20;
+    const farmFactor = [1, 0.5, 0.25][Math.min(past.length, 2)]; // 1ª cheia, repetição metade, depois um quarto
+    const tooShort = !(match.durationSec >= 20); // sem duração comprovada >=20s não rende
     const factor = tooShort ? 0 : farmFactor;
 
     const scoreA = match.winnerId === a.id ? 1 : match.winnerId === b.id ? 0 : 0.5;
@@ -225,17 +226,21 @@ class AccountsService {
     const rb = rewardFor(b, match.winnerId === b.id, !match.winnerId);
     await this.store.updateUser(a.id, {
       xp: a.xp + ra.xp, points: a.points + ra.points, elo: a.elo + eloDelta,
-      wins: a.wins + (match.winnerId === a.id ? 1 : 0),
-      losses: a.losses + (match.winnerId === b.id ? 1 : 0),
-      draws: a.draws + (!match.winnerId ? 1 : 0),
+      wins: a.wins + (!tooShort && match.winnerId === a.id ? 1 : 0),
+      losses: a.losses + (!tooShort && match.winnerId === b.id ? 1 : 0),
+      draws: a.draws + (!tooShort && !match.winnerId ? 1 : 0),
     });
     await this.store.updateUser(b.id, {
       xp: b.xp + rb.xp, points: b.points + rb.points, elo: b.elo - eloDelta,
-      wins: b.wins + (match.winnerId === b.id ? 1 : 0),
-      losses: b.losses + (match.winnerId === a.id ? 1 : 0),
-      draws: b.draws + (!match.winnerId ? 1 : 0),
+      wins: b.wins + (!tooShort && match.winnerId === b.id ? 1 : 0),
+      losses: b.losses + (!tooShort && match.winnerId === a.id ? 1 : 0),
+      draws: b.draws + (!tooShort && !match.winnerId ? 1 : 0),
     });
-    return { factor, eloDelta, [a.id]: ra, [b.id]: rb };
+    const lvl = (u, r) => ({ previousLevel: levelFromXp(u.xp),
+      level: levelFromXp(u.xp + r.xp), leveledUp: levelFromXp(u.xp + r.xp) > levelFromXp(u.xp) });
+    return { factor, eloDelta,
+      [a.id]: { ...ra, elo: eloDelta, ...lvl(a, ra) },
+      [b.id]: { ...rb, elo: -eloDelta, ...lvl(b, rb) } };
   }
 
   async ranking(limit = 50) {
