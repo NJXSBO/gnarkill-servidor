@@ -2,12 +2,95 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#14161a" />
     <meta name="description" content="Duelo de samurais chibi em 3D cartunesco, nas regras do Bushido Blade: sem barra de vida, um golpe limpo decide. Jogue solo contra a IA ou online na partida rápida e por código de sala." />
     <link rel="icon" href="data:," />
     <title>Duelo do Gnarkill Samurai</title>
+    <script>
+      /* ============================================================
+         v56 — a tela manda: horizontal ou vertical, o jogo se adapta
+         Detecta a orientação da área visível (monitor deitado, monitor
+         em pé, celular girando, janela redimensionada) antes do primeiro
+         desenho e mantém a leitura viva: resize, giro do aparelho,
+         barra do navegador aparecendo/sumindo e teclado abrindo.
+         Publica em <html>: data-orientacao (vertical|horizontal),
+         data-formato (retrato-alto|retrato|quadrado|paisagem|
+         paisagem-larga), data-altura-tela (baixa|normal|alta) e as
+         variáveis --aspecto, --arena-ratio e --app-h. O CSS da v56 e a
+         câmera leem daqui. Nada de fullscreen real nem trava de
+         orientação: girar no meio da luta só reenquadra, sem resetar
+         partida, placar ou conexão.
+         Histerese perto do quadrado (só vira com folga) e teclado
+         aberto não vira a tela: digitar o código da sala em pé não
+         pode fingir que o monitor deitou.
+         ============================================================ */
+      (function(){
+        var raiz = document.documentElement;
+        var atual = null; /* 'vertical' | 'horizontal' */
+        function numero(v, padrao){ return (typeof v === 'number' && isFinite(v) && v > 0) ? v : padrao; }
+        function atualizar(){
+          var w = Math.round(numero(window.innerWidth, 0));
+          var h = Math.round(numero(window.innerHeight, 0));
+          if (!w || !h) return;
+          var aspecto = w / h;
+          var foco = document.activeElement;
+          var digitando = !!(foco && (foco.tagName === 'INPUT' || foco.tagName === 'TEXTAREA'));
+          var nova;
+          if (atual && digitando) nova = atual;
+          else if (atual === 'vertical') nova = aspecto > 1.08 ? 'horizontal' : 'vertical';
+          else if (atual === 'horizontal') nova = aspecto < 0.92 ? 'vertical' : 'horizontal';
+          else nova = aspecto >= 1 ? 'horizontal' : 'vertical';
+          var formato = aspecto < 0.62 ? 'retrato-alto'
+            : aspecto < 0.92 ? 'retrato'
+            : aspecto <= 1.12 ? 'quadrado'
+            : aspecto <= 2.05 ? 'paisagem' : 'paisagem-larga';
+          var alturaTela = h <= 540 ? 'baixa' : (h >= 1000 ? 'alta' : 'normal');
+          /* largura da arena imersiva em fração da altura: retrato
+             estreito mantém a coluna aprovada (0,62); conforme a tela
+             abre pro quadrado, a arena acompanha até quase encher */
+          var arenaRatio = nova === 'horizontal' ? 1.6
+            : aspecto <= 0.75 ? 0.62
+            : 0.62 + Math.min(1, (aspecto - 0.75) / 0.25) * 0.32;
+          var vv = window.visualViewport;
+          if (vv && (!vv.scale || vv.scale <= 1.01) && vv.height > 0)
+            raiz.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+          raiz.style.setProperty('--aspecto', aspecto.toFixed(3));
+          raiz.style.setProperty('--arena-ratio', arenaRatio.toFixed(3));
+          raiz.setAttribute('data-orientacao', nova);
+          raiz.setAttribute('data-formato', formato);
+          raiz.setAttribute('data-altura-tela', alturaTela);
+          var mudou = atual !== null && atual !== nova;
+          atual = nova;
+          window.OrientacaoTela = {
+            orientacao: nova, horizontal: nova === 'horizontal',
+            formato: formato, alturaTela: alturaTela,
+            largura: w, altura: h, aspecto: aspecto, atualizar: atualizar
+          };
+          if (mudou && window.CustomEvent)
+            window.dispatchEvent(new CustomEvent('orientacao-mudou', {
+              detail: window.OrientacaoTela
+            }));
+        }
+        window.addEventListener('resize', atualizar);
+        window.addEventListener('orientationchange', function(){
+          setTimeout(atualizar, 60); setTimeout(atualizar, 320);
+        });
+        if (window.visualViewport)
+          window.visualViewport.addEventListener('resize', atualizar);
+        try {
+          var mq = window.matchMedia('(orientation: portrait)');
+          if (mq.addEventListener) mq.addEventListener('change', atualizar);
+          else if (mq.addListener) mq.addListener(atualizar);
+        } catch (e) { /* resize já cobre */ }
+        try {
+          if (window.screen && screen.orientation && screen.orientation.addEventListener)
+            screen.orientation.addEventListener('change', function(){ setTimeout(atualizar, 60); });
+        } catch (e) { /* idem */ }
+        atualizar();
+      })();
+    </script>
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
       body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
@@ -1204,6 +1287,152 @@
       }
       .ranking-rules b{ color:var(--gold-old); }
 
+      /* ============================================================
+         v56 — horizontal × vertical: cada tela com seu layout
+         Lê data-orientacao/data-formato/data-altura-tela do detector
+         no <head>. Vertical (celular em pé, monitor em pé): coluna,
+         arena alta, controles grandes nos cantos de baixo.
+         Horizontal (monitor deitado, celular deitado): arena usa a
+         largura toda, lobby vira arena + painel lado a lado quando
+         há altura pra isso, e nada fica espremido numa coluna.
+         ============================================================ */
+      .wrap{
+        height:min(100dvh, var(--app-h, 100dvh));
+        min-height:min(100dvh, var(--app-h, 100dvh));
+      }
+      #loginScreen, #rankingScreen{
+        height:min(100dvh, var(--app-h, 100dvh)); bottom:auto;
+      }
+      /* títulos de round pelo menor lado: deitado, a altura manda */
+      #bannerTitle{ font-size:clamp(23px, 7vmin, 48px); }
+      #bannerSub{ font-size:clamp(13px, 3.4vmin, 20px); }
+      #centerTitle{ font-size:clamp(22px, 6.4vmin, 44px); }
+      #centerSub{ font-size:clamp(13px, 3.2vmin, 18px); }
+
+      /* Controles pelo menor lado da tela: no celular ficam do
+         tamanho de sempre; num monitor (em pé ou deitado) crescem
+         junto, em vez de virarem botõezinhos perdidos no canto. */
+      html{
+        --joy:clamp(104px, 29vmin, 150px);
+        --btn:clamp(50px, 13.5vmin, 66px);
+        --btn-big:calc(var(--btn) * 1.22);
+        --btn-dirt:calc(var(--btn) * .94);
+        --ctl-gap:clamp(6px, 1.8vmin, 10px);
+      }
+      html[data-altura-tela="baixa"]{
+        --joy:clamp(88px, 24vmin, 104px);
+        --btn:clamp(44px, 11.5vmin, 52px);
+      }
+      #joyBase{ width:var(--joy); height:var(--joy); left:14px; bottom:16px; }
+      #joyKnob{
+        width:calc(var(--joy) * .44); height:calc(var(--joy) * .44);
+        margin:calc(var(--joy) * -.22) 0 0 calc(var(--joy) * -.22);
+      }
+      .action-cluster{ right:14px; bottom:14px; gap:var(--ctl-gap); }
+      .top-actions{ gap:var(--ctl-gap); }
+      .main-actions{
+        grid-template-columns:repeat(3, var(--btn));
+        grid-template-rows:var(--btn) var(--btn);
+        gap:var(--ctl-gap);
+      }
+      .tbtn{ width:var(--btn); height:var(--btn); }
+      #btnAtkS{ width:var(--btn-big); height:var(--btn-big); }
+      #btnDirt{ width:var(--btn-dirt); height:var(--btn-dirt); }
+      html[data-orientacao="horizontal"] #joyZone{ width:38%; height:88%; }
+      html[data-orientacao="vertical"] #joyZone{ width:46%; height:80%; }
+      /* fora do imersivo, o notch lateral não cobre os controles */
+      body:not(.immersive) #joyBase{ left:calc(12px + env(safe-area-inset-left, 0px)); }
+      body:not(.immersive) .action-cluster{ right:calc(12px + env(safe-area-inset-right, 0px)); }
+
+      /* Luta imersiva: a largura da arena segue a tela de verdade.
+         Vertical estreita mantém a coluna aprovada; horizontal usa
+         a largura inteira (antes era a mesma coluna de 0,62 mesmo
+         num monitor largo, com metade da tela vazia dos lados). */
+      body.immersive #gameShell{ padding-left:max(env(safe-area-inset-left, 0px), 6px);
+        padding-right:max(env(safe-area-inset-right, 0px), 6px); }
+      body.immersive #gameShell .hud,
+      body.immersive #gameShell .stage{
+        width:min(100%, calc(100dvh * var(--arena-ratio, .62)));
+      }
+      html[data-orientacao="horizontal"] body.immersive #gameShell .stage{ width:100%; }
+      html[data-orientacao="horizontal"] body.immersive #gameShell .hud{
+        width:min(100%, 1400px);
+        grid-template-columns:minmax(0, 430px) auto minmax(0, 430px);
+        justify-content:space-between;
+      }
+      html[data-orientacao="horizontal"] body.immersive #moveEl{ top:14px; }
+      html[data-orientacao="vertical"] body.immersive #moveEl{ top:116px; }
+      @media (min-width:1200px){
+        html[data-orientacao="horizontal"] .fighter-card .name{ font-size:1.12rem; }
+        html[data-orientacao="horizontal"] .vs .timer{ font-size:1.55rem; }
+        html[data-orientacao="horizontal"] .wrap{ max-width:1400px; }
+      }
+
+      /* Lobby horizontal com altura: arena-vitrine à esquerda,
+         painel do lutador à direita — monitor deitado não é um
+         celular esticado. Sem painel visível (luta fora do
+         imersivo), volta a coluna e a arena usa tudo. */
+      @media (min-width:920px) and (min-height:620px){
+        html[data-orientacao="horizontal"] .wrap:has(> .panel:not(.hidden)){
+          max-width:1500px; display:grid;
+          grid-template-columns:minmax(0, 1fr) minmax(340px, 430px);
+          grid-template-rows:auto minmax(0, 1fr);
+          grid-template-areas:"topo topo" "arena painel";
+          column-gap:12px;
+        }
+        html[data-orientacao="horizontal"] .wrap:has(> .panel:not(.hidden)) .topbar{ grid-area:topo; }
+        html[data-orientacao="horizontal"] .wrap:has(> .panel:not(.hidden)) #gameShell{
+          grid-area:arena; min-height:0; min-width:0;
+        }
+        html[data-orientacao="horizontal"] .wrap:has(> .panel:not(.hidden)) > .panel{
+          grid-area:painel; margin-top:0; min-height:0; overflow-y:auto;
+          overscroll-behavior:contain;
+        }
+        html[data-orientacao="horizontal"] .weapons{ grid-template-columns:repeat(2, 1fr); }
+        html[data-orientacao="horizontal"] .weapon-card .avatar{ width:60px; height:60px; }
+        html[data-orientacao="horizontal"] .lobby-actions{ flex-wrap:wrap; }
+        html[data-orientacao="horizontal"] #btnStart{ flex:1 1 100%; order:-1; }
+        html[data-orientacao="horizontal"] .diff-wrap{ flex:1 1 auto; justify-content:center; }
+        html[data-orientacao="horizontal"] .online-row{ flex-wrap:wrap; }
+        html[data-orientacao="horizontal"] .online-row .cta{ flex:1 1 42%; font-size:.84rem; }
+        html[data-orientacao="horizontal"] .hint{ font-size:.68rem; }
+        html[data-orientacao="horizontal"] .ranking-window{ width:min(94vw, 520px); }
+        html[data-orientacao="horizontal"] .login-window{ width:min(92vw, 430px); }
+      }
+      /* Horizontal baixo (celular deitado): tudo numa tela só,
+         painel enxuto embaixo e arena o mais alta que der. */
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .wrap{
+        max-width:none; padding:6px 8px calc(6px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .topbar{ padding-bottom:3px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .logo{ font-size:.92rem; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .tag{ display:none; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-window{ padding:14px 18px 12px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-tabs{ margin-top:10px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-tabs button{ min-height:38px; padding:7px 6px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-field{ margin-top:9px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-field input{ min-height:44px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-main{ min-height:48px; margin-top:11px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-or{ margin-top:11px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-guest{ min-height:44px; margin-top:10px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .login-hint{ display:none; }
+
+      /* Vertical grande (monitor em pé, tablet): coluna centrada
+         com respiro, cards e LUTAR no tamanho da tela. */
+      @media (min-width:700px){
+        html[data-orientacao="vertical"] .wrap{ max-width:900px; }
+        html[data-orientacao="vertical"] .panel{ padding:14px; }
+        html[data-orientacao="vertical"] .weapon-card{ padding:16px 8px 12px; }
+        html[data-orientacao="vertical"] .weapon-card .avatar{ width:72px; height:72px; }
+        html[data-orientacao="vertical"] .weapon-card .wname{ font-size:1.05rem; }
+        html[data-orientacao="vertical"] #btnStart{ min-height:64px; font-size:1.5rem; }
+        html[data-orientacao="vertical"] .login-window{ width:min(92vw, 410px); }
+      }
+      /* Arte do login: em pé ela cobre a tela; deitada entra
+         inteira sobre o fundo borrado, sem cortar lutador. */
+      html[data-orientacao="vertical"] .login-art{ object-fit:cover; }
+      html[data-orientacao="horizontal"] .login-art{ object-fit:contain; }
+
     </style>
   </head>
   <body>
@@ -1260,7 +1489,7 @@
         <div class="stage-btns">
           <button class="icon-btn" id="btnSound" type="button" aria-label="Ligar ou desligar o som" title="Som"><svg class="snd-on" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 9.5v5h3.5L13 19V5L7.5 9.5Z"/><path d="M16 9.2a4 4 0 0 1 0 5.6M18.4 6.8a7.4 7.4 0 0 1 0 10.4"/></svg><svg class="snd-off" viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 9.5v5h3.5L13 19V5L7.5 9.5Z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
           <button class="icon-btn" id="btnPause" type="button" aria-label="Pausar o jogo" title="Pausar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5v14M15.5 5v14" stroke-width="3.4"/></svg></button>
-          <button class="icon-btn" id="btnFs" type="button" aria-label="Sair do modo vertical"><svg class="fs-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          <button class="icon-btn" id="btnFs" type="button" aria-label="Sair do modo imersivo"><svg class="fs-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
         <div class="touch" id="touchControls" aria-label="Controles na tela">
           <div id="joyZone" aria-label="Joystick virtual de movimento">
@@ -6971,10 +7200,14 @@ function updateCamera(rawDt){
        ocupando a tela nem rival perdido ao fundo. */
     var a = 0.12 + Math.sin(performance.now() * 0.00016) * 0.3;
     var attractAspect = camera.aspect || 1.7;
-    var attractDist = 5.6 + Math.max(0, 1.78 - attractAspect) * 4.1;
+    /* v56: vitrine pelo formato da tela — retrato afasta e abre o
+       FOV pros dois caberem; paisagem larga aproxima e comprime um
+       pouco, pra dupla não virar miniatura no meio do monitor */
+    var attractWide = Math.max(0, Math.min(1, (attractAspect - 1.6) / 0.8));
+    var attractDist = 5.6 + Math.max(0, 1.78 - attractAspect) * 4.1 - attractWide * 0.7;
     tp.set(Math.sin(a)*attractDist, 2.08 + Math.max(0, 1.5 - attractAspect) * 0.55, Math.cos(a)*attractDist);
     tl.set(0, 0.94, 0);
-    targetFov = 50 + Math.max(0, 1.5 - attractAspect) * 13;
+    targetFov = 50 + Math.max(0, 1.5 - attractAspect) * 13 - attractWide * 4;
     var ka = rawDt > 0 ? 1 - Math.exp(-2.2 * rawDt/1000) : 0;
     camPos.lerp(tp, ka);
     camLook.lerp(tl, ka);
@@ -6997,9 +7230,14 @@ function updateCamera(rawDt){
     var close = Math.max(0, Math.min(1, (3.4 - d) / 2.2));
     close = close * close * (3 - 2 * close);
     var far = Math.max(0, Math.min(1.6, (d - 4.2) * 0.35));
-    /* Tela vertical: afasta e abre o FOV para os dois caberem no retrato */
+    /* v56: enquadramento contínuo pelo formato da tela (sem degrau
+       ao girar: os fatores deslizam e a câmera acompanha no lerp).
+       Vertical: afasta, sobe, centra mais e abre o FOV pros dois
+       caberem no retrato. Horizontal larga: usa a largura com mais
+       ombro, aproxima um pouco e fecha o FOV (menos distorção). */
     var aspect = camera.aspect || 1.7;
     var portrait = Math.max(0, Math.min(1, (1.15 - aspect) / 0.65));
+    var wide = Math.max(0, Math.min(1, (aspect - 1.55) / 0.85));
     /* Cinematográfico: enquanto um ✦ conjura, a câmera abre um pouco,
        sobe, desloca pro ombro e comprime com FOV menor (telefoto de
        filme de samurai), empurrando devagar conforme a carga cresce.
@@ -7018,9 +7256,9 @@ function updateCamera(rawDt){
     }
     cineAmt += (cineTarget - cineAmt) * (rawDt > 0 ? 1 - Math.exp(-3.6 * rawDt/1000) : 0);
     var camDist = (4.7 + far * 0.8 + close * 1.1 + (reducedMotion ? 0 : shunpoFx * 0.35)
-      + cineAmt * (0.75 - cineCharge * 0.45)) * (1 + portrait * 0.2);
-    var camH = 2.55 + far * 0.3 + close * 1.5 + portrait * 0.3 + cineAmt * 0.32;
-    var side = (1.15 + close * 1.9 + cineAmt * 0.4) * (1 - portrait * 0.08);
+      + cineAmt * (0.75 - cineCharge * 0.45)) * (1 + portrait * 0.22 - wide * 0.05);
+    var camH = 2.55 + far * 0.3 + close * 1.5 + portrait * 0.35 - wide * 0.08 + cineAmt * 0.32;
+    var side = (1.15 + close * 1.9 + cineAmt * 0.4) * (1 - portrait * 0.22 + wide * 0.32);
     /* Leve antecipação do movimento do Gnarkill: a câmera acompanha sem arrastar */
     var lvx = P.vx * 0.13, lvz = P.vz * 0.13;
     var ll = Math.sqrt(lvx*lvx + lvz*lvz);
@@ -7046,7 +7284,8 @@ function updateCamera(rawDt){
       leadX + fx * lookFwd + rx * lookSide,
       lerp(1.02, 0.86, close),
       leadZ + fz * lookFwd + rz * lookSide);
-    targetFov = 55 + portrait * 14 + close * 7 + (reducedMotion ? 0 : shunpoFx * 11) - cineAmt * 4;
+    targetFov = Math.min(72, 55 + portrait * 15 - wide * 5 + close * 7
+      + (reducedMotion ? 0 : shunpoFx * 11) - cineAmt * 4);
     if (camSnap){
       camPos.copy(tp); camLook.copy(tl); camSnap = false;
     } else if (rawDt > 0){
@@ -7180,7 +7419,8 @@ function initGL(){
      e entra vegetação/pedra nova no anel externo (tudo no fade). */
   scene.background = new THREE.Color(0x8fa3a0);
   scene.fog = new THREE.Fog(0xa8b3a4, 23, 74); /* névoa leve de fim de tarde */
-  camera = new THREE.PerspectiveCamera(55, 16/9, 0.1, 220);
+  camera = new THREE.PerspectiveCamera(55,
+    (window.OrientacaoTela && OrientacaoTela.aspecto) || 16/9, 0.1, 220);
   camPos = new THREE.Vector3(-8.4, 2.5, 0.6);
   camLook = new THREE.Vector3(0, 1.0, 0);
 
@@ -7224,8 +7464,9 @@ function initGL(){
   var moonLight = new THREE.DirectionalLight(0xffc98a, 2.0); /* sol baixo, quente */
   moonLight.position.set(10, 15, 6);
   moonLight.castShadow = true;
-  moonLight.shadow.mapSize.set(window.innerWidth < 760 ? 768 : 1024,
-                               window.innerWidth < 760 ? 768 : 1024);
+  /* menor lado manda: celular deitado é largo, mas continua celular */
+  var shadowSize = Math.min(window.innerWidth, window.innerHeight) < 520 ? 768 : 1024;
+  moonLight.shadow.mapSize.set(shadowSize, shadowSize);
   moonLight.shadow.camera.left = -11.5; moonLight.shadow.camera.right = 11.5;
   moonLight.shadow.camera.top = 11.5; moonLight.shadow.camera.bottom = -11.5;
   moonLight.shadow.camera.near = 2; moonLight.shadow.camera.far = 44;
@@ -7883,15 +8124,21 @@ function initGL(){
 }
 var curPixelRatio = 1, lastGlW = 0, lastGlH = 0;
 function pixelRatioCap(){
-  /* teto sensato (v50): acima disso o custo de pixel cresce sem
-     ganho visível no traço cartunesco */
-  var cap = window.innerWidth < 760 ? 1.5 : 1.75;
+  /* teto sensato (v50, v56 por área): acima disso o custo de pixel
+     cresce sem ganho visível no traço cartunesco. Monitor largo ou
+     em pé tem área de sobra — o teto cai pra fluidez não cair junto.
+     Menor lado pequeno = celular, deitado ou em pé. */
+  var w = window.innerWidth, h = window.innerHeight, area = w * h;
+  var cap = Math.min(w, h) < 520 ? 1.5 : 1.75;
+  if (area > 3400000) cap = Math.min(cap, 1.15);
+  else if (area > 2200000) cap = Math.min(cap, 1.35);
+  else if (area > 1500000) cap = Math.min(cap, 1.5);
   return Math.min(window.devicePixelRatio || 1, cap);
 }
 function initialPixelRatio(){
   /* começa um degrau abaixo do teto e sobe se sobrar fôlego:
      a primeira impressão é fluidez, não engasgo */
-  var start = window.innerWidth < 760 ? 1.35 : 1.6;
+  var start = Math.min(window.innerWidth, window.innerHeight) < 520 ? 1.35 : 1.6;
   return Math.min(pixelRatioCap(), start);
 }
 /* Resize coalescido: ao entrar/sair do modo vertical chegam vários
@@ -7913,8 +8160,21 @@ function applyResize(){
     if (camera){ camera.aspect = w / h; camera.updateProjectionMatrix(); }
   }
 }
+/* v56: o aspecto da câmera acompanha a caixa na hora (barato, sem
+   realocar buffer) — ao girar o aparelho a imagem já nasce sem
+   distorção, e só a resolução interna espera a calmaria de 90ms. */
+function sincronizarAspectoCamera(){
+  if (!camera) return;
+  var box = document.getElementById('gl');
+  var w = box.clientWidth, h = box.clientHeight;
+  if (w > 0 && h > 0 && Math.abs(camera.aspect - w / h) > 0.001){
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+}
 function onResize(force){
   if (!renderer) return;
+  sincronizarAspectoCamera();
   if (lastGlW === 0){ applyResize(); return; } /* primeiro tamanho / contexto restaurado: imediato */
   if (resizeTimer) clearTimeout(resizeTimer);
   resizeTimer = setTimeout(applyResize, 90);
@@ -7951,7 +8211,17 @@ function adaptQuality(workMs, intervalMs){
 }
 function queueResize(){ onResize(false); }
 window.addEventListener('resize', queueResize);
-window.addEventListener('orientationchange', function(){ setTimeout(function(){ onResize(true); }, 120); });
+window.addEventListener('orientationchange', function(){
+  setTimeout(function(){ onResize(true); }, 120);
+  setTimeout(function(){ onResize(true); }, 380);
+});
+/* v56: virou a tela no meio da luta — reenquadra na hora (aspecto +
+   layout pelo CSS) sem tocar em partida, placar ou conexão */
+window.addEventListener('orientacao-mudou', function(){
+  sincronizarAspectoCamera();
+  onResize(false);
+  if (typeof kickFrameLoop === 'function') kickFrameLoop();
+});
 if (window.ResizeObserver){
   new ResizeObserver(queueResize).observe(document.getElementById('gl'));
 }
@@ -8082,7 +8352,7 @@ function updateFsBtn(){
   var btn = document.getElementById('btnFs');
   if (!btn) return;
   btn.classList.toggle('is-immersive', immersive);
-  btn.setAttribute('aria-label', immersive ? 'Sair do modo vertical' : 'Voltar ao modo vertical em tela inteira');
+  btn.setAttribute('aria-label', immersive ? 'Sair do modo imersivo' : 'Voltar ao modo imersivo em tela inteira');
 }
 function enterImmersive(){
   immersive = true;
@@ -9260,7 +9530,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 1000, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v55 · 15/12/2026';
+  var BUILD_ID = 'v56 · 15/12/2026';
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -9792,6 +10062,10 @@ window.Net = (function(){
     lines.push('Duelo do Gnarkill Samurai — diagnóstico de conexão');
     lines.push('build do online: ' + BUILD_ID +
       (Net.peerBuild ? ' · build do rival: ' + Net.peerBuild : ' · build do rival: não vista ainda'));
+    lines.push('tela: ' + (window.OrientacaoTela
+      ? OrientacaoTela.orientacao + ' ' + OrientacaoTela.largura + '×' +
+        OrientacaoTela.altura + ' (' + OrientacaoTela.formato + ')'
+      : 'não detectada'));
     lines.push('papel: ' + (Net.role || '?') + ' · sala: ' + (Net.code || '?') +
       ' · conectado: ' + (Net.connected ? 'sim' : 'não') +
       ' · em luta: ' + (Net.inMatch ? 'sim' : 'não'));
