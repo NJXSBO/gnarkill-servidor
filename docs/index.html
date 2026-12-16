@@ -1033,6 +1033,51 @@
       #charSkills{ color:var(--washi2); }
       #charSkills b{ color:#e0a184; }
 
+      /* ---------- v57: seleção de mapa, fichas de RPG ---------- */
+      .map-row{ display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; margin-top:8px; }
+      .map-lbl{ flex:0 0 auto; align-self:center; color:var(--washi); background:var(--wood);
+        border:2px solid var(--sumi); border-radius:3px; font-family:var(--mono);
+        font-size:.62rem; font-weight:800; letter-spacing:.1em; padding:3px 8px;
+        box-shadow:inset 0 0 0 1.5px rgba(236,224,196,.3); }
+      .map-card{ flex:1 1 138px; min-width:0; display:flex; align-items:center; gap:9px;
+        text-align:left; cursor:pointer; color:#2a2419; font-family:inherit;
+        border:3px solid var(--sumi); border-radius:5px; padding:6px 10px 6px 8px;
+        background:
+          repeating-linear-gradient(0deg, rgba(90,66,48,.05) 0 2px, transparent 2px 6px),
+          linear-gradient(180deg,#e9dcbc,#d3c096);
+        box-shadow:0 4px 0 rgba(0,0,0,.55), inset 0 0 0 2px rgba(90,66,48,.45);
+        transition:transform .14s ease, box-shadow .14s ease; }
+      .map-card svg{ flex:0 0 auto; width:46px; height:34px; }
+      .map-card > span{ flex:1 1 auto; min-width:0; }
+      .map-card b{ display:block; font-family:var(--serif); font-size:.92rem;
+        letter-spacing:.03em; line-height:1.12; }
+      .map-card small{ display:block; font-family:var(--mono); font-size:.62rem;
+        font-weight:700; color:#6b5a3e; line-height:1.3; }
+      .map-card.sel{ transform:translateY(-3px);
+        background:
+          radial-gradient(120px 60px at 85% 0%, rgba(179,64,46,.16), transparent 70%),
+          repeating-linear-gradient(0deg, rgba(90,66,48,.05) 0 2px, transparent 2px 6px),
+          linear-gradient(180deg,#f6ecd2,#e6d7b4);
+        box-shadow:0 0 0 2px var(--gold-old), 0 6px 0 rgba(0,0,0,.6),
+          inset 0 0 0 2px rgba(147,51,31,.55); }
+      .map-card.host-locked{ opacity:.72; }
+      #mapNote{ display:none; text-align:center; color:var(--gold-old);
+        font-family:var(--mono); font-size:.66rem; font-weight:700; margin-top:5px; }
+      #mapNote.show{ display:block; }
+      @media (max-width:560px){
+        .map-card{ flex:1 1 42%; gap:7px; padding:5px 7px; }
+        .map-card svg{ width:38px; height:28px; }
+        .map-card b{ font-size:.8rem; }
+        .map-card small{ font-size:.56rem; }
+        .map-lbl{ display:none; }
+      }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-row{ margin-top:6px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card{ padding:4px 8px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card svg{ width:36px; height:26px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card small{ display:none; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card{ flex-basis:118px; }
+      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card b{ font-size:.78rem; }
+
       /* ---------- Botões: placas de RPG ---------- */
       .cta{
         background:linear-gradient(180deg,#c04a34,#a83a28 58%,#93331f);
@@ -1393,6 +1438,11 @@
         html[data-orientacao="horizontal"] .lobby-actions{ flex-wrap:wrap; }
         html[data-orientacao="horizontal"] #btnStart{ flex:1 1 100%; order:-1; }
         html[data-orientacao="horizontal"] .diff-wrap{ flex:1 1 auto; justify-content:center; }
+        html[data-orientacao="horizontal"] .map-lbl{ display:none; }
+        html[data-orientacao="horizontal"] .map-card{ padding:5px 7px; gap:7px; }
+        html[data-orientacao="horizontal"] .map-card svg{ width:36px; height:27px; }
+        html[data-orientacao="horizontal"] .map-card b{ font-size:.82rem; }
+        html[data-orientacao="horizontal"] .map-card small{ font-size:.56rem; line-height:1.22; }
         html[data-orientacao="horizontal"] .online-row{ flex-wrap:wrap; }
         html[data-orientacao="horizontal"] .online-row .cta{ flex:1 1 42%; font-size:.84rem; }
         html[data-orientacao="horizontal"] .hint{ font-size:.68rem; }
@@ -1575,6 +1625,26 @@
           </button>
         </div>
         <div id="charSkills" aria-live="polite"></div>
+        <div class="map-row" id="mapCards" aria-label="Escolha o mapa">
+          <span class="map-lbl" aria-hidden="true">MAPA</span>
+          <button class="map-card sel" type="button" data-map="arena" aria-label="Campo de Duelo, arena aberta de pedra">
+            <svg viewBox="0 0 64 48" aria-hidden="true"><path d="M14 12h36M18 12v14M46 12v14M16 19h32" stroke="#93331f" stroke-width="4" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="38" rx="27" ry="7" fill="#9c937e" stroke="#1c1a14" stroke-width="2.4"/><ellipse cx="32" cy="38" rx="17" ry="4.2" fill="none" stroke="#9e3b32" stroke-width="2.2"/><path d="M6 34l4-9 4 9M50 34l4-10 4 10" fill="#33513e" stroke="#1c1a14" stroke-width="1.8"/></svg>
+            <span><b>Campo de Duelo</b><small>Arena aberta de pedra, leitura limpa</small></span>
+          </button>
+          <button class="map-card" type="button" data-map="bambuzal" aria-label="Clareira do Bambuzal, ilha flutuante com capim alto que esconde até a cintura">
+            <svg viewBox="0 0 64 48" aria-hidden="true"><ellipse cx="32" cy="20" rx="28" ry="8" fill="#5d7a44" stroke="#1c1a14" stroke-width="2.4"/><path d="M8 23c6 10 15 16 24 19 9-3 18-9 24-19-8 4-16 6-24 6S16 27 8 23Z" fill="#6e6252" stroke="#1c1a14" stroke-width="2.2"/><path d="M14 18V6M19 18V3M45 18V4M50 18V8" stroke="#4a7058" stroke-width="4.4" stroke-linecap="round"/><path d="M14 11h0M19 9h0M45 10h0" stroke="#2c4636" stroke-width="2"/><path d="M26 20c1-5 2-8 4-11M32 21c0-6 1-9 3-12M38 20c-1-5-2-8-4-10" stroke="#c9a24d" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M27 14h10M29 14v6M35 14v6" stroke="#93331f" stroke-width="2.6" stroke-linecap="round" fill="none"/><ellipse cx="10" cy="34" rx="8" ry="3.4" fill="#ece0c4" opacity=".9"/><ellipse cx="55" cy="31" rx="7" ry="3" fill="#ece0c4" opacity=".9"/></svg>
+            <span><b>Clareira do Bambuzal</b><small>Ilha flutuante · capim alto esconde até a cintura</small></span>
+          </button>
+          <button class="map-card" type="button" data-map="pedras" aria-label="Jardim de Pedras, ilha flutuante de areia rastelada com três pedras grandes que bloqueiam projéteis e especiais">
+            <svg viewBox="0 0 64 48" aria-hidden="true"><ellipse cx="32" cy="20" rx="28" ry="8" fill="#e6d6ae" stroke="#1c1a14" stroke-width="2.4"/><path d="M8 23c6 10 15 16 24 19 9-3 18-9 24-19-8 4-16 6-24 6S16 27 8 23Z" fill="#6e6252" stroke="#1c1a14" stroke-width="2.2"/><ellipse cx="32" cy="20" rx="19" ry="5" fill="none" stroke="#b39b6e" stroke-width="1.8"/><ellipse cx="32" cy="20" rx="11" ry="3" fill="none" stroke="#b39b6e" stroke-width="1.8"/><path d="M13 21l3-8 6-2 4 5-1 6Z" fill="#8d8a7c" stroke="#1c1a14" stroke-width="2"/><path d="M41 22l2-9 7-2 4 6-2 6Z" fill="#97917f" stroke="#1c1a14" stroke-width="2"/><path d="M28 15l2-6 5-1 3 4-1 4Z" fill="#84806f" stroke="#1c1a14" stroke-width="1.8"/><path d="M15 13c-3-4 1-8 6-7 4-3 9 0 8 4-4 3-10 4-14 3ZM40 11c-2-5 3-8 7-6 5-2 9 2 7 5-4 3-10 3-14 1Z" fill="#3d6644" stroke="#1c1a14" stroke-width="1.8"/></svg>
+            <span><b>Jardim de Pedras</b><small>Areia rastelada · pedras bloqueiam projétil e especial</small></span>
+          </button>
+          <button class="map-card" type="button" data-map="arrozal" aria-label="Arrozal Inundado, ilha flutuante ao amanhecer com lama que deixa o passo lento e passarela de madeira seca">
+            <svg viewBox="0 0 64 48" aria-hidden="true"><ellipse cx="32" cy="20" rx="28" ry="8" fill="#7a9a72" stroke="#1c1a14" stroke-width="2.4"/><path d="M8 23c6 10 15 16 24 19 9-3 18-9 24-19-8 4-16 6-24 6S16 27 8 23Z" fill="#7a6a58" stroke="#1c1a14" stroke-width="2.2"/><ellipse cx="32" cy="20" rx="21" ry="6" fill="#8fb0a0"/><path d="M12 24h40M16 21v5M24 21v5M32 21v5M40 21v5M48 21v5" stroke="#8a6238" stroke-width="3" stroke-linecap="round"/><path d="M18 17c0-3 1-5 3-7M24 16c0-3 1-5 3-6M42 16c0-3 1-5 3-6M48 17c0-3 1-5 3-7M20 25c0-2 1-4 2-5M44 25c0-2 1-4 2-5" stroke="#5da24a" stroke-width="2.4" stroke-linecap="round" fill="none"/><circle cx="52" cy="8" r="4.5" fill="#ffcf8a" stroke="#1c1a14" stroke-width="1.8"/><path d="M27 13h10M29 13v5M35 13v5" stroke="#93331f" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+            <span><b>Arrozal Inundado</b><small>Amanhecer · lama deixa o passo lento, passarela é seca</small></span>
+          </button>
+        </div>
+        <div id="mapNote" aria-live="polite"></div>
         <div class="lobby-actions">
           <div class="diff-wrap">
             <span class="diff-lbl" aria-hidden="true">IA</span>
@@ -1780,6 +1850,127 @@ var DIFFS = {
 var WINS_NEEDED = 3, ROUND_TIME = 99;
 
 var selChar = 'gnarkill', enemyChar = 'rei', selDiff = 'normal';
+/* ============================================================
+   v57 — mapas: Campo de Duelo (arena atual, intacta) e Clareira
+   do Bambuzal (ilha flutuante chibi, objetos 2D virados pra
+   câmera). selMap é a escolha do lobby; activeMap é o mapa em
+   cena. Solo: os dois são o mesmo. Online: o ANFITRIÃO define —
+   manda no welcome/'map'/'start'/'resume' e o convidado espelha
+   (protocolo só ganha um campo, nada muda de formato).
+   As manchas de capim alto moram aqui (posição determinística,
+   igual nos dois aparelhos): quem entra some até a cintura —
+   cabeça, arma e o balanço do mato entregam; nunca invisível.
+   ============================================================ */
+var MAP_NAMES = { arena:'Campo de Duelo', bambuzal:'Clareira do Bambuzal',
+                  pedras:'Jardim de Pedras', arrozal:'Arrozal Inundado' };
+var MAP_TONES = { arena:[494,659], bambuzal:[587,880], pedras:[523,784], arrozal:[659,988] };
+var selMap = 'arena', activeMap = 'arena';
+function validMap(k){
+  return (k === 'bambuzal' || k === 'pedras' || k === 'arrozal') ? k : 'arena';
+}
+function syncMapCards(){
+  document.querySelectorAll('.map-card').forEach(function(c){
+    c.classList.toggle('sel', c.getAttribute('data-map') === selMap);
+  });
+}
+function setActiveMap(k){
+  activeMap = validMap(k);
+  if (typeof applyMapVisibility === 'function') applyMapVisibility();
+}
+/* Centro aberto pro duelo limpo; capim nas laterais, longe dos
+   pontos de nascimento (±2,4) e dentro do raio jogável (8,6) */
+var GRASS_PATCHES = [
+  { x:-4.7, z:-2.7, r:1.75 }, { x:4.5, z:2.9, r:1.8 },
+  { x:-1.9, z:5.0, r:1.5 },   { x:2.3, z:-5.1, r:1.6 },
+  { x:-6.1, z:2.3, r:1.35 },  { x:6.2, z:-2.1, r:1.35 }
+];
+var grassTufts = [];
+(function(){
+  var seed = 20261216;
+  function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+  GRASS_PATCHES.forEach(function(patch, pi){
+    for (var i=0;i<22;i++){
+      var a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * patch.r * 0.92;
+      grassTufts.push({
+        x:patch.x + Math.cos(a) * rr, z:patch.z + Math.sin(a) * rr,
+        w:0.85 + rnd() * 0.5, h:0.98 + rnd() * 0.34,
+        variant:(pi + i) % 3, phase:rnd() * 6.283,
+        sway:0, swayV:0, cutT:0
+      });
+    }
+  });
+})();
+function fighterInGrass(f){
+  if (activeMap !== 'bambuzal' || f.airborne) return false;
+  for (var i=0;i<GRASS_PATCHES.length;i++){
+    var p = GRASS_PATCHES[i], dx = f.x - p.x, dz = f.z - p.z;
+    if (dx*dx + dz*dz < p.r * p.r) return true;
+  }
+  return false;
+}
+function resetGrass(){
+  for (var i=0;i<grassTufts.length;i++){
+    grassTufts[i].cutT = 0; grassTufts[i].sway = 0; grassTufts[i].swayV = 0;
+  }
+}
+/* ============================================================
+   v58 — Jardim de Pedras e Arrozal Inundado, mesma receita
+   híbrida da Clareira. Posições determinísticas, iguais nos
+   dois aparelhos; online o anfitrião simula e o convidado
+   espelha o mapa pelo campo que já existe (sem mudar o
+   protocolo). Pedra é cobertura de verdade: colisão impede
+   atravessar, projétil da Yuki, onda/especial em linha e
+   terra nos olhos morrem nela com impacto visível; corpo a
+   corpo e aparo seguem intactos ao redor dela. Lama/água
+   rasa deixa passo e arranque lentos e pesados pros dois;
+   a passarela de madeira é a rota seca em velocidade normal
+   e o shunpo continua rápido como escape.
+   ============================================================ */
+var ROCKS = [
+  { x:-3.95, z:3.15, r:1.02, h:1.72 },
+  { x:4.05, z:2.95, r:0.94, h:1.6 },
+  { x:0.15, z:-4.55, r:1.14, h:1.98 }
+];
+var FIGHTER_R = 0.42;
+function collideRocks(f){
+  if (activeMap !== 'pedras') return;
+  for (var i=0;i<ROCKS.length;i++){
+    var rk = ROCKS[i], dx = f.x - rk.x, dz = f.z - rk.z;
+    var min = rk.r + FIGHTER_R, d2 = dx*dx + dz*dz;
+    if (d2 < min*min){
+      var d = Math.sqrt(d2);
+      if (d < 0.001){ f.x = rk.x + min; continue; }
+      f.x = rk.x + dx/d*min; f.z = rk.z + dz/d*min;
+    }
+  }
+}
+/* Segmento × círculo das pedras: onde a linha encosta na pedra.
+   pad alarga (projétil largo) ou encolhe (lâmina raspando a borda) */
+function segmentRockHit(x0, z0, x1, z1, pad){
+  if (activeMap !== 'pedras') return null;
+  var dx = x1 - x0, dz = z1 - z0, len2 = dx*dx + dz*dz || 0.0001;
+  for (var i=0;i<ROCKS.length;i++){
+    var rk = ROCKS[i];
+    var u = Math.max(0, Math.min(1, ((rk.x-x0)*dx + (rk.z-z0)*dz) / len2));
+    var px = x0 + dx*u, pz = z0 + dz*u;
+    var ddx = px - rk.x, ddz = pz - rk.z, rr = rk.r + (pad || 0);
+    if (ddx*ddx + ddz*ddz < rr*rr) return { rock:rk, x:px, z:pz, u:u };
+  }
+  return null;
+}
+function rockBlocksSegment(x0, z0, x1, z1, pad){
+  return !!segmentRockHit(x0, z0, x1, z1, pad);
+}
+var MUD = { rx:6.9, rz:5.3, boardHalf:0.85, speedMult:0.55 };
+function onBoardwalk(x, z){
+  return Math.abs(z) <= MUD.boardHalf && Math.abs(x) <= 8.45;
+}
+function inMudAt(x, z){
+  if (activeMap !== 'arrozal' || onBoardwalk(x, z)) return false;
+  var qx = x / MUD.rx, qz = z / MUD.rz;
+  return qx*qx + qz*qz < 1;
+}
+function fighterInMud(f){ return !f.airborne && inMudAt(f.x, f.z); }
 var phase = 'attract'; /* attract | intro | fight | roundEnd | matchEnd | paused */
 var prevPhase = 'attract';
 var roundNum = 1, timeLeft = ROUND_TIME, phaseT = 0, slowmo = 1;
@@ -1889,6 +2080,7 @@ function startRound(){
   /* v48: nenhum resíduo visual do golpe fatal atravessa o round —
      shake/flash/FOV cinematográfico nascem zerados */
   shake = 0; flashRed = 0; shunpoFx = 0;
+  resetGrass(); /* v57: o capim cortado volta inteiro no round novo */
   if (typeof cineAmt !== 'undefined') cineAmt = 0;
   var cd0 = dirTo(P, E); camFwd.x = cd0.x; camFwd.z = cd0.z; camSnap = true;
   projectiles = [];
@@ -2666,6 +2858,17 @@ function startAttack(f, type, fromCombo, low){
   if (typeof showMoveLabel === 'function') showMoveLabel(f, mv);
 }
 function knock(f, dx, dz, power){ f.kx += dx * power; f.kz += dz * power; }
+/* Especial/projétil barrado pela pedra: impacto legível no ponto
+   do bloqueio — faísca de pedra, cor do poder e poeira */
+function rockImpactFx(x, y, z, color, color2){
+  sfx('clash');
+  sparks(x, y, z, '#b8b2a2', 16, 2.6, { size:0.18, life:520, color2:color });
+  sparks(x, y, z, color, 10, 2.0, { size:0.2, life:480, color2:color2 || '#e8dcc8' });
+  if (typeof impactBurst === 'function') impactBurst(x, y, z, color, 0.85);
+  if (typeof dustPuff === 'function')
+    dustPuff(x, Math.max(0.15, y - 0.5), z, '#cfc4a8', 8, 1.2);
+  shake = Math.max(shake, 2.6);
+}
 /* Passo da técnica (ashi sabaki de cada escola): a distância final
    é a mesma de sempre, muda o caminho até ela.
    iai = imóvel e enrolado, explode no fim; suri-ashi = desliza sem
@@ -2724,6 +2927,17 @@ function resolveHit(att, def){
   var effReach = w.reach + (att.atkSpecial ? (specialOf(att).reachBonus || 0.45) : 0) +
     ((att.charId === 'momo' && att.atkType === 'V') ? 0.35 : 0);
   if (reachGap > effReach) return false; /* ainda fora do alcance: a lâmina pode conectar no resto do arco */
+  /* v58: pedra entre os dois barra também a lâmina — lutar é ao
+     redor dela; raspando a borda (pad negativo) o golpe passa */
+  var meleeRock = segmentRockHit(att.x, att.z, def.x, def.z, -0.1);
+  if (meleeRock){
+    if (!att.atkWhiffFx){
+      att.atkWhiffFx = true;
+      rockImpactFx(meleeRock.x, ZONE_H[strikeZone(att, att.atkType)] || 0.95,
+                   meleeRock.z, att.char.accent, '#e8dcc8');
+    }
+    return false;
+  }
   if (def.dashT > 0){
     /* Shunpo: o defensor já não está ali — a lâmina corta só os riscos pretos que ficaram */
     if (!att.atkWhiffFx){
@@ -3085,7 +3299,15 @@ function updateProjectiles(dt){
     if (p.kind === 'foxfire' || p.kind === 'wave' || p.kind === 'petalwall'){
       var stgt = foe(p.owner), ssp = SPECIALS[p.owner.charId];
       var sstep = p.speed * dt/1000;
+      var spx0 = p.x, spz0 = p.z;
       p.x += p.vx * dt/1000; p.z += p.vz * dt/1000; p.traveled += sstep;
+      /* v58: onda/chama/parede morre na pedra — cobertura funciona */
+      var sRock = segmentRockHit(spx0, spz0, p.x, p.z, (p.radius || 0.7) * 0.45);
+      if (sRock){
+        rockImpactFx(sRock.x, p.y, sRock.z, ssp.color, ssp.color2);
+        removeDirtMesh(p); projectiles.splice(i,1);
+        continue;
+      }
       p.fxT -= dt;
       if (p.fxT <= 0){ /* rastro do poder: chama, onda roxa ou pétalas */
         p.fxT = 24;
@@ -3111,6 +3333,7 @@ function updateProjectiles(dt){
       var tgt = foe(p.owner);
       if (p.phase === 'out'){
         var step = CHAIN_SPEED * dt/1000;
+        var cpx0 = p.x, cpz0 = p.z;
         p.x += p.vx * dt/1000; p.z += p.vz * dt/1000; p.traveled += step;
         p.fxT -= dt;
         if (p.fxT <= 0){ /* rastro de chamas de kitsune */
@@ -3120,7 +3343,12 @@ function updateProjectiles(dt){
         var cdx = p.x - tgt.x, cdz = p.z - tgt.z;
         var dodged = tgt.dashT > 0 || tgt.state === 'dead' ||
           (tgt.crouch && p.height === 'high') || (tgt.airborne && p.zone === 'leg');
-        if (!dodged && Math.sqrt(cdx*cdx + cdz*cdz) < 0.62){
+        /* v58: a foice da corrente bate na pedra e volta pra mão */
+        var cRock = segmentRockHit(cpx0, cpz0, p.x, p.z, 0.16);
+        if (cRock){
+          rockImpactFx(cRock.x, p.y, cRock.z, '#5fd3ba', '#b8f1e4');
+          p.phase = 'return';
+        } else if (!dodged && Math.sqrt(cdx*cdx + cdz*cdz) < 0.62){
           resolveChainHit(p, tgt);
           p.phase = 'return';
         } else if (p.traveled >= CHAIN_RANGE){
@@ -3140,7 +3368,16 @@ function updateProjectiles(dt){
       if (p.t > 2800){ removeDirtMesh(p); projectiles.splice(i,1); }
       continue;
     }
+    var dpx0 = p.x, dpz0 = p.z;
     p.vy -= 7.6 * dt/1000; p.x += p.vx * dt/1000; p.z += p.vz * dt/1000; p.y += p.vy * dt/1000;
+    /* v58: terra nos olhos também não atravessa a pedra */
+    var dRock = segmentRockHit(dpx0, dpz0, p.x, p.z, 0.05);
+    if (dRock && p.y < dRock.rock.h){
+      sparks(dRock.x, p.y, dRock.z, '#8a6b42', 10, 1.1, { color2:'#c99a63' });
+      sfx('clash');
+      removeDirtMesh(p); projectiles.splice(i,1);
+      continue;
+    }
     var target = foe(p.owner);
     var dx = p.x - target.x, dz = p.z - target.z;
     if (target.dashT <= 0 && Math.sqrt(dx*dx + dz*dz) < 0.62 && p.y > 0.7 && p.y < 1.9){
@@ -3285,7 +3522,7 @@ function aiInput(dt){
     if (d > myReach * (cm.range || 1) + 1.2) ai.plan = 'approach';
     else if (d < myReach * 0.55) ai.plan = r < 0.45 ? 'attack' : (r < 0.65 ? 'retreat' : 'hold');
     else ai.plan = r < aggro ? 'attack' : (r < aggro + 0.2 ? 'hold' : 'approach');
-    if (E.dirt > 0 && ai.dirtCd <= 0 && d > 2.8 && d < 7.5 && Math.random() < D.dirt * (cm.dirt || 1)){ inp.dirt = true; ai.dirtCd = 4800; }
+    if (E.dirt > 0 && ai.dirtCd <= 0 && d > 2.8 && d < 7.5 && !rockBlocksSegment(E.x, E.z, P.x, P.z, 0.05) && Math.random() < D.dirt * (cm.dirt || 1)){ inp.dirt = true; ai.dirtCd = 4800; }
   }
 
   /* Escolha do golpe pela zona: perna ferida pede varredura baixa,
@@ -3317,10 +3554,33 @@ function aiInput(dt){
     }
     else if (ai.plan === 'retreat'){ wantX = -toP.x + perp.x * ai.strafeAmt * 0.4; wantZ = -toP.z + perp.z * ai.strafeAmt * 0.4; }
     else if (ai.plan === 'hold'){ wantX = perp.x * ai.strafeAmt * 0.55; wantZ = perp.z * ai.strafeAmt * 0.55; }
+    /* v58: contorna a pedra em vez de empurrá-la — tangente pro
+       lado que já conversa com a direção desejada */
+    if (activeMap === 'pedras'){
+      var wl0 = Math.sqrt(wantX*wantX + wantZ*wantZ);
+      if (wl0 > 0.1){
+        for (var rki=0;rki<ROCKS.length;rki++){
+          var rk = ROCKS[rki], rdx = rk.x - E.x, rdz = rk.z - E.z;
+          var rd = Math.sqrt(rdx*rdx + rdz*rdz) || 0.001;
+          var ahead = (wantX*rdx + wantZ*rdz) / (wl0 * rd);
+          if (rd < rk.r + 1.6 && ahead > 0.3){
+            var tangX = -rdz/rd, tangZ = rdx/rd;
+            if (tangX*wantX + tangZ*wantZ < 0){ tangX = -tangX; tangZ = -tangZ; }
+            var pushAmt = (1 - Math.max(0, rd - rk.r - FIGHTER_R) / 1.2) * 1.15;
+            wantX += tangX * pushAmt; wantZ += tangZ * pushAmt;
+          }
+        }
+      }
+    }
+    /* v58: na lama e longe, a IA busca a passarela seca pra chegar */
+    if (activeMap === 'arrozal' && ai.plan === 'approach' && fighterInMud(E) &&
+        d > 3.2 && Math.abs(P.z) < 1.6){
+      wantZ += (E.z > 0 ? -0.6 : 0.6);
+    }
     var eSp = SPECIALS[E.charId];
     var spRangeOk = eSp.kind === 'souls'
       ? (d <= myReach + 0.9)
-      : (d > myReach * 0.7 && d < 7.6);
+      : (d > myReach * 0.7 && d < 7.6 && !rockBlocksSegment(E.x, E.z, P.x, P.z, 0.12));
     if (ai.atkCd <= 0 && ai.specialCd <= 0 && ai.evadeT <= 0 && canAttack(E, 'S') &&
         spRangeOk && (ai.plan === 'attack' || ai.plan === 'hold') &&
         Math.random() < dt * 0.0006 * (selDiff === 'dificil' ? 1.5 : selDiff === 'normal' ? 1 : 0.55)){
@@ -3330,7 +3590,8 @@ function aiInput(dt){
       ai.specialCd = 2900 + Math.random()*2300; wantX = 0; wantZ = 0;
     }
     else if (E.charId === 'yuki' && ai.atkCd <= 0 && ai.evadeT <= 0 && canAttack(E, 'H') &&
-        d > myReach + 0.2 && d < 6.6 && (ai.plan === 'attack' || ai.plan === 'hold')){
+        d > myReach + 0.2 && d < 6.6 && !rockBlocksSegment(E.x, E.z, P.x, P.z, 0.1) &&
+        (ai.plan === 'attack' || ai.plan === 'hold')){
       /* Yuki rival atira a corrente de longe em vez de só correr pra cima */
       inp.atkH = true; ai.atkCd = 780 + Math.random()*680; wantX = 0; wantZ = 0;
     }
@@ -3398,12 +3659,14 @@ function startDash(f, inp){
 }
 function integrate(f, dt){
   /* Empurrão decai; posição integra velocidade + empurrão em qualquer estado */
-  var kd = Math.exp(-5 * dt/1000); /* empurrão desliza com peso */
+  /* na lama o empurrão morre rápido: o corpo gruda no fundo */
+  var kd = Math.exp(-(fighterInMud(f) ? 8.5 : 5) * dt/1000);
   f.kx *= kd; f.kz *= kd;
   f.x += (f.vx + f.kx) * dt/1000;
   f.z += (f.vz + f.kz) * dt/1000;
   var rr = Math.sqrt(f.x*f.x + f.z*f.z);
   if (rr > ARENA_R){ f.x *= ARENA_R/rr; f.z *= ARENA_R/rr; }
+  collideRocks(f); /* v58: pedra não se atravessa, nem de shunpo */
   var spd = Math.sqrt(f.vx*f.vx + f.vz*f.vz);
   f.moving = spd > 0.22;
   /* v41 — passada longa estilo LoL: cadência bem mais lenta que a
@@ -3465,6 +3728,12 @@ function updateFighter(f, inp, dt){
     if (f.airY <= 0){
       f.airY = 0; f.airborne = false; f.vy = 0; f.landT = 190;
       if (typeof sparks === 'function') sparks(f.x, 0.06, f.z, '#ffd9e8', 4, 0.6);
+      if (fighterInMud(f)){ /* pouso na água rasa espirra */
+        sparks(f.x, 0.1, f.z, '#8fb8a8', 12, 1.5,
+          { size:0.17, life:520, grav:0.7, color2:'#6b7a52' });
+        if (typeof spawnRing === 'function')
+          spawnRing(f.x, 0.04, f.z, '#bfe0d2', 1.15, 520, 0.5, 'ground');
+      }
       sfx('step');
     }
   }
@@ -3665,6 +3934,8 @@ function updateFighter(f, inp, dt){
   /* Movimento livre com inércia; defendendo/agachado anda devagar em vez de travar.
      Cada lutador tem seu passo: Gnarkill o mais rápido, Rei o mais lento */
   var speed = f.legCrip ? 1.18 : (f.char.speed || 2.66);
+  var inMud = fighterInMud(f); /* v58: lama pesa igual pros dois */
+  if (inMud) speed *= MUD.speedMult;
   if (f.dashT > 0){
     /* Shunpo: velocidade direta, explode e assenta — ~2,1 unidades
        no passo, ~2,6 com o deslize (v36: maior, pra sair da linha
@@ -3673,15 +3944,17 @@ function updateFighter(f, inp, dt){
     var shSpd = 17.0 + (6.2 - 17.0) * shProg; /* mesma distância, menos frenético */
     f.vx = f.dashVX * shSpd; f.vz = f.dashVZ * shSpd;
   } else {
-    var desX = 0, desZ = 0, rate = f.airborne ? 2.6 : 8.5; /* v41: arranque com inércia, peso no passo */
+    /* v41: arranque com inércia; na lama o arranque é bem mais
+       pesado (rate menor) — o shunpo acima ignora a lama */
+    var desX = 0, desZ = 0, rate = f.airborne ? 2.6 : (inMud ? 4.4 : 8.5);
     var ml = Math.sqrt(inp.mx*inp.mx + inp.mz*inp.mz);
     if (ml > 0.01){
       var s = Math.min(1, ml);
       var factor = f.guardHeld ? 0.38 : (f.crouch ? 0.3 : (f.airborne ? 0.92 : 1));
       desX = inp.mx/ml * s * speed * factor;
       desZ = inp.mz/ml * s * speed * factor;
-      if (f.guardHeld || f.crouch) rate = 10;
-    } else if (!f.airborne) rate = 7; /* para deslizando, não crava */
+      if (f.guardHeld || f.crouch) rate = inMud ? 5.5 : 10;
+    } else if (!f.airborne) rate = inMud ? 9.5 : 7; /* lama gruda: para pesado */
     dampVel(f, desX, desZ, rate, dt);
   }
   integrate(f, dt);
@@ -3816,6 +4089,7 @@ function frame(ts){
           E.x -= sd.x * overlap * (wE/wSum); E.z -= sd.z * overlap * (wE/wSum);
           var rp = Math.sqrt(P.x*P.x + P.z*P.z); if (rp > ARENA_R){ P.x *= ARENA_R/rp; P.z *= ARENA_R/rp; }
           var re = Math.sqrt(E.x*E.x + E.z*E.z); if (re > ARENA_R){ E.x *= ARENA_R/re; E.z *= ARENA_R/re; }
+          collideRocks(P); collideRocks(E); /* separação não enfia ninguém na pedra */
         }
         updateProjectiles(sub);
         if (phase !== 'fight') break;
@@ -4067,6 +4341,13 @@ window.GNARKILL_MESHY_B64 =
    atrás do Gnarkill, mirando o Rei Esqueleto.
    ============================================================ */
 var renderer = null, scene = null, camera = null;
+/* v57: cada mapa vive no seu grupo; trocar de mapa é mostrar um
+   e esconder o outro. mapRoot é o destino do cenário em construção
+   (instancedMesh e os scene.add do initGL leem daqui). Céu, luzes,
+   lua, estrelas e nuvens são compartilhados pelos dois mapas. */
+var arenaMapGroup = null, bambuMapGroup = null, mapRoot = null;
+var pedrasMapGroup = null, arrozalMapGroup = null; /* v58 */
+var skyMat = null; /* v58: tint do céu por mapa (amanhecer no Arrozal) */
 var camPos = null, camLook = null;
 var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 var bannerEl = document.getElementById('bannerEl'), centerEl = document.getElementById('centerEl'),
@@ -4826,7 +5107,7 @@ function softBox(w, h, d){
    escalas e cores, mas 1 draw call em vez de dezenas/centenas.
    item: { p:[x,y,z], e:[rx,ry,rz], s:[sx,sy,sz], c:cor, m:Matrix4 } */
 var _imM = null, _imQ = null, _imE = null, _imV = null, _imS = null, _imC = null;
-function instancedMesh(geo, mat, items, castShadow, receiveShadow){
+function instancedMesh(geo, mat, items, castShadow, receiveShadow, parent){
   if (!_imM){
     _imM = new THREE.Matrix4(); _imQ = new THREE.Quaternion();
     _imE = new THREE.Euler(); _imV = new THREE.Vector3();
@@ -4850,7 +5131,7 @@ function instancedMesh(geo, mat, items, castShadow, receiveShadow){
   if (im.instanceColor) im.instanceColor.needsUpdate = true;
   im.castShadow = !!castShadow;
   im.receiveShadow = !!receiveShadow;
-  scene.add(im);
+  (parent || mapRoot || scene).add(im);
   return im;
 }
 /* mesmo exagero do outlined() do cenário (força 0.95) */
@@ -6550,8 +6831,17 @@ function syncFighter(f, now, rawDt){
   var sideOff = (f.state === 'atk' || f.state === 'guard' || !f.moving) ? (pose.side || 0) : 0;
   var walkBob = (f.moving && !f.airborne && f.state === 'idle')
     ? Math.abs(Math.cos(f.walkPhase)) * 0.075 * f.moveAmt * (1 - hover) : 0; /* passo longo; levitando, sem quique de passo */
+  /* v58: no Arrozal o pé sobe na passarela e afunda um fio na lama */
+  var groundYTarget = 0;
+  if (activeMap === 'arrozal' && !f.airborne){
+    if (onBoardwalk(f.x, f.z)) groundYTarget = 0.12;
+    else if (inMudAt(f.x, f.z)) groundYTarget = -0.055;
+  }
+  if (f._gyCur == null) f._gyCur = 0;
+  f._gyCur += (groundYTarget - f._gyCur) *
+    (rawDt > 0 ? 1 - Math.exp(-10 * rawDt/1000) : 0);
   g.position.set(f.x + Math.cos(f.yaw) * sideOff,
-    f.airY + (pose.hop || 0) - f.crouchAmt * 0.24 - (pose.drop || 0) * 0.55 - landSquash - guardDrop
+    f.airY + f._gyCur + (pose.hop || 0) - f.crouchAmt * 0.24 - (pose.drop || 0) * 0.55 - landSquash - guardDrop
       + bob * (1 - hover) + walkBob + f.hoverY,
     f.z - Math.sin(f.yaw) * sideOff);
   var targetYaw = f.dashT > 0
@@ -7337,6 +7627,9 @@ function render3D(rawDt){
   syncFighter(P, now, rawDt); syncFighter(E, now, rawDt);
   updateCamera(rawDt);
   updateExternalFade(rawDt); /* no canto do mapa, todo o cenário externo fica a 10% visível */
+  updateBambuzal(rawDt, now); /* v57: capim balança/corta, sprites viram pra câmera */
+  updatePedras(rawDt, now); /* v58: pinheiros/arbustos viram pra câmera */
+  updateArrozal(rawDt, now); /* v58: mudas, água viva e espirros na lama */
 
   if (phase === 'matchEnd'){ if (shownBanner){ bannerEl.classList.remove('show'); shownBanner = null; } }
   else if (banner && banner !== shownBanner){
@@ -7384,6 +7677,1351 @@ function render3D(rawDt){
   }
   renderer.render(scene, camera);
 }
+
+/* ============================================================
+   v57 — Clareira do Bambuzal: ilha flutuante chibi híbrida.
+   3D leve: topo plano pintado em canvas + parte de baixo gordinha
+   em pedra/raízes (lathe + instanced). Objetos em sprites 2D
+   desenhados por código (canvas) e virados pra câmera em
+   InstancedMesh billboard: bambuzal, capim alto, torii, nuvens,
+   ilhazinhas e lanternas — 1 draw call por textura, zero byte
+   de download. Capim das manchas NÃO entra no fade externo (é
+   gameplay: esconde até a cintura); bambu/torii/lanterna do anel
+   externo entram, e somem a 10% perto da borda como o resto.
+   ============================================================ */
+var bbGroups = []; /* grupos billboard do Bambuzal */
+var bbGroupsPedras = [], bbGroupsArrozal = []; /* v58 */
+var pedrasAmbient = null, arrozalAmbient = null, arrozalWaterMat = null;
+var _rippleAt = 0;
+var fireflies = null, fireflyBase = null, fireflyPhase = null;
+var _bbM = null, _bbQ = null, _bbE = null, _bbV = null, _bbS = null;
+var _leafBurstAt = 0;
+
+var MAP_FOG = {
+  arena:   [0xa8b3a4, 23, 74, 0x8fa3a0],
+  bambuzal:[0xc9b490, 26, 88, 0x9aa78e],
+  pedras:  [0xbfc8b2, 25, 86, 0xa7b8a4],
+  arrozal: [0xdcc0a0, 24, 84, 0xc9a887]
+};
+function applyMapVisibility(){
+  if (!arenaMapGroup || !bambuMapGroup || !pedrasMapGroup || !arrozalMapGroup) return;
+  arenaMapGroup.visible = activeMap === 'arena';
+  bambuMapGroup.visible = activeMap === 'bambuzal';
+  pedrasMapGroup.visible = activeMap === 'pedras';
+  arrozalMapGroup.visible = activeMap === 'arrozal';
+  if (scene && scene.fog){
+    var mf = MAP_FOG[activeMap] || MAP_FOG.arena;
+    scene.fog.color.set(mf[0]); scene.fog.near = mf[1]; scene.fog.far = mf[2];
+    scene.background.set(mf[3]);
+    if (skyMat){
+      if (activeMap === 'arrozal') skyMat.color.setRGB(1.32, 1.04, 0.84);
+      else if (activeMap === 'pedras') skyMat.color.setRGB(1.13, 1.09, 0.99);
+      else skyMat.color.setRGB(1, 1, 1);
+    }
+  }
+}
+
+function spriteTexture(w, h, draw){
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  var tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+function seededRnd(seed){
+  var st = seed;
+  return function(){ st = (st * 1103515245 + 12345) % 2147483648; return st / 2147483648; };
+}
+
+/* Tufo de capim alto dourado: lâminas em leque, ponta clara e
+   espiguetas — denso embaixo (esconde a cintura), aberto em cima
+   (cabeça e arma leem por cima). */
+function paintGrassTuft(seed, warm){
+  return function(g, w, h){
+    var rnd = seededRnd(seed);
+    g.lineCap = 'round';
+    var blades = 52;
+    for (var i=0;i<blades;i++){
+      var t = i / (blades - 1);
+      var baseX = w * (0.16 + 0.68 * t) + (rnd() - 0.5) * 14;
+      var lean = (t - 0.5) * w * 0.62 + (rnd() - 0.5) * 26;
+      var bh = h * (0.62 + rnd() * 0.36) * (1 - Math.abs(t - 0.5) * 0.35);
+      var tipX = baseX + lean, tipY = h - bh;
+      var cols = warm
+        ? ['#6b7f3e','#8a9a4a','#b3a04e','#c9a24d','#d9b45c']
+        : ['#4a6b3e','#5d7f46','#7d9a52','#a8a354','#c9b45c'];
+      g.strokeStyle = cols[Math.floor(rnd() * cols.length)];
+      g.lineWidth = 5 + rnd() * 4.5;
+      g.beginPath();
+      g.moveTo(baseX, h + 4);
+      g.quadraticCurveTo(baseX + lean * 0.25, h - bh * 0.62, tipX, tipY);
+      g.stroke();
+      if (rnd() < 0.42){ /* espigueta dourada na ponta */
+        g.fillStyle = rnd() < 0.5 ? '#e3c878' : '#d9b45c';
+        g.save();
+        g.translate(tipX, tipY);
+        g.rotate(lean * 0.004);
+        g.beginPath(); g.ellipse(0, -7, 3.6, 10, 0, 0, 6.283); g.fill();
+        g.restore();
+      }
+    }
+    /* base fechada: sombra de mato no pé do tufo */
+    g.fillStyle = 'rgba(44,62,34,.85)';
+    g.beginPath(); g.ellipse(w/2, h - 4, w * 0.42, 15, 0, 0, 6.283); g.fill();
+  };
+}
+
+/* Bambu curto e grosso, chibi: colmos largos com nós marcados e
+   folhas em leque no topo. */
+function paintBamboo(seed){
+  return function(g, w, h){
+    var rnd = seededRnd(seed);
+    var stalks = 6;
+    for (var i=0;i<stalks;i++){
+      var x = w * (0.1 + 0.8 * (i / (stalks - 1))) + (rnd() - 0.5) * 16;
+      var sw = 24 + rnd() * 15;
+      var top = h * (0.06 + rnd() * 0.2);
+      var lean = (rnd() - 0.5) * 22;
+      var cols = ['#4a7058','#5d8262','#3f6350','#6b8f5e'];
+      var col = cols[Math.floor(rnd() * cols.length)];
+      g.fillStyle = col;
+      g.strokeStyle = 'rgba(28,42,30,.85)'; g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(x - sw/2, h);
+      g.lineTo(x - sw/2 + lean, top);
+      g.quadraticCurveTo(x + lean, top - 12, x + sw/2 + lean, top);
+      g.lineTo(x + sw/2, h);
+      g.closePath(); g.fill(); g.stroke();
+      /* luz de um lado só, chapada */
+      g.fillStyle = 'rgba(236,240,200,.28)';
+      g.fillRect(x - sw/2 + 4 + lean * 0.4, top + 8, sw * 0.3, h - top - 10);
+      /* nós do colmo */
+      g.strokeStyle = 'rgba(28,42,30,.75)'; g.lineWidth = 5;
+      var seg = (h - top) / 4;
+      for (var n=1;n<4;n++){
+        var ny = top + seg * n, nx = x + lean * (1 - (ny - top) / (h - top));
+        g.beginPath(); g.moveTo(nx - sw/2, ny); g.lineTo(nx + sw/2, ny); g.stroke();
+      }
+      /* folhas em leque */
+      for (var lf=0;lf<7;lf++){
+        var la = -2.6 + lf * 0.62 + (rnd() - 0.5) * 0.3;
+        var lx = x + lean + Math.cos(la) * (34 + rnd() * 26);
+        var ly = top + 6 + Math.sin(la) * 26 + rnd() * 30;
+        g.save();
+        g.translate(lx, ly); g.rotate(la + 1.2);
+        g.fillStyle = lf % 2 ? '#5d8262' : '#7d9a5e';
+        g.strokeStyle = 'rgba(28,42,30,.6)'; g.lineWidth = 2.4;
+        g.beginPath(); g.ellipse(0, 0, 30 + rnd() * 14, 7.5, 0, 0, 6.283);
+        g.fill(); g.stroke();
+        g.restore();
+      }
+    }
+  };
+}
+
+/* Torii pequeno de vermelhão gasto, desenhado de frente. */
+function paintTorii(g, w, h){
+  var verm = '#a83a28', vermDk = '#7e2a1c', trim = '#4a3428';
+  g.lineCap = 'round';
+  function beam(x0, y0, x1, y1, lw, col){
+    g.strokeStyle = col; g.lineWidth = lw;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  }
+  /* pilares */
+  [0.24, 0.76].forEach(function(px){
+    var x = w * px;
+    g.fillStyle = verm; g.strokeStyle = 'rgba(40,24,16,.8)'; g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(x - 17, h); g.lineTo(x - 13, h * 0.3); g.lineTo(x + 13, h * 0.3);
+    g.lineTo(x + 17, h); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,220,190,.25)';
+    g.fillRect(x - 12, h * 0.34, 8, h * 0.62);
+    g.fillStyle = trim;
+    g.fillRect(x - 24, h - 16, 48, 16); /* base de madeira */
+    g.fillRect(x - 17, h * 0.3 - 4, 34, 12); /* colar */
+  });
+  /* viga de baixo e viga de cima curvada */
+  beam(w * 0.13, h * 0.34, w * 0.87, h * 0.34, 26, verm);
+  g.strokeStyle = vermDk; g.lineWidth = 34;
+  g.beginPath();
+  g.moveTo(w * 0.04, h * 0.16);
+  g.quadraticCurveTo(w * 0.5, h * 0.05, w * 0.96, h * 0.16);
+  g.stroke();
+  g.strokeStyle = trim; g.lineWidth = 12;
+  g.beginPath();
+  g.moveTo(w * 0.04, h * 0.115);
+  g.quadraticCurveTo(w * 0.5, h * 0.012, w * 0.96, h * 0.115);
+  g.stroke();
+  /* pilar central + placa dourada */
+  beam(w * 0.5, h * 0.13, w * 0.5, h * 0.34, 20, verm);
+  g.fillStyle = '#b9974f'; g.strokeStyle = 'rgba(40,24,16,.85)'; g.lineWidth = 4;
+  g.beginPath(); g.arc(w * 0.5, h * 0.235, 21, 0, 6.283); g.fill(); g.stroke();
+  g.fillStyle = vermDk;
+  g.beginPath(); g.arc(w * 0.5, h * 0.235, 9, 0, 6.283); g.fill();
+  /* shide: papeizinhos em zigue-zague */
+  g.fillStyle = '#f0e4c8'; g.strokeStyle = 'rgba(90,66,48,.7)'; g.lineWidth = 2.5;
+  [0.36, 0.64].forEach(function(px){
+    for (var i=0;i<3;i++){
+      g.save();
+      g.translate(w * px + (i % 2 ? 8 : -8), h * 0.4 + i * 26);
+      g.rotate(i % 2 ? -0.5 : 0.5);
+      g.fillRect(-9, 0, 18, 30); g.strokeRect(-9, 0, 18, 30);
+      g.restore();
+    }
+  });
+  /* lanterninhas de papel penduradas */
+  [0.24, 0.76].forEach(function(px){
+    var x = w * px;
+    beam(x, h * 0.36, x, h * 0.44, 4, trim);
+    g.fillStyle = '#ffe9c9'; g.strokeStyle = 'rgba(147,51,31,.8)'; g.lineWidth = 3.5;
+    g.beginPath(); g.ellipse(x, h * 0.5, 19, 24, 0, 0, 6.283); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(217,143,74,.8)'; g.lineWidth = 2.5;
+    [-10, 0, 10].forEach(function(off){
+      g.beginPath(); g.moveTo(x + off, h * 0.5 - 21);
+      g.quadraticCurveTo(x + off * 1.25, h * 0.5, x + off, h * 0.5 + 21); g.stroke();
+    });
+  });
+}
+
+/* Nuvem fofa de entardecer: lobos creme, barriga âmbar. */
+function paintCloud(seed){
+  return function(g, w, h){
+    var rnd = seededRnd(seed);
+    var lobes = [[0.5,0.52,0.3],[0.3,0.62,0.22],[0.7,0.62,0.24],[0.42,0.4,0.2],[0.62,0.42,0.18]];
+    lobes.forEach(function(L){
+      g.fillStyle = '#e8d9bc';
+      g.beginPath(); g.ellipse(w*L[0], h*L[1] + 8, w*L[2], h*L[2]*0.72, 0, 0, 6.283); g.fill();
+    });
+    lobes.forEach(function(L){
+      g.fillStyle = '#f7ecd4';
+      g.beginPath(); g.ellipse(w*L[0], h*L[1], w*L[2]*0.96, h*L[2]*0.68, 0, 0, 6.283); g.fill();
+    });
+    g.fillStyle = 'rgba(255,255,255,.75)';
+    lobes.slice(0, 3).forEach(function(L){
+      g.beginPath(); g.ellipse(w*L[0] - 8, h*L[1] - 12, w*L[2]*0.55, h*L[2]*0.34, 0, 0, 6.283); g.fill();
+    });
+    void rnd;
+  };
+}
+
+/* Ilhazinha ao longe: topo verde, pedra pendurada, bambu e torii miúdo. */
+function paintIslet(seed){
+  return function(g, w, h){
+    var rnd = seededRnd(seed);
+    /* pedra de baixo */
+    g.fillStyle = '#77685a'; g.strokeStyle = 'rgba(40,34,26,.85)'; g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(w*0.08, h*0.42);
+    g.quadraticCurveTo(w*0.2, h*0.78, w*0.5, h*0.97);
+    g.quadraticCurveTo(w*0.8, h*0.78, w*0.92, h*0.42);
+    g.quadraticCurveTo(w*0.5, h*0.56, w*0.08, h*0.42);
+    g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,230,200,.2)';
+    g.beginPath();
+    g.moveTo(w*0.2, h*0.48); g.quadraticCurveTo(w*0.34, h*0.8, w*0.5, h*0.94);
+    g.quadraticCurveTo(w*0.4, h*0.66, w*0.34, h*0.5); g.closePath(); g.fill();
+    /* topo verde gordinho */
+    g.fillStyle = '#5d7a44'; g.strokeStyle = 'rgba(34,48,28,.85)';
+    g.beginPath(); g.ellipse(w*0.5, h*0.42, w*0.44, h*0.13, 0, 0, 6.283); g.fill(); g.stroke();
+    g.fillStyle = '#7d9a52';
+    g.beginPath(); g.ellipse(w*0.5, h*0.4, w*0.36, h*0.09, 0, 0, 6.283); g.fill();
+    /* bambus miúdos */
+    [0.3, 0.38, 0.68].forEach(function(px, i){
+      var x = w * px, top = h * (0.1 + (i % 2) * 0.07);
+      g.strokeStyle = '#4a7058'; g.lineWidth = 11; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(x, h*0.42); g.lineTo(x + (rnd()-0.5)*10, top); g.stroke();
+      g.fillStyle = '#6b8f5e';
+      for (var lf=0;lf<4;lf++){
+        g.save(); g.translate(x, top + lf*7); g.rotate(-0.9 + lf*0.55);
+        g.beginPath(); g.ellipse(16, 0, 19, 5, 0, 0, 6.283); g.fill(); g.restore();
+      }
+    });
+    /* torii miúdo */
+    g.strokeStyle = '#a83a28'; g.lineWidth = 8; g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(w*0.52, h*0.42); g.lineTo(w*0.52, h*0.24);
+    g.moveTo(w*0.62, h*0.42); g.lineTo(w*0.62, h*0.24);
+    g.moveTo(w*0.46, h*0.22); g.quadraticCurveTo(w*0.57, h*0.16, w*0.68, h*0.22);
+    g.moveTo(w*0.49, h*0.3); g.lineTo(w*0.65, h*0.3);
+    g.stroke();
+    /* nuvem abraçando a base */
+    g.fillStyle = 'rgba(247,236,212,.92)';
+    [[0.3,0.62,0.2],[0.55,0.7,0.24],[0.78,0.6,0.17]].forEach(function(L){
+      g.beginPath(); g.ellipse(w*L[0], h*L[1], w*L[2], h*L[2]*0.42, 0, 0, 6.283); g.fill();
+    });
+  };
+}
+
+/* Lanterna de pedra chibi com luz quente. */
+function paintLantern(g, w, h){
+  g.fillStyle = '#8d8a7c'; g.strokeStyle = 'rgba(40,38,30,.85)'; g.lineWidth = 5;
+  g.beginPath(); /* base */
+  g.moveTo(w*0.28, h); g.lineTo(w*0.36, h*0.72); g.lineTo(w*0.64, h*0.72);
+  g.lineTo(w*0.72, h); g.closePath(); g.fill(); g.stroke();
+  g.fillRect(w*0.2, h*0.64, w*0.6, h*0.09); g.strokeRect(w*0.2, h*0.64, w*0.6, h*0.09);
+  var grad = g.createRadialGradient(w/2, h*0.46, 4, w/2, h*0.46, w*0.34);
+  grad.addColorStop(0, '#fff3d0'); grad.addColorStop(0.55, '#ffcf8a');
+  grad.addColorStop(1, 'rgba(255,170,80,.15)');
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(w/2, h*0.46, w*0.34, 0, 6.283); g.fill();
+  g.fillStyle = '#ffe3b3'; g.strokeStyle = 'rgba(147,90,40,.9)'; g.lineWidth = 4;
+  g.beginPath(); g.ellipse(w/2, h*0.46, w*0.2, h*0.15, 0, 0, 6.283); g.fill(); g.stroke();
+  g.fillStyle = '#4c554e'; g.strokeStyle = 'rgba(30,36,30,.9)'; g.lineWidth = 5;
+  g.beginPath(); /* telhadinho */
+  g.moveTo(w*0.08, h*0.3); g.quadraticCurveTo(w*0.5, h*0.02, w*0.92, h*0.3);
+  g.quadraticCurveTo(w*0.5, h*0.38, w*0.08, h*0.3);
+  g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#5d5a4e';
+  g.beginPath(); g.arc(w/2, h*0.1, 9, 0, 6.283); g.fill(); g.stroke();
+}
+
+/* Grupo billboard: 1 InstancedMesh por textura, plano com origem
+   no pé. Itens guardam posição/escala e, no capim, o tufo vivo. */
+function makeBillboards(tex, items, opts){
+  opts = opts || {};
+  var geo = new THREE.PlaneGeometry(1, 1);
+  geo.translate(0, 0.5, 0);
+  var mat = new THREE.MeshBasicMaterial({
+    map:tex, transparent:true,
+    alphaTest:opts.soft ? 0.02 : 0.38,
+    side:THREE.DoubleSide,
+    depthWrite:!opts.soft
+  });
+  if (opts.fog === false) mat.fog = false;
+  var mesh = new THREE.InstancedMesh(geo, mat, items.length);
+  mesh.frustumCulled = false;
+  if (opts.renderOrder) mesh.renderOrder = opts.renderOrder;
+  var col = new THREE.Color();
+  items.forEach(function(it, i){
+    mesh.setColorAt(i, col.set(it.tint || 0xffffff));
+  });
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  (opts.group || bambuMapGroup).add(mesh);
+  if (opts.external) registerExternalProp(mesh); /* fade a 10% na borda */
+  (opts.list || bbGroups).push({ mesh:mesh, items:items });
+  return mesh;
+}
+
+/* Base da ilha flutuante chibi, compartilhada pelos três mapas
+   ilha: topo pintado, borda gordinha, limite luminoso e a parte
+   de baixo em pedra/raízes. Só muda a pintura do topo e as cores. */
+function buildIslandBase(group, topTex, opts){
+  opts = opts || {};
+  var rnd = seededRnd(opts.seed || 777001);
+  var top = new THREE.Mesh(new THREE.CircleGeometry(10.6, 64),
+    new THREE.MeshToonMaterial({ map:topTex, gradientMap:toonGradient() }));
+  top.rotation.x = -Math.PI/2; top.position.y = 0.012;
+  top.receiveShadow = true;
+  group.add(top);
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(10.5, 0.34, 12, 72),
+    toonMatShared(opts.rim || 0x4a6b3e));
+  rim.rotation.x = Math.PI/2; rim.position.y = -0.1; rim.scale.z = 0.62;
+  rim.receiveShadow = true;
+  addOutline(rim, new THREE.MeshBasicMaterial({ color:OUTLINE_HEX, side:THREE.BackSide }),
+             [1.02, 1.02, 1.02], 0.95);
+  group.add(rim);
+  var glow = new THREE.Mesh(new THREE.TorusGeometry(8.92, 0.028, 8, 80),
+    new THREE.MeshBasicMaterial({ color:opts.glow || 0xffe0a0, transparent:true, opacity:0.34,
+      blending:THREE.AdditiveBlending, depthWrite:false }));
+  glow.rotation.x = Math.PI/2; glow.position.y = 0.045;
+  group.add(glow);
+  var profile = [[0.01,-6.2],[1.2,-5.6],[3.2,-4.5],[5.8,-3.2],
+                 [8.2,-1.9],[10.0,-0.9],[10.75,-0.25],[10.6,0.02]];
+  var pts = profile.map(function(p){ return new THREE.Vector2(p[0], p[1]); });
+  var under = new THREE.Mesh(new THREE.LatheGeometry(pts, 42),
+    new THREE.MeshToonMaterial({ color:opts.under || 0x77685a, gradientMap:toonGradient(),
+      flatShading:true, side:THREE.DoubleSide }));
+  addOutline(under, new THREE.MeshBasicMaterial({ color:OUTLINE_HEX, side:THREE.BackSide }),
+             [1.015, 1.0, 1.015], 0.95);
+  group.add(under);
+  function underR(y){
+    var t = Math.min(1, Math.max(0, -y / 6.2));
+    return 10.6 * Math.pow(1 - t, 0.62) + 0.2;
+  }
+  var rocks = [], roots = [];
+  var rockCols = [0x6e6252, 0x7c6f5e, 0x5f5546, 0x877a68];
+  for (var ri=0;ri<28;ri++){
+    var ry = -0.7 - rnd() * 4.1, ra = rnd() * 6.283, rr2 = underR(ry) * (0.9 + rnd()*0.12);
+    var rs = 0.45 + rnd() * 0.95;
+    rocks.push({ p:[Math.cos(ra)*rr2, ry, Math.sin(ra)*rr2],
+      e:[rnd()*3, rnd()*3, rnd()*3], s:[rs, rs*(0.7+rnd()*0.5), rs],
+      c:rockCols[ri % rockCols.length] });
+  }
+  instancedMesh(new THREE.DodecahedronGeometry(1, 0),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient(), flatShading:true }),
+    rocks, false, false, group);
+  for (var rti=0;rti<34;rti++){
+    var ty = -0.5 - rnd() * 3.4, ta = rnd() * 6.283, tr = underR(ty) * (0.82 + rnd()*0.14);
+    var ts = 0.7 + rnd() * 1.1;
+    roots.push({ p:[Math.cos(ta)*tr, ty - 0.5*ts, Math.sin(ta)*tr],
+      e:[Math.PI + (rnd()-0.5)*0.5, 0, (rnd()-0.5)*0.5], s:[ts, ts, ts],
+      c:rti % 3 === 0 ? 0x4a5d3a : 0x5a4230 });
+  }
+  instancedMesh(softCone(0.15, 1.7, 7),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    roots, false, false, group);
+}
+
+/* Nuvens fofas e ilhazinhas ao redor da ilha (tint muda o clima:
+   entardecer no Bambuzal, manhã nas Pedras, amanhecer no Arrozal) */
+function addSkyDecor(group, list, rnd, cloudTint, isletTint){
+  var cloudItems = [];
+  for (var ci=0;ci<12;ci++){
+    var ca = ci / 12 * 6.283 + rnd()*0.4, cr = 15 + rnd()*15;
+    var cw = 7 + rnd()*6.5;
+    cloudItems.push({
+      x:Math.cos(ca)*cr, y:-3.6 + rnd()*5.6, z:Math.sin(ca)*cr,
+      w:cw, h:cw*0.42, phase:rnd()*6.283, tint:cloudTint,
+      drift:0.14 + rnd()*0.22, bobAmp:0.16 + rnd()*0.2 });
+  }
+  makeBillboards(spriteTexture(256, 128, paintCloud(55)), cloudItems,
+    { soft:true, fog:false, renderOrder:1, group:group, list:list });
+  var isletItems = [];
+  [[-27,4.5,-24,8.5],[30,6,-18,7],[36,2.5,14,9.5],[-34,3,16,7.5],[6,8,-38,10.5]]
+    .forEach(function(p, ii){
+      isletItems.push({ x:p[0], y:p[1], z:p[2], w:p[3], h:p[3]*0.78,
+        phase:ii*1.7, tint:isletTint, bobAmp:0.3 + ii*0.05 });
+    });
+  makeBillboards(spriteTexture(256, 256, paintIslet(88)), isletItems,
+    { group:group, list:list });
+}
+
+/* Pontinhos de clima (vagalumes/pólen/poeira do amanhecer) */
+function makeAmbientPoints(group, color, count, size, opacity, seed){
+  var rnd = seededRnd(seed);
+  var base = new Float32Array(count * 3), phase = new Float32Array(count);
+  var pos = new Float32Array(count * 3);
+  for (var i=0;i<count;i++){
+    var a = rnd()*6.283, r = 2 + rnd()*9.5;
+    base[i*3] = Math.cos(a)*r;
+    base[i*3+1] = 0.4 + rnd()*2.3;
+    base[i*3+2] = Math.sin(a)*r;
+    phase[i] = rnd()*6.283;
+    pos[i*3] = base[i*3]; pos[i*3+1] = base[i*3+1]; pos[i*3+2] = base[i*3+2];
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  var pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    color:color, size:size, map:softTex, transparent:true, opacity:opacity,
+    depthWrite:false, blending:THREE.AdditiveBlending }));
+  pts.frustumCulled = false;
+  pts.renderOrder = 19;
+  group.add(pts);
+  return { pts:pts, base:base, phase:phase, opacity:opacity };
+}
+function updateAmbientPoints(amb, now){
+  if (!amb || reducedMotion) return;
+  var pos = amb.pts.geometry.attributes.position;
+  for (var i=0;i<amb.phase.length;i++){
+    var ph = amb.phase[i];
+    pos.array[i*3] = amb.base[i*3] + Math.sin(now*0.0004 + ph) * 0.7;
+    pos.array[i*3+1] = amb.base[i*3+1] + Math.sin(now*0.0007 + ph*1.7) * 0.32;
+    pos.array[i*3+2] = amb.base[i*3+2] + Math.cos(now*0.00033 + ph) * 0.7;
+  }
+  pos.needsUpdate = true;
+  amb.pts.material.opacity = amb.opacity * (0.78 + Math.sin(now * 0.0016) * 0.3);
+}
+
+/* Billboards virados pra câmera (vento, deriva, balanço, capim) */
+function updateBillboards(groups, rawDt, now){
+  if (!camera) return;
+  if (!_bbM){
+    _bbM = new THREE.Matrix4(); _bbQ = new THREE.Quaternion();
+    _bbE = new THREE.Euler(); _bbV = new THREE.Vector3();
+    _bbS = new THREE.Vector3();
+  }
+  var wind = reducedMotion ? 0.015 : 0.045;
+  var camX = camera.position.x, camZ = camera.position.z;
+  for (var bi=0;bi<groups.length;bi++){
+    var grp = groups[bi];
+    for (var ii=0;ii<grp.items.length;ii++){
+      var it = grp.items[ii];
+      var x = it.x, y = it.y, z = it.z;
+      if (it.drift){
+        var ang = Math.atan2(z, x) + now * 0.000004 * it.drift * 60;
+        var rad = Math.sqrt(x*x + z*z);
+        x = Math.cos(ang) * rad; z = Math.sin(ang) * rad;
+      }
+      if (it.bobAmp && !reducedMotion)
+        y += Math.sin(now * 0.00045 + it.phase) * it.bobAmp;
+      var tilt = Math.sin(now * 0.0011 + it.phase) * wind * (it.swayAmp ? it.swayAmp / 0.045 : 1);
+      var hScale = 1;
+      if (it.tuft){
+        tilt = it.tuft.sway + Math.sin(now * 0.0013 + it.phase) * wind;
+        if (it.tuft.cutT > 0)
+          hScale = 1 - 0.74 * Math.pow(it.tuft.cutT / 3400, 0.7);
+      } else if (!it.swayAmp) tilt = 0;
+      var yaw = Math.atan2(camX - x, camZ - z);
+      _bbE.set(0, yaw, tilt, 'YXZ');
+      _bbQ.setFromEuler(_bbE);
+      _bbV.set(x, y, z);
+      _bbS.set(it.w, it.h * hScale, 1);
+      _bbM.compose(_bbV, _bbQ, _bbS);
+      grp.mesh.setMatrixAt(ii, _bbM);
+    }
+    grp.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+function buildBambuzalMap(){
+  var rnd = seededRnd(777001);
+  /* --- topo da ilha: terra batida no meio, grama na borda --- */
+  var topTex = spriteTexture(1024, 1024, function(g, size){
+    var c = size / 2, R = size / 2;
+    g.fillStyle = '#55703f'; g.fillRect(0, 0, size, size);
+    g.fillStyle = '#5d7a44';
+    g.beginPath(); g.arc(c, c, R, 0, 6.283); g.fill();
+    /* manchas de grama chapada */
+    var trnd = seededRnd(4242);
+    for (var i=0;i<260;i++){
+      var a = trnd()*6.283, rr = Math.sqrt(trnd())*R*0.98;
+      g.fillStyle = i % 3 === 0 ? 'rgba(214,224,178,.14)'
+        : (i % 3 === 1 ? 'rgba(34,56,30,.28)' : 'rgba(160,140,74,.16)');
+      g.beginPath();
+      g.ellipse(c + Math.cos(a)*rr, c + Math.sin(a)*rr,
+                12 + trnd()*44, 8 + trnd()*26, trnd()*3.14, 0, 6.283);
+      g.fill();
+    }
+    /* arena de terra batida (raio jogável 8,6 de 10,6) */
+    var arenaPx = R * 8.6 / 10.6;
+    g.fillStyle = '#a98f66';
+    g.beginPath(); g.arc(c, c, arenaPx, 0, 6.283); g.fill();
+    g.fillStyle = '#b59c72';
+    g.beginPath(); g.arc(c, c, arenaPx * 0.78, 0, 6.283); g.fill();
+    g.fillStyle = '#c2a87e';
+    g.beginPath(); g.arc(c, c, arenaPx * 0.5, 0, 6.283); g.fill();
+    /* solo escuro sob as manchas de capim */
+    GRASS_PATCHES.forEach(function(p){
+      var px = c + p.x / 10.6 * R, py = c + p.z / 10.6 * R;
+      g.fillStyle = 'rgba(96,78,46,.55)';
+      g.beginPath(); g.ellipse(px, py, p.r / 10.6 * R, p.r / 10.6 * R * 0.92, 0, 0, 6.283); g.fill();
+      g.fillStyle = 'rgba(125,143,87,.35)';
+      g.beginPath(); g.ellipse(px, py, p.r / 10.6 * R * 0.8, p.r / 10.6 * R * 0.72, 0, 0, 6.283); g.fill();
+    });
+    /* grão da terra + folhas caídas */
+    for (var di=0;di<1500;di++){
+      var da = trnd()*6.283, dr = Math.sqrt(trnd())*arenaPx;
+      g.fillStyle = di % 4 === 0 ? 'rgba(90,110,58,.4)'
+        : (di % 4 === 1 ? 'rgba(80,62,38,.35)' : 'rgba(232,214,170,.3)');
+      g.beginPath();
+      g.ellipse(c + Math.cos(da)*dr, c + Math.sin(da)*dr,
+                2 + trnd()*5, 1.2 + trnd()*2.6, trnd()*3.14, 0, 6.283);
+      g.fill();
+    }
+    /* anéis pintados do duelo, vermelhão gasto */
+    function ring(r, lw, col){
+      g.strokeStyle = col; g.lineWidth = lw;
+      g.beginPath(); g.arc(c, c, r, 0, 6.283); g.stroke();
+    }
+    ring(arenaPx - 6, 17, '#9e3b32');
+    ring(arenaPx - 26, 6, '#e8e0cc');
+    ring(arenaPx * 0.66, 11, '#6b7256');
+    ring(arenaPx * 0.4, 8, '#8a4a3a');
+    /* ensō de tinta no centro */
+    g.strokeStyle = 'rgba(52,54,40,.6)'; g.lineWidth = 13; g.lineCap = 'round';
+    g.beginPath(); g.arc(c, c, 52, 0.6, 0.6 + Math.PI * 1.68); g.stroke();
+    /* caminho de pedras até o torii (-z = topo do canvas) */
+    for (var si=0;si<6;si++){
+      var sy = c - arenaPx - 8 - si * 26, sx = c + (si % 2 ? 17 : -17);
+      g.fillStyle = si % 2 ? '#8d8a7c' : '#9c9787';
+      g.strokeStyle = 'rgba(52,50,40,.65)'; g.lineWidth = 4;
+      g.beginPath(); g.ellipse(sx, sy, 30 - si*2, 15 - si, 0.2, 0, 6.283);
+      g.fill(); g.stroke();
+    }
+  });
+  buildIslandBase(bambuMapGroup, topTex, { seed:777001 });
+
+  /* --- capim alto das manchas (gameplay, sem fade externo) --- */
+  var grassTex = [spriteTexture(256, 256, paintGrassTuft(101, false)),
+                  spriteTexture(256, 256, paintGrassTuft(202, true)),
+                  spriteTexture(256, 256, paintGrassTuft(303, false))];
+  for (var gv=0;gv<3;gv++){
+    var items = grassTufts.filter(function(t){ return t.variant === gv; })
+      .map(function(t){
+        return { x:t.x, y:0, z:t.z, w:t.w, h:t.h, phase:t.phase, tuft:t,
+                 tint:gv === 1 ? 0xfff2d8 : 0xffffff };
+      });
+    makeBillboards(grassTex[gv], items, {});
+  }
+
+  /* --- anel de bambuzal + torii + lanternas (fade na borda) --- */
+  var bambooTex = [spriteTexture(256, 512, paintBamboo(11)),
+                   spriteTexture(256, 512, paintBamboo(22))];
+  var bambooItems = [[], []];
+  for (var bi=0;bi<34;bi++){
+    var ba = bi / 34 * 6.283 + (rnd() - 0.5) * 0.1;
+    if (Math.abs(ba - Math.PI * 1.5) < 0.17) continue; /* vão do torii (-z) */
+    var br = 11.1 + rnd() * 1.9;
+    bambooItems[bi % 2].push({
+      x:Math.cos(ba)*br, y:-0.15, z:Math.sin(ba)*br,
+      w:2.3 + rnd()*0.9, h:3.5 + rnd()*1.5, phase:rnd()*6.283,
+      swayAmp:0.012 + rnd()*0.014 });
+  }
+  /* moitas internas perto da borda, fechando a clareira */
+  for (var mi=0;mi<7;mi++){
+    var ma = mi / 7 * 6.283 + 0.4;
+    if (Math.abs(ma - Math.PI * 1.5) < 0.3) continue;
+    bambooItems[mi % 2].push({
+      x:Math.cos(ma)*9.85, y:-0.1, z:Math.sin(ma)*9.85,
+      w:1.7 + rnd()*0.5, h:2.5 + rnd()*0.8, phase:rnd()*6.283,
+      swayAmp:0.016 });
+  }
+  makeBillboards(bambooTex[0], bambooItems[0], { external:true });
+  makeBillboards(bambooTex[1], bambooItems[1], { external:true });
+  makeBillboards(spriteTexture(512, 384, paintTorii),
+    [{ x:0, y:0, z:-11.9, w:5.8, h:4.35, phase:0 }],
+    { external:true });
+  var lanternItems = [];
+  [[-7.4,-7.4],[7.4,-7.4],[-7.4,7.4],[7.4,7.4]].forEach(function(lp, li){
+    lanternItems.push({ x:lp[0], y:0, z:lp[1], w:0.62, h:1.24, phase:li });
+  });
+  makeBillboards(spriteTexture(128, 256, paintLantern), lanternItems,
+    { external:true });
+
+  addSkyDecor(bambuMapGroup, bbGroups, rnd, 0xffffff, 0xffffff);
+
+  /* --- vagalumes do entardecer --- */
+  var ffCount = 80;
+  fireflyBase = new Float32Array(ffCount * 3);
+  fireflyPhase = new Float32Array(ffCount);
+  var ffPos = new Float32Array(ffCount * 3);
+  for (var fi=0;fi<ffCount;fi++){
+    var fa = rnd()*6.283, fr = 3 + rnd()*9.5;
+    fireflyBase[fi*3] = Math.cos(fa)*fr;
+    fireflyBase[fi*3+1] = 0.4 + rnd()*2.3;
+    fireflyBase[fi*3+2] = Math.sin(fa)*fr;
+    fireflyPhase[fi] = rnd()*6.283;
+    ffPos[fi*3] = fireflyBase[fi*3];
+    ffPos[fi*3+1] = fireflyBase[fi*3+1];
+    ffPos[fi*3+2] = fireflyBase[fi*3+2];
+  }
+  var ffGeo = new THREE.BufferGeometry();
+  ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+  fireflies = new THREE.Points(ffGeo, new THREE.PointsMaterial({
+    color:0xffd98a, size:0.15, map:softTex, transparent:true, opacity:0.85,
+    depthWrite:false, blending:THREE.AdditiveBlending }));
+  fireflies.frustumCulled = false;
+  fireflies.renderOrder = 19;
+  bambuMapGroup.add(fireflies);
+}
+
+/* Corta o capim numa faixa (linha do especial): tufo cai pra um
+   quarto da altura e volta crescendo em ~3,4s — rastro visível. */
+function cutGrassSegment(x0, z0, x1, z1, radius, now){
+  var dx = x1 - x0, dz = z1 - z0;
+  var len2 = dx*dx + dz*dz || 0.0001;
+  for (var i=0;i<grassTufts.length;i++){
+    var t = grassTufts[i];
+    var u = Math.max(0, Math.min(1, ((t.x-x0)*dx + (t.z-z0)*dz) / len2));
+    var px = x0 + dx*u - t.x, pz = z0 + dz*u - t.z;
+    if (px*px + pz*pz < radius*radius && t.cutT < 2900){
+      t.cutT = 3400;
+      t.swayV += (Math.random() - 0.5) * 5;
+      if (now - _leafBurstAt > 90){
+        _leafBurstAt = now;
+        sparks(t.x, 0.6, t.z, '#d9b45c', 6, 1.25,
+          { size:0.17, life:560, grav:0.55, color2:'#7d9a5e' });
+      }
+    }
+  }
+}
+
+function updateBambuzal(rawDt, now){
+  if (!bambuMapGroup || !bambuMapGroup.visible || !camera) return;
+  if (!_bbM){
+    _bbM = new THREE.Matrix4(); _bbQ = new THREE.Quaternion();
+    _bbE = new THREE.Euler(); _bbV = new THREE.Vector3();
+    _bbS = new THREE.Vector3();
+  }
+  var dt = Math.max(0, Math.min(50, rawDt));
+  var wind = reducedMotion ? 0.015 : 0.045;
+
+  /* --- interação do capim com os lutadores --- */
+  [P, E].forEach(function(f){
+    if (!f) return;
+    var spd = Math.sqrt(f.vx*f.vx + f.vz*f.vz);
+    var inGrass = fighterInGrass(f);
+    if (inGrass && (f.dashT > 0 || spd > 1.5)){
+      /* folhas levantando: shunpo no mato entrega a direção */
+      if (!f._leafT || now - f._leafT > (f.dashT > 0 ? 70 : 190)){
+        f._leafT = now;
+        sparks(f.x, 0.55, f.z, '#d9b45c', f.dashT > 0 ? 11 : 4, 1.5,
+          { size:0.18, life:640, grav:0.5,
+            dirX:f.vx, dirZ:f.vz, spread:0.9, color2:'#7d9a5e' });
+      }
+    }
+    if (inGrass && !f._inGrassPrev && spd > 0.8){
+      sparks(f.x, 0.5, f.z, '#c9b45c', 5, 1.0,
+        { size:0.16, life:520, grav:0.5, color2:'#7d9a5e' });
+    }
+    f._inGrassPrev = inGrass;
+    /* balanço: tufo perto do corpo inclina e volta com mola */
+    if (!f.airborne && (spd > 0.25 || f.dashT > 0)){
+      var rightX = -camFwd.z, rightZ = camFwd.x;
+      var velRight = f.vx * rightX + f.vz * rightZ;
+      for (var i=0;i<grassTufts.length;i++){
+        var t = grassTufts[i];
+        var ddx = t.x - f.x, ddz = t.z - f.z;
+        var d2 = ddx*ddx + ddz*ddz;
+        if (d2 < 0.85){
+          var push = (1 - Math.sqrt(d2) / 0.92);
+          t.swayV += velRight * push * dt * 0.011
+            + (ddx * rightX + ddz * rightZ) * push * dt * 0.02
+            * (f.dashT > 0 ? 2.2 : 1);
+        }
+      }
+    }
+    /* especial corpo a corpo do Gnarkill ceifa o arco da frente */
+    if (f.state === 'atk' && f.atkType === 'S' &&
+        specialOf(f).kind === 'souls' && !f._grassArcDone){
+      var tm = atkTimings(f, 'S');
+      if (f.stateT >= tm.windup){
+        f._grassArcDone = true;
+        var reach = f.weapon.reach + 0.95;
+        cutGrassSegment(f.x, f.z,
+          f.x + f.atkDirX * reach, f.z + f.atkDirZ * reach, 1.05, now);
+      }
+    }
+    if (f.state !== 'atk') f._grassArcDone = false;
+  });
+  /* especial em projétil corta o capim na linha que atravessa */
+  for (var pi=0;pi<projectiles.length;pi++){
+    var p = projectiles[pi];
+    if (p.kind === 'foxfire' || p.kind === 'wave' || p.kind === 'petalwall'){
+      if (p._gx !== undefined)
+        cutGrassSegment(p._gx, p._gz, p.x, p.z, 0.9, now);
+      p._gx = p.x; p._gz = p.z;
+    }
+  }
+  /* mola do balanço + crescimento do capim cortado */
+  for (var gi=0;gi<grassTufts.length;gi++){
+    var gt = grassTufts[gi];
+    if (dt > 0){
+      gt.swayV += (-gt.sway * 85 - gt.swayV * 6.5) * dt / 1000;
+      gt.sway += gt.swayV * dt / 1000;
+      if (gt.sway > 0.42){ gt.sway = 0.42; gt.swayV *= 0.4; }
+      if (gt.sway < -0.42){ gt.sway = -0.42; gt.swayV *= 0.4; }
+      if (gt.cutT > 0) gt.cutT = Math.max(0, gt.cutT - dt);
+    }
+  }
+
+  updateBillboards(bbGroups, rawDt, now);
+
+  /* --- vagalumes --- */
+  if (fireflies && !reducedMotion){
+    var pos = fireflies.geometry.attributes.position;
+    for (var fi=0;fi<fireflyPhase.length;fi++){
+      var ph = fireflyPhase[fi];
+      pos.array[fi*3] = fireflyBase[fi*3] + Math.sin(now*0.0004 + ph) * 0.7;
+      pos.array[fi*3+1] = fireflyBase[fi*3+1] + Math.sin(now*0.0007 + ph*1.7) * 0.32;
+      pos.array[fi*3+2] = fireflyBase[fi*3+2] + Math.cos(now*0.00033 + ph) * 0.7;
+    }
+    pos.needsUpdate = true;
+    fireflies.material.opacity = 0.62 + Math.sin(now * 0.0016) * 0.25;
+  }
+}
+
+
+/* ============================================================
+   v58 — Jardim de Pedras e Arrozal Inundado: mesma receita
+   híbrida da Clareira (ilha 3D leve + sprites 2D por código).
+   As três pedras grandes são 3D facetado de propósito: a
+   colisão/cobertura precisa ler sólida de qualquer ângulo da
+   câmera; todo o resto (pinheiros, arbustos, mudas, espantalho,
+   torii, lanternas, nuvens) é sprite virado pra câmera.
+   ============================================================ */
+
+/* Pinheiro bonsai chibi: tronco torto e copas em almofada */
+function paintPine(seed){
+  return function(g, w, h){
+    var rnd = seededRnd(seed);
+    g.lineCap = 'round';
+    /* tronco */
+    g.strokeStyle = '#5a4230'; g.lineWidth = w * 0.09;
+    g.beginPath();
+    g.moveTo(w*0.5, h);
+    g.quadraticCurveTo(w*0.42, h*0.72, w*0.52, h*0.48);
+    g.quadraticCurveTo(w*0.58, h*0.34, w*0.52, h*0.2);
+    g.stroke();
+    g.strokeStyle = '#6e5138'; g.lineWidth = w * 0.045;
+    g.beginPath();
+    g.moveTo(w*0.48, h*0.98);
+    g.quadraticCurveTo(w*0.42, h*0.74, w*0.5, h*0.52);
+    g.stroke();
+    /* galhos */
+    g.strokeStyle = '#5a4230'; g.lineWidth = w * 0.04;
+    [[0.5,0.62,0.28,0.5],[0.53,0.5,0.74,0.4],[0.52,0.36,0.34,0.28]].forEach(function(b){
+      g.beginPath();
+      g.moveTo(w*b[0], h*b[1]);
+      g.quadraticCurveTo(w*(b[0]+b[2])/2, h*(b[1]+b[3])/2 - h*0.03, w*b[2], h*b[3]);
+      g.stroke();
+    });
+    /* copas em almofada */
+    var pads = [[0.52,0.14,0.36,0.15],[0.27,0.32,0.3,0.13],[0.74,0.38,0.33,0.145],
+                [0.34,0.55,0.27,0.12],[0.68,0.64,0.25,0.11]];
+    pads.forEach(function(p, pi){
+      var cx = w*p[0], cy = h*p[1], rx = w*p[2], ry = h*p[3];
+      g.fillStyle = '#2c4a34'; g.strokeStyle = 'rgba(24,40,26,.85)'; g.lineWidth = 5;
+      g.beginPath(); g.ellipse(cx, cy + ry*0.35, rx, ry, 0, 0, 6.283); g.fill(); g.stroke();
+      g.fillStyle = pi % 2 ? '#3d6644' : '#355c3e';
+      g.beginPath(); g.ellipse(cx, cy, rx*0.97, ry*0.95, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#527a4a';
+      g.beginPath(); g.ellipse(cx - rx*0.18, cy - ry*0.34, rx*0.62, ry*0.58, 0, 0, 6.283); g.fill();
+      g.fillStyle = 'rgba(168,200,140,.5)';
+      g.beginPath(); g.ellipse(cx - rx*0.3, cy - ry*0.5, rx*0.34, ry*0.32, 0, 0, 6.283); g.fill();
+      /* agulhas */
+      g.strokeStyle = 'rgba(24,48,30,.55)'; g.lineWidth = 2.6;
+      for (var n=0;n<26;n++){
+        var a = rnd()*6.283, rr = 0.55 + rnd()*0.45;
+        var nx = cx + Math.cos(a)*rx*rr, ny = cy + Math.sin(a)*ry*rr;
+        g.beginPath(); g.moveTo(nx, ny);
+        g.lineTo(nx + Math.cos(a)*9, ny + Math.sin(a)*5 + 3); g.stroke();
+      }
+    });
+  };
+}
+
+/* Arbusto/monte de musgo chibi com florzinhas */
+function paintBush(seed){
+  return function(g, w, h){
+    var rnd = seededRnd(seed);
+    g.fillStyle = 'rgba(34,52,30,.5)';
+    g.beginPath(); g.ellipse(w/2, h*0.94, w*0.44, h*0.09, 0, 0, 6.283); g.fill();
+    var blobs = [[0.5,0.58,0.34],[0.28,0.7,0.26],[0.72,0.7,0.27],[0.4,0.44,0.24],[0.62,0.46,0.22]];
+    blobs.forEach(function(b, i){
+      g.fillStyle = i % 2 ? '#4a7040' : '#3d6644';
+      g.strokeStyle = 'rgba(28,46,28,.8)'; g.lineWidth = 4.5;
+      g.beginPath(); g.arc(w*b[0], h*b[1], w*b[2], 0, 6.283); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(140,180,110,.55)';
+      g.beginPath(); g.arc(w*b[0] - w*b[2]*0.3, h*b[1] - w*b[2]*0.36, w*b[2]*0.45, 0, 6.283); g.fill();
+    });
+    for (var i=0;i<16;i++){
+      g.fillStyle = i % 3 === 0 ? '#f2d8e0' : (i % 3 === 1 ? '#ffe9a8' : '#ffffff');
+      g.beginPath();
+      g.arc(w*(0.16 + rnd()*0.68), h*(0.34 + rnd()*0.5), 3.4 + rnd()*2.4, 0, 6.283);
+      g.fill();
+    }
+  };
+}
+
+/* Muda de arroz: leque verde vivo saindo da água */
+function paintRiceClump(seed){
+  return function(g, w, h){
+    var rnd = seededRnd(seed);
+    g.lineCap = 'round';
+    g.fillStyle = 'rgba(70,110,100,.45)';
+    g.beginPath(); g.ellipse(w/2, h*0.95, w*0.4, h*0.07, 0, 0, 6.283); g.fill();
+    var cols = ['#4a8a3e','#5da24a','#7dc95e','#a8d86a'];
+    for (var i=0;i<15;i++){
+      var t = i / 14;
+      var baseX = w * (0.34 + 0.32 * t) + (rnd() - 0.5) * 10;
+      var lean = (t - 0.5) * w * 0.85 + (rnd() - 0.5) * 18;
+      var bh = h * (0.58 + rnd() * 0.4) * (1 - Math.abs(t - 0.5) * 0.3);
+      g.strokeStyle = cols[Math.floor(rnd() * cols.length)];
+      g.lineWidth = 5.5 + rnd() * 3.5;
+      g.beginPath();
+      g.moveTo(baseX, h);
+      g.quadraticCurveTo(baseX + lean * 0.2, h - bh * 0.65, baseX + lean, h - bh);
+      g.stroke();
+    }
+  };
+}
+
+/* Espantalho de kimono remendado, chapéu de palha e um corvo */
+function paintScarecrow(g, w, h){
+  g.lineCap = 'round';
+  /* poste e travessa */
+  g.strokeStyle = '#6e5138'; g.lineWidth = 13;
+  g.beginPath(); g.moveTo(w/2, h); g.lineTo(w/2, h*0.3); g.stroke();
+  g.lineWidth = 10;
+  g.beginPath(); g.moveTo(w*0.08, h*0.42); g.lineTo(w*0.92, h*0.38); g.stroke();
+  /* mangas nos braços */
+  g.fillStyle = '#33507e'; g.strokeStyle = 'rgba(24,32,52,.85)'; g.lineWidth = 4.5;
+  [[0.1,0.4,0.4,0.44],[0.9,0.37,0.6,0.42]].forEach(function(m){
+    g.beginPath();
+    g.moveTo(w*m[0], h*m[1] - 16); g.lineTo(w*m[2], h*m[3] - 20);
+    g.lineTo(w*m[2], h*m[3] + 26); g.lineTo(w*m[0], h*m[1] + 22);
+    g.closePath(); g.fill(); g.stroke();
+  });
+  /* mãos de palha */
+  g.strokeStyle = '#c9a24d'; g.lineWidth = 5;
+  [0.08, 0.92].forEach(function(px){
+    for (var i=-1;i<=1;i++){
+      g.beginPath();
+      g.moveTo(w*px, h*0.4);
+      g.lineTo(w*px + (px < 0.5 ? -1 : 1) * (16 + Math.abs(i)*4), h*0.4 + i*13);
+      g.stroke();
+    }
+  });
+  /* corpo do kimono */
+  g.fillStyle = '#3a5a8a';
+  g.beginPath();
+  g.moveTo(w*0.36, h*0.4); g.lineTo(w*0.64, h*0.4);
+  g.lineTo(w*0.7, h*0.82); g.lineTo(w*0.3, h*0.82);
+  g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#33507e';
+  g.beginPath();
+  g.moveTo(w*0.5, h*0.4); g.lineTo(w*0.64, h*0.4);
+  g.lineTo(w*0.7, h*0.82); g.lineTo(w*0.5, h*0.82);
+  g.closePath(); g.fill();
+  /* gola, cinto e remendos */
+  g.strokeStyle = '#e8dcc0'; g.lineWidth = 7;
+  g.beginPath();
+  g.moveTo(w*0.42, h*0.4); g.lineTo(w*0.5, h*0.52); g.lineTo(w*0.58, h*0.4);
+  g.stroke();
+  g.fillStyle = '#a83a28';
+  g.fillRect(w*0.33, h*0.6, w*0.34, h*0.055);
+  g.fillStyle = '#7d9a52'; g.strokeStyle = 'rgba(24,32,52,.7)'; g.lineWidth = 3;
+  g.fillRect(w*0.38, h*0.68, w*0.13, h*0.09); g.strokeRect(w*0.38, h*0.68, w*0.13, h*0.09);
+  g.fillStyle = '#c9a24d';
+  g.fillRect(w*0.55, h*0.47, w*0.1, h*0.07); g.strokeRect(w*0.55, h*0.47, w*0.1, h*0.07);
+  /* palha saindo da barra */
+  g.strokeStyle = '#c9a24d'; g.lineWidth = 5;
+  for (var si=0;si<7;si++){
+    var sx = w * (0.34 + si * 0.055);
+    g.beginPath(); g.moveTo(sx, h*0.82); g.lineTo(sx + (si-3)*3, h*0.9); g.stroke();
+  }
+  /* cabeça de saco */
+  g.fillStyle = '#e8d9b8'; g.strokeStyle = 'rgba(90,66,48,.85)'; g.lineWidth = 4.5;
+  g.beginPath(); g.arc(w/2, h*0.28, w*0.17, 0, 6.283); g.fill(); g.stroke();
+  g.fillStyle = '#4a3428';
+  g.beginPath(); g.arc(w*0.44, h*0.27, 4.6, 0, 6.283); g.fill();
+  g.beginPath(); g.arc(w*0.56, h*0.27, 4.6, 0, 6.283); g.fill();
+  g.strokeStyle = '#8a6b42'; g.lineWidth = 3.6;
+  g.beginPath(); g.arc(w/2, h*0.3, w*0.07, 0.25, Math.PI - 0.25); g.stroke();
+  [-0.04, 0, 0.04].forEach(function(off){
+    g.beginPath();
+    g.moveTo(w*(0.5+off), h*0.345); g.lineTo(w*(0.5+off), h*0.365); g.stroke();
+  });
+  g.fillStyle = 'rgba(244,167,188,.65)';
+  g.beginPath(); g.ellipse(w*0.4, h*0.315, 9, 6, 0, 0, 6.283); g.fill();
+  g.beginPath(); g.ellipse(w*0.6, h*0.315, 9, 6, 0, 0, 6.283); g.fill();
+  /* chapéu de palha */
+  g.fillStyle = '#d9b45c'; g.strokeStyle = 'rgba(120,88,36,.9)'; g.lineWidth = 4.5;
+  g.beginPath(); g.ellipse(w/2, h*0.185, w*0.34, h*0.045, 0, 0, 6.283); g.fill(); g.stroke();
+  g.beginPath();
+  g.moveTo(w*0.36, h*0.185); g.quadraticCurveTo(w/2, h*0.02, w*0.64, h*0.185);
+  g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(150,110,50,.7)'; g.lineWidth = 3;
+  [0.42, 0.5, 0.58].forEach(function(px){
+    g.beginPath();
+    g.moveTo(w*px, h*0.185);
+    g.quadraticCurveTo(w*(px + (0.5-px)*0.4), h*0.1, w/2, h*0.045);
+    g.stroke();
+  });
+  /* corvo no braço */
+  var cx = w*0.82, cy = h*0.33;
+  g.fillStyle = '#23232b';
+  g.beginPath(); g.ellipse(cx, cy, 21, 14, -0.35, 0, 6.283); g.fill();
+  g.beginPath(); g.arc(cx + 17, cy - 12, 9.5, 0, 6.283); g.fill();
+  g.beginPath();
+  g.moveTo(cx - 16, cy + 4); g.lineTo(cx - 38, cy + 16); g.lineTo(cx - 12, cy + 14);
+  g.closePath(); g.fill();
+  g.fillStyle = '#4a3428';
+  g.beginPath();
+  g.moveTo(cx + 25, cy - 13); g.lineTo(cx + 38, cy - 9); g.lineTo(cx + 25, cy - 6);
+  g.closePath(); g.fill();
+  g.fillStyle = '#ff2e4d';
+  g.beginPath(); g.arc(cx + 19, cy - 14, 2.6, 0, 6.283); g.fill();
+}
+
+function buildPedrasMap(){
+  var rnd = seededRnd(555001);
+  var topTex = spriteTexture(1024, 1024, function(g, size){
+    var c = size / 2, R = size / 2, trnd = seededRnd(5151);
+    g.fillStyle = '#55703f'; g.fillRect(0, 0, size, size);
+    g.fillStyle = '#5d7a44';
+    g.beginPath(); g.arc(c, c, R, 0, 6.283); g.fill();
+    for (var i=0;i<220;i++){
+      var a = trnd()*6.283, rr = Math.sqrt(trnd())*R*0.98;
+      g.fillStyle = i % 3 === 0 ? 'rgba(214,224,178,.13)'
+        : (i % 3 === 1 ? 'rgba(34,56,30,.26)' : 'rgba(120,150,80,.18)');
+      g.beginPath();
+      g.ellipse(c + Math.cos(a)*rr, c + Math.sin(a)*rr,
+                12 + trnd()*42, 8 + trnd()*24, trnd()*3.14, 0, 6.283);
+      g.fill();
+    }
+    var arenaPx = R * 8.6 / 10.6;
+    /* areia rastelada */
+    g.fillStyle = '#e2d0a6';
+    g.beginPath(); g.arc(c, c, arenaPx, 0, 6.283); g.fill();
+    g.fillStyle = '#e9d8b2';
+    g.beginPath(); g.arc(c, c, arenaPx * 0.8, 0, 6.283); g.fill();
+    g.save();
+    g.beginPath(); g.arc(c, c, arenaPx, 0, 6.283); g.clip();
+    /* círculos do rastelo no centro, como no conceito */
+    for (var ringR=18; ringR<arenaPx; ringR+=15){
+      g.strokeStyle = (ringR / 15) % 2 < 1 ? 'rgba(166,134,86,.5)' : 'rgba(255,246,220,.55)';
+      g.lineWidth = 4;
+      g.beginPath(); g.arc(c, c, ringR, 0, 6.283); g.stroke();
+    }
+    /* anéis ao redor de cada pedra grande */
+    ROCKS.forEach(function(rk){
+      var px = c + rk.x / 10.6 * R, py = c + rk.z / 10.6 * R;
+      var base = rk.r / 10.6 * R;
+      for (var k=1;k<=6;k++){
+        g.strokeStyle = k % 2 ? 'rgba(150,118,74,.55)' : 'rgba(255,246,220,.5)';
+        g.lineWidth = 4.5;
+        g.beginPath(); g.arc(px, py, base + 12 + k*14, 0, 6.283); g.stroke();
+      }
+      /* musgo no pé da pedra */
+      g.fillStyle = 'rgba(93,122,68,.5)';
+      g.beginPath(); g.ellipse(px, py, base*1.18, base*1.05, 0, 0, 6.283); g.fill();
+    });
+    /* grão da areia */
+    for (var di=0;di<1300;di++){
+      var da = trnd()*6.283, dr = Math.sqrt(trnd())*arenaPx;
+      g.fillStyle = di % 3 === 0 ? 'rgba(150,118,74,.32)' : 'rgba(255,250,232,.35)';
+      g.beginPath();
+      g.ellipse(c + Math.cos(da)*dr, c + Math.sin(da)*dr,
+                2 + trnd()*4.5, 1.2 + trnd()*2.2, trnd()*3.14, 0, 6.283);
+      g.fill();
+    }
+    g.restore();
+    /* musgo avançando pela borda da areia */
+    for (var mi=0;mi<34;mi++){
+      var ma = mi / 34 * 6.283 + trnd()*0.16;
+      var mr = arenaPx * (0.94 + trnd()*0.07);
+      g.fillStyle = 'rgba(85,112,63,.55)';
+      g.beginPath();
+      g.ellipse(c + Math.cos(ma)*mr, c + Math.sin(ma)*mr,
+                20 + trnd()*30, 11 + trnd()*15, ma, 0, 6.283);
+      g.fill();
+    }
+    function ring2(r, lw, col){
+      g.strokeStyle = col; g.lineWidth = lw;
+      g.beginPath(); g.arc(c, c, r, 0, 6.283); g.stroke();
+    }
+    ring2(arenaPx - 6, 15, 'rgba(158,59,50,.85)');
+    ring2(arenaPx - 24, 5, 'rgba(255,250,238,.7)');
+    g.strokeStyle = 'rgba(90,80,60,.55)'; g.lineWidth = 12; g.lineCap = 'round';
+    g.beginPath(); g.arc(c, c, 48, 0.6, 0.6 + Math.PI * 1.68); g.stroke();
+    /* caminho de pedras até o torii */
+    for (var si=0;si<6;si++){
+      var sy = c - arenaPx - 8 - si * 26, sx = c + (si % 2 ? 17 : -17);
+      g.fillStyle = si % 2 ? '#8d8a7c' : '#9c9787';
+      g.strokeStyle = 'rgba(52,50,40,.65)'; g.lineWidth = 4;
+      g.beginPath(); g.ellipse(sx, sy, 30 - si*2, 15 - si, 0.2, 0, 6.283);
+      g.fill(); g.stroke();
+    }
+  });
+  buildIslandBase(pedrasMapGroup, topTex,
+    { seed:555002, rim:0x527a44, glow:0xffe6b0 });
+
+  /* --- as três pedras grandes: 3D facetado, cobertura sólida --- */
+  var rockCols = [0x8d8a7c, 0x97917f, 0x84806f];
+  var pebbles = [], baseGrass = [];
+  ROCKS.forEach(function(rk, i){
+    var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0),
+      new THREE.MeshToonMaterial({ color:rockCols[i], gradientMap:toonGradient(),
+        flatShading:true }));
+    rock.scale.set(rk.r * 1.16, rk.h * 0.64, rk.r * 1.0);
+    rock.position.set(rk.x, rk.h * 0.3, rk.z);
+    rock.rotation.set(0.12 * (i - 1), i * 1.35 + 0.4, 0.08 * (1 - i));
+    rock.castShadow = true; rock.receiveShadow = true;
+    addOutline(rock, new THREE.MeshBasicMaterial({ color:OUTLINE_HEX, side:THREE.BackSide }),
+               [1.035, 1.03, 1.035], 0.95);
+    pedrasMapGroup.add(rock);
+    /* chapéu de musgo */
+    var cap = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12),
+      toonMatShared(0x5d7a44));
+    cap.scale.set(rk.r * 0.66, 0.24, rk.r * 0.54);
+    cap.position.set(rk.x + rk.r * 0.16, rk.h * 0.9, rk.z - rk.r * 0.1);
+    cap.castShadow = true;
+    addOutline(cap, new THREE.MeshBasicMaterial({ color:OUTLINE_HEX, side:THREE.BackSide }),
+               [1.04, 1.1, 1.04], 0.8);
+    pedrasMapGroup.add(cap);
+    for (var pi=0;pi<8;pi++){
+      var pa = pi / 8 * 6.283 + rnd()*0.5, pr = rk.r + 0.22 + rnd()*0.3;
+      var ps = 0.1 + rnd()*0.16;
+      pebbles.push({ p:[rk.x + Math.cos(pa)*pr, ps*0.4, rk.z + Math.sin(pa)*pr],
+        e:[rnd()*3, rnd()*3, rnd()*3], s:[ps, ps*0.75, ps],
+        c:rockCols[(i + pi) % 3] });
+    }
+    for (var gi=0;gi<7;gi++){
+      var ga = gi / 7 * 6.283 + rnd()*0.6, gr = rk.r + 0.34 + rnd()*0.25;
+      baseGrass.push({ x:rk.x + Math.cos(ga)*gr, y:0, z:rk.z + Math.sin(ga)*gr,
+        w:0.62 + rnd()*0.25, h:0.44 + rnd()*0.2, phase:rnd()*6.283, swayAmp:0.02 });
+    }
+  });
+  instancedMesh(new THREE.DodecahedronGeometry(1, 0),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient(), flatShading:true }),
+    pebbles, true, true, pedrasMapGroup);
+  makeBillboards(spriteTexture(256, 256, paintGrassTuft(707, false)), baseGrass,
+    { group:pedrasMapGroup, list:bbGroupsPedras });
+
+  /* --- anel de pinheiros + arbustos + torii + lanternas (fade) --- */
+  var pineTex = [spriteTexture(320, 384, paintPine(31)),
+                 spriteTexture(320, 384, paintPine(47))];
+  var pineItems = [[], []];
+  for (var bi=0;bi<18;bi++){
+    var ba = bi / 18 * 6.283 + (rnd() - 0.5) * 0.12;
+    if (Math.abs(ba - Math.PI * 1.5) < 0.17) continue; /* vão do torii */
+    var br = 11.4 + rnd() * 1.9;
+    pineItems[bi % 2].push({
+      x:Math.cos(ba)*br, y:-0.15, z:Math.sin(ba)*br,
+      w:3.4 + rnd()*1.3, h:4.1 + rnd()*1.5, phase:rnd()*6.283, swayAmp:0.008 });
+  }
+  makeBillboards(pineTex[0], pineItems[0],
+    { external:true, group:pedrasMapGroup, list:bbGroupsPedras });
+  makeBillboards(pineTex[1], pineItems[1],
+    { external:true, group:pedrasMapGroup, list:bbGroupsPedras });
+  var bushItems = [];
+  for (var ui=0;ui<11;ui++){
+    var ua = ui / 11 * 6.283 + 0.28;
+    if (Math.abs(ua - Math.PI * 1.5) < 0.3) continue;
+    bushItems.push({ x:Math.cos(ua)*9.85, y:-0.05, z:Math.sin(ua)*9.85,
+      w:1.5 + rnd()*0.7, h:0.95 + rnd()*0.35, phase:rnd()*6.283, swayAmp:0.01 });
+  }
+  makeBillboards(spriteTexture(256, 192, paintBush(61)), bushItems,
+    { external:true, group:pedrasMapGroup, list:bbGroupsPedras });
+  makeBillboards(spriteTexture(512, 384, paintTorii),
+    [{ x:0, y:0, z:-11.9, w:5.8, h:4.35, phase:0 }],
+    { external:true, group:pedrasMapGroup, list:bbGroupsPedras });
+  var lanternItems = [];
+  [[-7.4,-7.4],[7.4,-7.4],[-7.4,7.4],[7.4,7.4]].forEach(function(lp, li){
+    lanternItems.push({ x:lp[0], y:0, z:lp[1], w:0.62, h:1.24, phase:li });
+  });
+  makeBillboards(spriteTexture(128, 256, paintLantern), lanternItems,
+    { external:true, group:pedrasMapGroup, list:bbGroupsPedras });
+
+  addSkyDecor(pedrasMapGroup, bbGroupsPedras, rnd, 0xfff1e2, 0xe9f0e4);
+  pedrasAmbient = makeAmbientPoints(pedrasMapGroup, 0xf2e2b8, 60, 0.11, 0.5, 555003);
+}
+
+function buildArrozalMap(){
+  var rnd = seededRnd(888001);
+  var topTex = spriteTexture(1024, 1024, function(g, size){
+    var c = size / 2, R = size / 2, trnd = seededRnd(8181);
+    g.fillStyle = '#527a44'; g.fillRect(0, 0, size, size);
+    g.fillStyle = '#5f8a48';
+    g.beginPath(); g.arc(c, c, R, 0, 6.283); g.fill();
+    /* terraços em anéis ao redor do campo inundado */
+    [0.97, 0.9, 0.83].forEach(function(k, i){
+      g.strokeStyle = i % 2 ? 'rgba(110,82,52,.55)' : 'rgba(140,180,100,.5)';
+      g.lineWidth = 17;
+      g.beginPath(); g.ellipse(c, c, R*k, R*k*0.92, 0, 0, 6.283); g.stroke();
+    });
+    for (var i=0;i<200;i++){
+      var a = trnd()*6.283, rr = (0.8 + trnd()*0.2)*R;
+      g.fillStyle = i % 2 ? 'rgba(214,232,170,.16)' : 'rgba(34,60,30,.24)';
+      g.beginPath();
+      g.ellipse(c + Math.cos(a)*rr, c + Math.sin(a)*rr,
+                10 + trnd()*34, 7 + trnd()*18, trnd()*3.14, 0, 6.283);
+      g.fill();
+    }
+    var arenaPx = R * 8.6 / 10.6;
+    var mudRx = MUD.rx / 10.6 * R, mudRz = MUD.rz / 10.6 * R;
+    /* margem de terra ao redor da água */
+    g.fillStyle = '#8a6f4a';
+    g.beginPath(); g.ellipse(c, c, mudRx*1.07, mudRz*1.1, 0, 0, 6.283); g.fill();
+    /* água rasa/lama com reflexo do amanhecer */
+    var grad = g.createLinearGradient(0, c - mudRz, 0, c + mudRz);
+    grad.addColorStop(0, '#c2cfae');
+    grad.addColorStop(0.45, '#93b096');
+    grad.addColorStop(1, '#6d9484');
+    g.fillStyle = grad;
+    g.beginPath(); g.ellipse(c, c, mudRx, mudRz, 0, 0, 6.283); g.fill();
+    g.save();
+    g.beginPath(); g.ellipse(c, c, mudRx, mudRz, 0, 0, 6.283); g.clip();
+    /* manchas de lama */
+    for (var mi=0;mi<70;mi++){
+      var ma = trnd()*6.283, mr = Math.sqrt(trnd());
+      g.fillStyle = mi % 2 ? 'rgba(122,94,62,.27)' : 'rgba(90,70,48,.22)';
+      g.beginPath();
+      g.ellipse(c + Math.cos(ma)*mr*mudRx, c + Math.sin(ma)*mr*mudRz,
+                18 + trnd()*52, 9 + trnd()*24, trnd()*3.14, 0, 6.283);
+      g.fill();
+    }
+    /* brilho do sol nascendo na água */
+    for (var si2=0;si2<26;si2++){
+      var sx = c + (trnd()-0.5)*mudRx*1.5, sy = c + (trnd()-0.5)*mudRz*1.5;
+      g.fillStyle = 'rgba(255,222,170,' + (0.2 + trnd()*0.3) + ')';
+      g.beginPath();
+      g.ellipse(sx, sy, 26 + trnd()*70, 3.5 + trnd()*5, 0, 0, 6.283);
+      g.fill();
+    }
+    /* fileiras de mudas pintadas sob os sprites */
+    for (var rz=-4.4; rz<=4.41; rz+=1.1){
+      if (Math.abs(rz) < 1.0) continue;
+      for (var rx=-6.2; rx<=6.21; rx+=0.55){
+        var qx = rx / MUD.rx, qz = rz / MUD.rz;
+        if (qx*qx + qz*qz > 0.94) continue;
+        g.strokeStyle = 'rgba(74,138,62,.75)'; g.lineWidth = 3.4; g.lineCap = 'round';
+        var px = c + rx / 10.6 * R, py = c + rz / 10.6 * R;
+        g.beginPath();
+        g.moveTo(px, py); g.lineTo(px - 5, py - 13);
+        g.moveTo(px, py); g.lineTo(px + 1, py - 16);
+        g.moveTo(px, py); g.lineTo(px + 6, py - 12);
+        g.stroke();
+      }
+    }
+    g.restore();
+    /* anel do duelo submerso */
+    g.strokeStyle = 'rgba(158,59,50,.55)'; g.lineWidth = 13;
+    g.beginPath(); g.arc(c, c, arenaPx - 6, 0, 6.283); g.stroke();
+    g.strokeStyle = 'rgba(255,250,238,.4)'; g.lineWidth = 5;
+    g.beginPath(); g.arc(c, c, arenaPx - 22, 0, 6.283); g.stroke();
+    /* sombra da passarela */
+    var boardPx = MUD.boardHalf / 10.6 * R;
+    g.fillStyle = 'rgba(58,44,30,.4)';
+    g.fillRect(c - arenaPx, c - boardPx - 7, arenaPx*2, boardPx*2 + 14);
+    /* pedras de pisar na margem */
+    [[-7.6,3.4],[7.7,-3.2],[-5.4,-6.3],[5.6,6.2]].forEach(function(sp){
+      var px = c + sp[0] / 10.6 * R, py = c + sp[1] / 10.6 * R;
+      g.fillStyle = '#97917f'; g.strokeStyle = 'rgba(52,50,40,.65)'; g.lineWidth = 4;
+      g.beginPath(); g.ellipse(px, py, 27, 15, 0.3, 0, 6.283); g.fill(); g.stroke();
+    });
+  });
+  buildIslandBase(arrozalMapGroup, topTex,
+    { seed:888002, rim:0x5d8a48, glow:0xffd9a0, under:0x7a6a58 });
+
+  /* brilho vivo da água rasa sobre a pintura */
+  arrozalWaterMat = new THREE.MeshBasicMaterial({ color:0x9fc4b8,
+    transparent:true, opacity:0.16, depthWrite:false });
+  var sheen = new THREE.Mesh(new THREE.CircleGeometry(1, 48), arrozalWaterMat);
+  sheen.rotation.x = -Math.PI/2;
+  sheen.scale.set(MUD.rx, MUD.rz, 1);
+  sheen.position.y = 0.028;
+  sheen.renderOrder = 1;
+  arrozalMapGroup.add(sheen);
+
+  /* --- passarela de madeira: a rota seca --- */
+  var plankCols = [0x8a6238, 0x7a5630, 0x966e40, 0x84603a];
+  var planks = [];
+  for (var px2=-8.32; px2<=8.33; px2+=0.64){
+    planks.push({ p:[px2, 0.075 + (rnd()-0.5)*0.02, (rnd()-0.5)*0.03],
+      e:[0, (rnd()-0.5)*0.035, (rnd()-0.5)*0.02], s:[1,1,1],
+      c:plankCols[Math.floor(rnd()*plankCols.length)] });
+  }
+  instancedMesh(new THREE.BoxGeometry(0.56, 0.1, 1.74),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    planks, true, true, arrozalMapGroup);
+  [-0.74, 0.74].forEach(function(bz){
+    var beam = new THREE.Mesh(new THREE.BoxGeometry(17.0, 0.13, 0.2),
+      toonMatShared(0x6e4f30));
+    beam.position.set(0, 0.01, bz);
+    beam.receiveShadow = true;
+    arrozalMapGroup.add(beam);
+  });
+  var posts = [];
+  for (var pox=-8.3; pox<=8.31; pox+=2.08){
+    [-0.74, 0.74].forEach(function(pz){
+      posts.push({ p:[pox, -0.14, pz], s:[1,1,1], c:0x5a4230 });
+    });
+  }
+  instancedMesh(softCyl(0.09, 0.11, 0.55, 10),
+    new THREE.MeshToonMaterial({ color:0xffffff, gradientMap:toonGradient() }),
+    posts, false, false, arrozalMapGroup);
+
+  /* --- mudas de arroz em fileiras dentro da lama --- */
+  var riceItems = [];
+  [-4.4,-3.3,-2.2,-1.35,1.35,2.2,3.3,4.4].forEach(function(rz, ri){
+    for (var rx=-6.3 + (ri % 2) * 0.5; rx<=6.31; rx+=1.05){
+      var jx = rx + (rnd()-0.5)*0.3, jz = rz + (rnd()-0.5)*0.3;
+      var qx = jx / MUD.rx, qz = jz / MUD.rz;
+      if (qx*qx + qz*qz > 0.9) continue;
+      riceItems.push({ x:jx, y:0, z:jz, w:0.6 + rnd()*0.22, h:0.55 + rnd()*0.22,
+        phase:rnd()*6.283, swayAmp:0.03,
+        tint:ri % 2 ? 0xf4ffd8 : 0xffffff });
+    }
+  });
+  makeBillboards(spriteTexture(192, 192, paintRiceClump(909)), riceItems,
+    { group:arrozalMapGroup, list:bbGroupsArrozal });
+
+  /* --- junco, arbustos, espantalho, torii, lanternas (fade) --- */
+  var reedItems = [];
+  for (var bi=0;bi<14;bi++){
+    var ba = bi / 14 * 6.283 + 0.2;
+    if (Math.abs(ba - Math.PI * 1.5) < 0.3) continue;
+    reedItems.push({ x:Math.cos(ba)*9.9, y:-0.05, z:Math.sin(ba)*9.9,
+      w:1.05 + rnd()*0.4, h:1.45 + rnd()*0.45, phase:rnd()*6.283, swayAmp:0.025 });
+  }
+  makeBillboards(spriteTexture(256, 256, paintGrassTuft(808, true)), reedItems,
+    { external:true, group:arrozalMapGroup, list:bbGroupsArrozal });
+  var bushItems = [];
+  for (var ui=0;ui<8;ui++){
+    var ua = ui / 8 * 6.283 + 0.55;
+    if (Math.abs(ua - Math.PI * 1.5) < 0.35) continue;
+    bushItems.push({ x:Math.cos(ua)*10.1, y:-0.05, z:Math.sin(ua)*10.1,
+      w:1.6 + rnd()*0.7, h:1.0 + rnd()*0.35, phase:rnd()*6.283, swayAmp:0.01 });
+  }
+  makeBillboards(spriteTexture(256, 192, paintBush(606)), bushItems,
+    { external:true, group:arrozalMapGroup, list:bbGroupsArrozal });
+  makeBillboards(spriteTexture(256, 384, paintScarecrow),
+    [{ x:-6.6, y:0, z:-6.1, w:1.5, h:2.25, phase:0, swayAmp:0.006 }],
+    { external:true, group:arrozalMapGroup, list:bbGroupsArrozal });
+  makeBillboards(spriteTexture(512, 384, paintTorii),
+    [{ x:0, y:0, z:-11.9, w:5.8, h:4.35, phase:0 }],
+    { external:true, group:arrozalMapGroup, list:bbGroupsArrozal });
+  var lanternItems = [];
+  [[-8.95,1.7],[8.95,1.7],[-8.95,-1.7],[8.95,-1.7]].forEach(function(lp, li){
+    lanternItems.push({ x:lp[0], y:0, z:lp[1], w:0.55, h:1.1, phase:li });
+  });
+  makeBillboards(spriteTexture(128, 256, paintLantern), lanternItems,
+    { external:true, group:arrozalMapGroup, list:bbGroupsArrozal });
+
+  addSkyDecor(arrozalMapGroup, bbGroupsArrozal, rnd, 0xffdcc8, 0xffe6d2);
+  arrozalAmbient = makeAmbientPoints(arrozalMapGroup, 0xffd9a0, 70, 0.12, 0.55, 888003);
+}
+
+function updatePedras(rawDt, now){
+  if (!pedrasMapGroup || !pedrasMapGroup.visible || !camera) return;
+  updateBillboards(bbGroupsPedras, rawDt, now);
+  updateAmbientPoints(pedrasAmbient, now);
+}
+
+function updateArrozal(rawDt, now){
+  if (!arrozalMapGroup || !arrozalMapGroup.visible || !camera) return;
+  updateBillboards(bbGroupsArrozal, rawDt, now);
+  updateAmbientPoints(arrozalAmbient, now);
+  if (arrozalWaterMat && !reducedMotion)
+    arrozalWaterMat.opacity = 0.16 + Math.sin(now * 0.0011) * 0.05;
+  if (phase !== 'fight' && phase !== 'attract') return;
+  /* ondinhas na água rasa */
+  if (!reducedMotion && now - _rippleAt > 650 &&
+      typeof spawnRing === 'function'){
+    _rippleAt = now;
+    for (var t=0;t<4;t++){
+      var a = Math.random()*6.283, rr = Math.sqrt(Math.random())*0.92;
+      var rx = Math.cos(a)*rr*MUD.rx, rz = Math.sin(a)*rr*MUD.rz;
+      if (inMudAt(rx, rz)){
+        spawnRing(rx, 0.035, rz, '#cfe8da', 0.85, 900, 0.4, 'ground');
+        break;
+      }
+    }
+  }
+  /* passo e shunpo na lama espirram — a lama se lê no corpo */
+  [P, E].forEach(function(f){
+    if (!f || !fighterInMud(f)) return;
+    var spd = Math.sqrt(f.vx*f.vx + f.vz*f.vz);
+    if (spd < 0.9 && f.dashT <= 0) return;
+    if (now - (f._mudFxT || 0) < (f.dashT > 0 ? 80 : 190)) return;
+    f._mudFxT = now;
+    sparks(f.x, 0.12, f.z, '#8fb8a8', f.dashT > 0 ? 11 : 5, 1.45,
+      { size:0.17, life:560, grav:0.75, dirX:f.vx, dirZ:f.vz, spread:0.9,
+        color2:'#6b7a52' });
+    if (f.dashT > 0 && typeof spawnRing === 'function')
+      spawnRing(f.x, 0.035, f.z, '#cfe8da', 1.05, 620, 0.5, 'ground');
+  });
+}
+
+/* Leitura rápida pra verificação (console/probe): mapa ativo,
+   tufos, quantos cortados e quem está escondido no capim. */
+window.MapDebug = function(){
+  var cut = 0;
+  grassTufts.forEach(function(t){ if (t.cutT > 0) cut++; });
+  return { selMap:selMap, activeMap:activeMap, patches:GRASS_PATCHES.length,
+           tufts:grassTufts.length, cutTufts:cut,
+           playerInGrass:fighterInGrass(P), enemyInGrass:fighterInGrass(E),
+           rocks:ROCKS.length,
+           playerInMud:fighterInMud(P), enemyInMud:fighterInMud(E),
+           playerOnBoardwalk:onBoardwalk(P.x, P.z),
+           enemyOnBoardwalk:onBoardwalk(E.x, E.z),
+           billboardGroups:bbGroups.length + bbGroupsPedras.length +
+             bbGroupsArrozal.length };
+};
 
 /* ---------- Inicialização da cena ---------- */
 function initGL(){
@@ -7456,8 +9094,8 @@ function initGL(){
   skyCtx.globalAlpha = 1;
   var skyTex = new THREE.CanvasTexture(skyCanvas);
   skyTex.colorSpace = THREE.SRGBColorSpace;
-  var sky = new THREE.Mesh(new THREE.SphereGeometry(95, 24, 16),
-    new THREE.MeshBasicMaterial({ map:skyTex, side:THREE.BackSide, fog:false }));
+  skyMat = new THREE.MeshBasicMaterial({ map:skyTex, side:THREE.BackSide, fog:false });
+  var sky = new THREE.Mesh(new THREE.SphereGeometry(95, 24, 16), skyMat);
   scene.add(sky);
 
   scene.add(new THREE.HemisphereLight(0xc4d6d2, 0x46523f, 0.82));
@@ -7479,6 +9117,16 @@ function initGL(){
   var fill = new THREE.DirectionalLight(0x9fb8c4, 0.32);
   fill.position.set(-9, 7, 9);
   scene.add(fill);
+
+  arenaMapGroup = new THREE.Group();
+  bambuMapGroup = new THREE.Group();
+  pedrasMapGroup = new THREE.Group();
+  arrozalMapGroup = new THREE.Group();
+  scene.add(arenaMapGroup);
+  scene.add(bambuMapGroup);
+  scene.add(pedrasMapGroup);
+  scene.add(arrozalMapGroup);
+  mapRoot = arenaMapGroup; /* tudo que o initGL monta abaixo é o Campo de Duelo */
 
   var propOutlineMat = new THREE.MeshBasicMaterial({ color:OUTLINE_HEX, side:THREE.BackSide });
   function outlined(mesh, sc){
@@ -7530,7 +9178,7 @@ function initGL(){
   }, 9);
   var ground = new THREE.Mesh(new THREE.CircleGeometry(36, 56),
     new THREE.MeshToonMaterial({ map:groundTex, gradientMap:toonGradient() }));
-  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; mapRoot.add(ground);
 
   var arenaTex = canvasTexture(1024, function(g, size){
     var c = size/2;
@@ -7587,20 +9235,20 @@ function initGL(){
   });
   var disc = new THREE.Mesh(new THREE.CircleGeometry(9.4, 64),
     new THREE.MeshToonMaterial({ map:arenaTex, gradientMap:toonGradient() }));
-  disc.rotation.x = -Math.PI/2; disc.position.y = 0.012; disc.receiveShadow = true; scene.add(disc);
+  disc.rotation.x = -Math.PI/2; disc.position.y = 0.012; disc.receiveShadow = true; mapRoot.add(disc);
   var arenaRim = new THREE.Mesh(new THREE.TorusGeometry(9.38, 0.11, 14, 96), toonMatShared(0x5d5a4e)); /* aro de pedra escura */
   arenaRim.rotation.x = Math.PI/2; arenaRim.position.y = 0.035; arenaRim.scale.z = 0.55;
-  arenaRim.castShadow = true; arenaRim.receiveShadow = true; outlined(arenaRim, 1.025); scene.add(arenaRim);
+  arenaRim.castShadow = true; arenaRim.receiveShadow = true; outlined(arenaRim, 1.025); mapRoot.add(arenaRim);
   var arenaGlow = new THREE.Mesh(new THREE.TorusGeometry(8.92, 0.028, 8, 80),
     new THREE.MeshBasicMaterial({ color:0xe8c98f, transparent:true, opacity:0.34,
       blending:THREE.AdditiveBlending, depthWrite:false }));
-  arenaGlow.rotation.x = Math.PI/2; arenaGlow.position.y = 0.045; scene.add(arenaGlow);
+  arenaGlow.rotation.x = Math.PI/2; arenaGlow.position.y = 0.045; mapRoot.add(arenaGlow);
   /* ensō de tinta no centro da pedra, aberto num lado */
   var centerHeart = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.075, 8, 48, Math.PI * 1.72),
     new THREE.MeshBasicMaterial({ color:0x3a3f36, transparent:true, opacity:0.55, depthWrite:false }));
   centerHeart.rotation.x = -Math.PI/2; centerHeart.rotation.z = 0.7;
   centerHeart.position.y = 0.032; centerHeart.scale.z = 0.35;
-  scene.add(centerHeart);
+  mapRoot.add(centerHeart);
 
   /* Pedrinhas luminosas e tufos de grama fora da arena; tudo entra
      no fade de 10% quando o lutador encosta no canto do mapa. */
@@ -7627,7 +9275,7 @@ function initGL(){
   registerExternalProp(instancedMesh(new THREE.SphereGeometry(0.108, 18, 14),
     new THREE.MeshToonMaterial({ color:0xffffff, emissive:0xffffff,
       emissiveIntensity:0.16, gradientMap:toonGradient() }), orbBall));
-  scene.add(orbGroup);
+  mapRoot.add(orbGroup);
   registerExternalProp(orbGroup);
 
   var grassGeo = softCone(0.052, 0.4, 8);
@@ -7645,7 +9293,7 @@ function initGL(){
     grass.setMatrixAt(gi2, grassM);
   }
   grass.instanceMatrix.needsUpdate = true;
-  scene.add(grass);
+  mapRoot.add(grass);
   registerExternalProp(grass);
 
   /* Caminho de pedras do torii até a arena */
@@ -7737,9 +9385,9 @@ function initGL(){
     });
   });
   instancedMesh(new THREE.SphereGeometry(1, 22, 16),
-    new THREE.MeshBasicMaterial({ color:0x7d8b96, fog:false }), cloudShades);
+    new THREE.MeshBasicMaterial({ color:0x7d8b96, fog:false }), cloudShades, false, false, scene);
   instancedMesh(new THREE.SphereGeometry(1, 22, 16),
-    new THREE.MeshBasicMaterial({ color:0xd9d5c4, fog:false }), cloudPuffs);
+    new THREE.MeshBasicMaterial({ color:0xd9d5c4, fog:false }), cloudPuffs, false, false, scene);
 
   /* montanhas ardósia facetadas, topo pálido e névoa na base */
   var mountCones = [], mountOut = [], mountCaps = [], mountCapOut = [];
@@ -7759,7 +9407,7 @@ function initGL(){
       transparent:true, opacity:0.2, depthWrite:false, fog:false }));
     mist.position.set(m[0], 1.15, m[1] + m[2]*0.28);
     mist.scale.set(m[2]*1.55, 3.4, 1);
-    scene.add(mist);
+    mapRoot.add(mist);
   });
   instancedMesh(softCone(1, 1, 28),
     new THREE.MeshBasicMaterial({ color:0xffffff }), mountCones);
@@ -7818,7 +9466,7 @@ function initGL(){
     }
   });
   torii.position.set(0, 0, -13.5);
-  scene.add(torii);
+  mapRoot.add(torii);
   registerExternalProp(torii);
 
   /* lápides de pedra gasta com musgo, ao redor da arena */
@@ -7901,7 +9549,7 @@ function initGL(){
     }
     lg.position.set(lp[0], 0, lp[1]);
     lg.traverse(function(o){ if (o.isMesh && !o.userData.outline) o.castShadow = true; });
-    scene.add(lg);
+    mapRoot.add(lg);
     registerExternalProp(lg);
   });
 
@@ -7955,7 +9603,7 @@ function initGL(){
       transparent:true, opacity:0.42, depthWrite:false, blending:THREE.AdditiveBlending }));
     hangGlow.position.copy(hangLamp.position); hangGlow.scale.set(0.68, 0.68, 1); tg.add(hangGlow);
     tg.position.set(tp[0], 0, tp[1]);
-    scene.add(tg);
+    mapRoot.add(tg);
     /* copa larga na altura da câmera: é ela que tapava a luta no canto */
     registerExternalProp(tg);
   });
@@ -7981,7 +9629,7 @@ function initGL(){
     blossoms.setMatrixAt(bi3, blossomM);
   });
   blossoms.instanceMatrix.needsUpdate = true;
-  scene.add(blossoms);
+  mapRoot.add(blossoms);
   registerExternalProp(blossoms);
 
   /* v53 — vegetação e pedra do campo (Sekiro/Onimusha): rochas
@@ -8105,8 +9753,14 @@ function initGL(){
   petalPts = new THREE.Points(pGeo, new THREE.PointsMaterial({ vertexColors:true, size:0.23, map:petalTex, transparent:true, opacity:0.85, depthWrite:false }));
   petalPts.frustumCulled = false;
   petalPts.renderOrder = 17;
-  scene.add(petalPts);
+  mapRoot.add(petalPts);
   registerExternalProp(petalPts); /* v53: pétala perto da câmera também desvanece no canto */
+
+  buildBambuzalMap(); /* v57: ilha flutuante + sprites 2D no grupo dela */
+  buildPedrasMap(); /* v58: jardim de pedras, cobertura de verdade */
+  buildArrozalMap(); /* v58: arrozal inundado, lama + passarela */
+  mapRoot = null;
+  applyMapVisibility();
 
   /* tetos de partículas (v50): o anel recicla mais cedo nos
      estouros grandes, sem mudar a leitura dos efeitos */
@@ -8416,6 +10070,17 @@ document.getElementById('weaponCards').addEventListener('click', function(ev){
   }
   ensureAudio(); tone(720, 0.07, 'sine', 0.05, 980);
 });
+document.getElementById('mapCards').addEventListener('click', function(ev){
+  var card = ev.target.closest('.map-card'); if (!card) return;
+  var key = validMap(card.getAttribute('data-map'));
+  if (window.Net && Net.active){ Net.pickMap(key); return; }
+  selMap = key;
+  setActiveMap(key); /* a vitrine do lobby já mostra o mapa escolhido */
+  syncMapCards();
+  ensureAudio();
+  var mt = MAP_TONES[key] || MAP_TONES.arena;
+  tone(mt[0], 0.08, 'sine', 0.05, mt[1]);
+});
 document.getElementById('diffSeg').addEventListener('click', function(ev){
   var b = ev.target.closest('button'); if (!b) return;
   selDiff = b.getAttribute('data-diff');
@@ -8441,6 +10106,7 @@ function beginMatch(){
   document.getElementById('setupPanel').classList.add('hidden');
   document.getElementById('resultPanel').classList.add('hidden');
   document.getElementById('touchControls').classList.add('on');
+  setActiveMap(selMap); /* v57: solo luta no mapa do lobby */
   startMatch();
   showIconHint();
   if (typeof kickFrameLoop === 'function') kickFrameLoop();
@@ -9530,7 +11196,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 1000, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v56 · 15/12/2026';
+  var BUILD_ID = 'v58 · 16/12/2026'; /* v58: Jardim de Pedras + Arrozal Inundado */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -9729,6 +11395,24 @@ window.Net = (function(){
     }
     refreshCards();
     refreshNetHud();
+    refreshMapNote();
+  }
+  /* v57: no online quem escolhe o mapa é o anfitrião; o convidado
+     vê a escolha espelhada nos cartões e a nota explica a regra */
+  function refreshMapNote(){
+    var note = el('mapNote');
+    if (note){
+      var txt = !Net.active ? ''
+        : Net.role === 'guest'
+          ? 'Mapa: ' + MAP_NAMES[validMap(selMap)] + ' — quem escolhe é o anfitrião'
+          : 'Mapa: ' + MAP_NAMES[validMap(selMap)] + ' — tua escolha vale pros dois';
+      note.textContent = txt;
+      note.classList.toggle('show', !!txt);
+    }
+    document.querySelectorAll('.map-card').forEach(function(c){
+      c.classList.toggle('host-locked', Net.active && Net.role === 'guest');
+      c.classList.toggle('sel', c.getAttribute('data-map') === selMap);
+    });
   }
   function refreshCards(){
     document.querySelectorAll('.weapon-card').forEach(function(c){
@@ -10846,7 +12530,7 @@ window.Net = (function(){
         Net.lastInSeq = 0; /* página recarregada recomeça a sequência */
         if (m.char && m.char !== selChar) Net.peerChar = m.char;
         send({ t:'welcome', v:1, hostChar:selChar, code:Net.code,
-               accountId:myAccountId(),
+               accountId:myAccountId(), map:validMap(selMap),
                build:BUILD_ID, sid:Net.sig ? Net.sig.sid : null });
         send({ t:'sel', char:selChar, ready:Net.myReady });
         syncLobbyPreview();
@@ -10866,9 +12550,17 @@ window.Net = (function(){
           Net.statusFlash('O anfitrião já pegou esse personagem — você ficou com ' + charName(selChar) + '. Pode trocar nos cartões.');
         }
         enemyChar = Net.peerChar;
+        if (m.map){ selMap = validMap(m.map); setActiveMap(selMap); }
         send({ t:'sel', char:selChar, ready:Net.myReady });
         syncLobbyPreview();
         refreshLobbyUI();
+        break;
+      case 'map': /* v57: anfitrião trocou o mapa no lobby */
+        if (Net.role === 'guest' && !Net.inMatch){
+          selMap = validMap(m.map);
+          setActiveMap(selMap);
+          refreshLobbyUI();
+        }
         break;
       case 'full':
         leaveToMenu('Essa sala já está cheia (dois jogadores). Pede outro código pro teu amigo.');
@@ -10892,12 +12584,14 @@ window.Net = (function(){
              dois lados (room.matchId na 1a, sufixo _rN depois) */
           if (m.matchId){ Net.pendingMatchId = m.matchId;
                           Net.pendingMatchSeq = m.seq || 0; }
+          if (m.map){ selMap = validMap(m.map); setActiveMap(selMap); }
           scheduleBegin(m.delay || 900);
         }
         break;
       case 'rejoin': /* convidado reconectou no meio da luta */
         if (Net.role === 'host' && Net.inMatch){
           send({ t:'resume', hostChar:selChar, guestChar:enemyChar,
+                 map:validMap(selMap),
                  matchId:Net.matchId, seq:Net.matchSeq,
                  elapsedSec:Net.matchStartedAt
                    ? Math.round((Date.now() - Net.matchStartedAt) / 1000) : 0 });
@@ -10910,6 +12604,7 @@ window.Net = (function(){
       case 'resume':
         if (Net.role === 'guest'){
           selChar = m.guestChar; enemyChar = m.hostChar; Net.peerChar = m.hostChar;
+          if (m.map){ selMap = validMap(m.map); setActiveMap(selMap); }
           Net.reconnecting = false;
           /* pagina recarregada no meio: recupera identidade e
              relogio da partida pelo anfitriao */
@@ -10986,6 +12681,24 @@ window.Net = (function(){
     }
   }
 
+  /* v57: escolha de mapa no online — anfitrião manda, convidado espelha */
+  Net.pickMap = function(key){
+    ensureAudio();
+    if (Net.inMatch) return;
+    if (Net.role === 'guest'){
+      Net.statusFlash('Quem escolhe o mapa é o anfitrião — agora está em ' +
+        MAP_NAMES[validMap(selMap)] + '.');
+      tone(220, 0.09, 'square', 0.05, 160);
+      return;
+    }
+    selMap = validMap(key);
+    setActiveMap(selMap);
+    if (Net.connected) send({ t:'map', map:selMap });
+    refreshLobbyUI();
+    var mt2 = MAP_TONES[selMap] || MAP_TONES.arena;
+    tone(mt2[0], 0.08, 'sine', 0.05, mt2[1]);
+  };
+
   /* ---------- pronto / início sincronizado ---------- */
   Net.toggleReady = function(){
     ensureAudio();
@@ -11019,7 +12732,7 @@ window.Net = (function(){
     var base = Net.baseMatchId || ('m_' + randId(16));
     Net.pendingMatchSeq = seq;
     Net.pendingMatchId = seq <= 1 ? base : base + '_r' + seq;
-    send({ t:'start', delay:delay,
+    send({ t:'start', delay:delay, map:validMap(selMap),
            matchId:Net.pendingMatchId, seq:seq });
     scheduleBegin(delay);
   }
@@ -11071,6 +12784,7 @@ window.Net = (function(){
     el('setupPanel').classList.add('hidden');
     el('resultPanel').classList.add('hidden');
     el('touchControls').classList.add('on');
+    setActiveMap(selMap); /* v57: mesmo mapa nos dois (anfitrião definiu) */
     startMatch(); /* selChar = eu, enemyChar = rival (nos dois aparelhos) */
     if (typeof showIconHint === 'function') showIconHint();
     if (Net.role === 'guest'){
@@ -11171,7 +12885,9 @@ window.Net = (function(){
     var b = el('btnRematch'); if (b) b.textContent = 'Revanche';
     phase = 'attract';
     setOnlineMenu(false);
+    setActiveMap(selMap);
     refreshCards();
+    refreshMapNote();
     if (msg){
       show('onlinePanel', true);
       setStatus(msg);
@@ -11602,6 +13318,7 @@ window.Net = (function(){
     var wmz = camFwd.z * fIn + camFwd.x * rIn;
     var wmag = Math.sqrt(wmx * wmx + wmz * wmz);
     var speed = P.legCrip ? 1.5 : (P.char.speed || 3.4);
+    if (fighterInMud(P)) speed *= MUD.speedMult; /* previsão na lama, igual ao anfitrião */
     var factor = P.guardHeld ? 0.38 : (P.crouch ? 0.3 : (P.airborne ? 0.92 : 1));
     var desX = 0, desZ = 0;
     if (wmag > 0.01){
@@ -11634,6 +13351,19 @@ window.Net = (function(){
       var decay2 = Math.exp(-rawDt / 110);
       pred.ox *= decay2; pred.oz *= decay2; pred.oy *= decay2;
       pred.vx = 0; pred.vz = 0;
+    }
+    /* previsão não atravessa pedra: o deslocamento previsto para
+       na borda dela, como o anfitrião vai julgar */
+    if (activeMap === 'pedras' && phase === 'fight'){
+      for (var gri=0; gri<ROCKS.length; gri++){
+        var grk = ROCKS[gri];
+        var gdx = (P.x + pred.ox) - grk.x, gdz = (P.z + pred.oz) - grk.z;
+        var gd = Math.sqrt(gdx*gdx + gdz*gdz), gmin = grk.r + FIGHTER_R;
+        if (gd < gmin && gd > 0.001){
+          pred.ox += gdx/gd * (gmin - gd);
+          pred.oz += gdz/gd * (gmin - gd);
+        }
+      }
     }
     /* pulo previsto: sobe localmente até o autoritativo confirmar */
     if (P.airborne && pred.jumpAt && now - pred.jumpAt < 700){
