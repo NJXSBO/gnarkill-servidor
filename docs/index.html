@@ -1291,6 +1291,172 @@
       }
       .ranking-rules b{ color:var(--gold-old); }
 
+      /* ---------- v68: pódio do ranking (top 3) ----------
+         Ordenado por pontos no cliente. 1º maior que o 2º, 2º maior
+         que o 3º, do 4º em diante o tamanho de sempre. Medalhao
+         metalico (ouro/prata/bronze), coroa no campeao, pedestal
+         embaixo do numero e brilho leve varrendo a medalha. */
+      .ranking-note{ font-family:var(--mono); font-size:.72rem; letter-spacing:.04em; }
+      .rank-list{ gap:6px; }
+      .rank-row.top1, .rank-row.top2, .rank-row.top3{
+        position:relative; overflow:hidden;
+      }
+      .rank-row.top1{
+        grid-template-columns:64px 1fr auto; padding:15px 13px 12px;
+        border-color:#d9b45c;
+        background:linear-gradient(180deg, rgba(217,180,92,.32),
+          rgba(185,151,79,.15) 55%, rgba(90,66,48,.22));
+        box-shadow:0 0 0 1.5px rgba(217,180,92,.55),
+          0 6px 20px rgba(185,151,79,.30),
+          inset 0 1px 0 rgba(255,236,180,.55),
+          inset 0 -7px 0 rgba(185,151,79,.35);
+      }
+      .rank-row.top2{
+        grid-template-columns:56px 1fr auto; padding:11px 12px 10px;
+        border-color:#b9bcb2;
+        background:linear-gradient(180deg, rgba(210,214,220,.24),
+          rgba(160,166,176,.12) 55%, rgba(70,74,82,.20));
+        box-shadow:0 0 0 1.5px rgba(185,188,178,.45),
+          0 4px 14px rgba(170,176,188,.22),
+          inset 0 1px 0 rgba(255,255,255,.45),
+          inset 0 -6px 0 rgba(160,166,176,.30);
+      }
+      .rank-row.top3{
+        grid-template-columns:52px 1fr auto; padding:10px 12px 9px;
+        border-color:#c98a54;
+        background:linear-gradient(180deg, rgba(201,138,84,.26),
+          rgba(176,106,53,.13) 55%, rgba(90,58,36,.22));
+        box-shadow:0 0 0 1.5px rgba(201,138,84,.45),
+          0 4px 14px rgba(176,106,53,.24),
+          inset 0 1px 0 rgba(255,220,180,.45),
+          inset 0 -5px 0 rgba(176,106,53,.32);
+      }
+      /* brilho varrendo a linha do campeao + faisca de honra */
+      .rank-row.top1::before{
+        content:""; position:absolute; top:0; bottom:0; left:-45%; width:38%;
+        background:linear-gradient(100deg, transparent,
+          rgba(255,240,190,.28), transparent);
+        transform:skewX(-18deg); pointer-events:none;
+        animation:rank-sheen 3.6s ease-in-out infinite;
+      }
+      .rank-row.top1::after, .rank-row.top2::after, .rank-row.top3::after{
+        content:"\2726"; position:absolute; top:4px; right:8px;
+        pointer-events:none; animation:rank-twinkle 2.4s ease-in-out infinite;
+      }
+      .rank-row.top1::after{ color:#ffeeb8; font-size:1rem;
+        text-shadow:0 0 8px rgba(232,201,106,.95); }
+      .rank-row.top2::after{ color:#e8ecf2; font-size:.8rem;
+        text-shadow:0 0 7px rgba(210,216,226,.9); animation-delay:.7s; }
+      .rank-row.top3::after{ color:#f0c49a; font-size:.72rem;
+        text-shadow:0 0 7px rgba(201,138,84,.9); animation-delay:1.3s; }
+      @keyframes rank-sheen{
+        0%,55%{ left:-45%; } 85%,100%{ left:115%; }
+      }
+      @keyframes rank-twinkle{
+        0%,100%{ opacity:.35; transform:scale(.8) rotate(0deg); }
+        50%{ opacity:1; transform:scale(1.15) rotate(20deg); }
+      }
+      /* medalhao com o numero + pedestal embaixo */
+      .rank-row.top1 .rank-pos, .rank-row.top2 .rank-pos,
+      .rank-row.top3 .rank-pos{
+        display:flex; flex-direction:column; align-items:center;
+        justify-content:center;
+      }
+      .rank-medal{
+        position:relative; display:flex; align-items:center;
+        justify-content:center; border-radius:50%; overflow:hidden;
+        font-family:var(--serif); font-weight:800; line-height:1;
+      }
+      .rank-medal::after{
+        content:""; position:absolute; top:-10%; bottom:-10%; left:-60%;
+        width:45%; transform:skewX(-20deg); pointer-events:none;
+        background:linear-gradient(100deg, transparent,
+          rgba(255,255,255,.65), transparent);
+        animation:rank-medal-shine 3.2s ease-in-out infinite;
+      }
+      @keyframes rank-medal-shine{
+        0%,50%{ left:-60%; } 80%,100%{ left:125%; }
+      }
+      .rank-row.top1 .rank-medal{
+        width:54px; height:54px; font-size:2rem; color:#3a2a08;
+        background:radial-gradient(circle at 32% 28%, #fff3c4,
+          #e8c96a 42%, #b9974f 72%, #7d6428);
+        border:2.5px solid #f0d488;
+        box-shadow:0 0 16px rgba(232,201,106,.70),
+          inset 0 -5px 9px rgba(90,66,20,.55),
+          inset 0 2px 3px rgba(255,255,255,.85);
+        text-shadow:0 1px 0 rgba(255,240,190,.9);
+      }
+      .rank-row.top2 .rank-medal{
+        width:46px; height:46px; font-size:1.55rem; color:#2c3038;
+        background:radial-gradient(circle at 32% 28%, #ffffff,
+          #d7dbe2 42%, #a6adb8 72%, #6e7580);
+        border:2.5px solid #e3e7ee;
+        box-shadow:0 0 12px rgba(200,206,218,.55),
+          inset 0 -4px 8px rgba(60,66,76,.50),
+          inset 0 2px 3px rgba(255,255,255,.9);
+        text-shadow:0 1px 0 rgba(255,255,255,.9);
+      }
+      .rank-row.top2 .rank-medal::after{ animation-delay:.5s; }
+      .rank-row.top3 .rank-medal{
+        width:42px; height:42px; font-size:1.3rem; color:#38200e;
+        background:radial-gradient(circle at 32% 28%, #ffd9ae,
+          #d99a5e 42%, #b06a35 72%, #74431e);
+        border:2.5px solid #e8b07c;
+        box-shadow:0 0 11px rgba(201,138,84,.55),
+          inset 0 -4px 8px rgba(80,46,18,.55),
+          inset 0 2px 3px rgba(255,235,210,.85);
+        text-shadow:0 1px 0 rgba(255,226,190,.9);
+      }
+      .rank-row.top3 .rank-medal::after{ animation-delay:1s; }
+      .rank-crown{
+        width:34px; height:auto; margin-bottom:-7px; z-index:1;
+        filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))
+          drop-shadow(0 0 6px rgba(232,201,106,.65));
+        animation:rank-crown-bob 2.8s ease-in-out infinite;
+      }
+      @keyframes rank-crown-bob{
+        0%,100%{ transform:translateY(0) rotate(-2deg); }
+        50%{ transform:translateY(-2.5px) rotate(2deg); }
+      }
+      .rank-pedestal{ border-radius:2px; margin-top:5px; }
+      .rank-row.top1 .rank-pedestal{
+        width:46px; height:7px;
+        background:linear-gradient(180deg,#e8c96a,#8a6f30);
+        box-shadow:0 2px 0 rgba(0,0,0,.45), 0 0 9px rgba(232,201,106,.5);
+      }
+      .rank-row.top2 .rank-pedestal{
+        width:38px; height:6px;
+        background:linear-gradient(180deg,#d7dbe2,#7c838f);
+        box-shadow:0 2px 0 rgba(0,0,0,.45);
+      }
+      .rank-row.top3 .rank-pedestal{
+        width:34px; height:5px;
+        background:linear-gradient(180deg,#d99a5e,#7e4c22);
+        box-shadow:0 2px 0 rgba(0,0,0,.45);
+      }
+      /* nome e pontos acompanham o degrau */
+      .rank-row.top1 .rank-name b{ font-size:1.14rem; color:#ffe9ad;
+        text-shadow:1px 1px 0 #000, 0 0 10px rgba(232,201,106,.45); }
+      .rank-row.top2 .rank-name b{ font-size:1.04rem; color:#eef1f6;
+        text-shadow:1px 1px 0 #000; }
+      .rank-row.top3 .rank-name b{ font-size:1rem; color:#f3d3ae;
+        text-shadow:1px 1px 0 #000; }
+      .rank-row.top1 .rank-name span{ color:var(--washi2); }
+      .rank-row.top1 .rank-pts b{ font-size:1.18rem; color:#f0d488;
+        text-shadow:1px 1px 0 #000, 0 0 9px rgba(232,201,106,.5); }
+      .rank-row.top2 .rank-pts b{ font-size:1.06rem; color:#dfe4ec; }
+      .rank-row.top3 .rank-pts b{ font-size:1rem; color:#e8b07c; }
+      /* a propria linha continua inconfundivel, mesmo no podio */
+      .rank-row.me.top1, .rank-row.me.top2, .rank-row.me.top3{
+        outline:2.5px solid var(--vermilion); outline-offset:-2.5px;
+      }
+      @media (prefers-reduced-motion: reduce){
+        .rank-row.top1::before, .rank-row.top1::after,
+        .rank-row.top2::after, .rank-row.top3::after,
+        .rank-medal::after, .rank-crown{ animation:none; }
+      }
+
       /* ============================================================
          v56 — horizontal × vertical: cada tela com seu layout
          Lê data-orientacao/data-formato/data-altura-tela do detector
@@ -15564,7 +15730,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v67 · 16/12/2026'; /* v67: coreografia do golpe — swing por escola, corpo inteiro, seme/debana/oji, IA em frases (tempos totais e aparo 235ms intactos) */
+  var BUILD_ID = 'v68 · 16/12/2026'; /* v68: ranking por pontos com pódio top 3 (ouro/prata/bronze); coreografia v67 e resto intactos */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -18711,18 +18877,55 @@ window.Net = (function(){
         note.textContent = 'O ranking ainda está vazio. Vença partidas online para aparecer aqui.';
         return;
       }
-      note.classList.add('hidden');
+      note.textContent = 'Ordenado por pontos · desempate por Elo e vitórias';
       var myId = (state.profile && state.token) ? state.profile.id : null;
       var myName = state.profile
         ? (state.profile.displayName || state.profile.username) : null;
-      d.ranking.forEach(function (row) {
+      /* v68: ordem de exibicao e por pontos (maior primeiro),
+         desempate por Elo e depois vitorias. Ordena uma copia no
+         cliente, sem mexer na API nem nos dados do servidor; a
+         posicao mostrada e a dessa ordem, nao a que veio pronta. */
+      var ordered = d.ranking.slice().sort(function (a, b) {
+        return ((b.points || 0) - (a.points || 0)) ||
+          ((b.elo != null ? b.elo : 1000) - (a.elo != null ? a.elo : 1000)) ||
+          ((b.wins || 0) - (a.wins || 0)) ||
+          ((a.losses || 0) - (b.losses || 0)) ||
+          String(a.displayName || '').localeCompare(String(b.displayName || ''));
+      });
+      ordered.forEach(function (row, idx) {
+        var position = idx + 1;
         var div = document.createElement('div');
         var isMe = myId ? row.id === myId
                         : !!(myName && row.displayName === myName);
-        div.className = 'rank-row' + (isMe ? ' me' : '');
+        div.className = 'rank-row' +
+          (position <= 3 ? ' top' + position : '') + (isMe ? ' me' : '');
         var pos = document.createElement('span');
         pos.className = 'rank-pos';
-        pos.textContent = row.position != null ? row.position : '–';
+        pos.setAttribute('aria-label', 'Posição ' + position);
+        if (position <= 3) {
+          if (position === 1) {
+            var crown = document.createElement('span');
+            crown.innerHTML = '<svg class="rank-crown" viewBox="0 0 24 15" ' +
+              'aria-hidden="true"><path d="M2 12.5 L4 4.5 L9 8.5 L12 2.5 ' +
+              'L15 8.5 L20 4.5 L22 12.5 Z" fill="#f0d488" stroke="#7d6428" ' +
+              'stroke-width="1.2" stroke-linejoin="round"/>' +
+              '<circle cx="4" cy="3.4" r="1.6" fill="#ffeeb8"/>' +
+              '<circle cx="12" cy="2" r="1.8" fill="#ffeeb8"/>' +
+              '<circle cx="20" cy="3.4" r="1.6" fill="#ffeeb8"/>' +
+              '<rect x="2" y="11.8" width="20" height="2.2" rx="1" ' +
+              'fill="#b9974f"/></svg>';
+            pos.appendChild(crown.firstChild);
+          }
+          var medal = document.createElement('span');
+          medal.className = 'rank-medal';
+          medal.textContent = position;
+          pos.appendChild(medal);
+          var pedestal = document.createElement('span');
+          pedestal.className = 'rank-pedestal';
+          pos.appendChild(pedestal);
+        } else {
+          pos.textContent = position;
+        }
         var name = document.createElement('span');
         name.className = 'rank-name';
         var b = document.createElement('b');
@@ -18732,7 +18935,7 @@ window.Net = (function(){
           ' · ' + (row.xp != null ? row.xp : 0) +
           (row.xpNextLevel != null ? '/' + row.xpNextLevel : '') + ' XP' +
           ' · ' + (row.wins || 0) + 'V ' + (row.losses || 0) + 'D' +
-          ' ' + (row.draws || 0) + 'E';
+          ' ' + (row.draws || 0) + 'E' + (isMe ? ' · você' : '');
         name.appendChild(b); name.appendChild(sub);
         var pts = document.createElement('span');
         pts.className = 'rank-pts';
