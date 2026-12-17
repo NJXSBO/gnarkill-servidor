@@ -2343,6 +2343,7 @@ function startRound(){
      shake/flash/FOV cinematográfico nascem zerados */
   shake = 0; flashRed = 0; shunpoFx = 0;
   impactFx.t = 9999; impactFx.peak = 0; /* v60: clarão não atravessa o round */
+  if (typeof hitstopFx !== 'undefined'){ hitstopFx.until = 0; camBreath.until = 0; } /* v73 */
   resetGrass(); /* v57: o capim cortado volta inteiro no round novo */
   if (typeof cineAmt !== 'undefined') cineAmt = 0;
   var cd0 = dirTo(P, E); camFwd.x = cd0.x; camFwd.z = cd0.z; camSnap = true;
@@ -5420,6 +5421,10 @@ function sfxGate(name, minMs){
   return true;
 }
 function sfx(name){
+  /* v73: feel no mesmo instante do som, nos dois aparelhos —
+     antes do mudo porque hitstop/reação são visuais; a vibração
+     dentro dele respeita soundOn */
+  try { if (typeof feelFromSfx === 'function') feelFromSfx(name); } catch(e){}
   if (!AC || !soundOn) return;
   try {
     var parts = String(name || '').split(':');
@@ -6027,6 +6032,9 @@ function choreoRec(f, pr){
   var hold = c.zanshin + v * 0.04;
   if (f.atkType === 'S') hold = Math.max(hold, 0.44);
   if (f._zanshinBoostUntil && simTime <= f._zanshinBoostUntil) hold += 0.12;
+  /* v73: boost de zanshin por relógio de parede — vale igual no
+     convidado, cujo simTime não avança (só visual, tempo intacto) */
+  if (f._zanshinBoostWall && performance.now() <= f._zanshinBoostWall) hold += 0.12;
   hold = Math.max(0.14, Math.min(0.62, hold));
   var qr = Math.max(0, Math.min(1, (pr - hold) / (1 - hold)));
   var er;
@@ -6272,10 +6280,141 @@ function atkStepTarget(f, tm){
   return lunge - lunge * 0.48 * (q3 * q3 * (3 - 2 * q3));
 }
 var ZONE_H = { head:1.38, torso:0.92, arm:0.98, leg:0.32 };
-function hitstop(){
-  if (phase !== 'fight') return;
-  slowmoTarget = 0.34; slowmoT = Math.max(slowmoT, 120); /* impacto respira junto da coreografia (v41) */
+/* ============================================================
+   GAME FEEL (v73) — efeito como comunicação, no instante certo.
+   Hitstop CURTO e proporcional ao contato, SÓ visual/local:
+   a pose dos lutadores segura um fio (interpolação quase para)
+   enquanto partículas, impact frame e som atravessam. A
+   simulação NÃO trava: dt, simTime, tempos de golpe, janela
+   de aparo (235ms) e o protocolo online ficam intactos — host
+   e convidado sentem o mesmo pelo canal de eventos de SFX que
+   já existia (feelFromSfx roda nos dois aparelhos, sem campo
+   novo na rede). O slowmo cinematográfico do fatal/debana é o
+   de sempre e continua separado.
+   Números (duração × profundidade da segurada de pose):
+   toque/guarda 45ms×0,75 · aparo 70ms×0,85 · ferimento
+   80ms×0,88 · guarda quebrada 90ms×0,90 · fatal 130ms×0,95.
+   Quem prefere menos movimento recebe metade.
+   ============================================================ */
+var HITSTOP_FEEL = {
+  clash:     { dur:45,  depth:0.75 },
+  parry:     { dur:70,  depth:0.85 },
+  wound:     { dur:80,  depth:0.88 },
+  guardBreak:{ dur:90,  depth:0.90 },
+  drop:      { dur:80,  depth:0.85 },
+  fatal:     { dur:130, depth:0.95 }
+};
+var hitstopFx = { start:0, until:0, dur:0, depth:0, kind:'' };
+var camBreath = { start:0, until:0, dur:0, amp:0 };
+var feelLastVibeAt = 0;
+function hitstop(kind){
+  if (phase !== 'fight' && phase !== 'roundEnd') return;
+  var spec = HITSTOP_FEEL[kind] || HITSTOP_FEEL.clash;
+  var now = performance.now();
+  var dur = spec.dur, depth = spec.depth;
+  if (reducedMotionFx){ dur *= 0.5; depth *= 0.5; }
+  /* contato mais forte (ou já expirado) manda; contato fraco
+     durante um forte não estende nem dilui a segurada */
+  if (now >= hitstopFx.until || depth >= hitstopFx.depth){
+    hitstopFx.start = now; hitstopFx.until = now + dur;
+    hitstopFx.dur = dur; hitstopFx.depth = depth;
+    hitstopFx.kind = kind || 'clash';
+  }
 }
+/* Quanto a pose anda neste frame: 1 = normal, perto de 0 = segurada.
+   Segura firme na primeira metade e solta em rampa — sem tranco. */
+function hitstopScale(now){
+  if (!hitstopFx.until || now >= hitstopFx.until) return 1;
+  var t = (now - hitstopFx.start) / Math.max(1, hitstopFx.dur);
+  var hold = t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
+  return Math.max(0.04, 1 - hitstopFx.depth * hold);
+}
+/* Câmera respirando um fio: envelope senoidal curto pro fatal e
+   pro especial — aproxima e fecha o FOV um tico, sem esconder o
+   rival nem virar tremor. */
+function camBreathStart(amp, dur){
+  if (reducedMotionFx) return;
+  var now = performance.now();
+  if (now + dur < camBreath.until && amp <= camBreath.amp) return;
+  camBreath.start = now; camBreath.until = now + dur;
+  camBreath.dur = dur; camBreath.amp = amp;
+}
+function camBreathEnv(now){
+  if (!camBreath.until || now >= camBreath.until) return 0;
+  var t = (now - camBreath.start) / Math.max(1, camBreath.dur);
+  return Math.sin(Math.PI * Math.max(0, Math.min(1, t))) * camBreath.amp;
+}
+function feelFighter(charId){
+  if (P && P.charId === charId) return P;
+  if (E && E.charId === charId) return E;
+  return null;
+}
+/* Reação corporal por zona (só pose, aplicada no syncFighter):
+   cabeça chicoteia, tronco dobra, braço cai, perna cede. */
+function feelReact(f, zone, power, dur){
+  if (!f) return;
+  f._reactZone = zone; f._reactAt = performance.now();
+  f._reactDur = dur || 320; f._reactPow = power || 1;
+}
+/* Vibração casada com o som do contato: quem recebe sente mais
+   que quem acerta. Respeita o mudo (soundOn), aba oculta e
+   menos-movimento; teto de frequência pra não virar britadeira. */
+function feelVibrate(pattern, force){
+  if (!soundOn || reducedMotionFx || document.hidden) return;
+  if (!navigator.vibrate) return;
+  var now = performance.now();
+  if (!force && now - feelLastVibeAt < 90) return;
+  feelLastVibeAt = now;
+  try { navigator.vibrate(pattern); } catch(e){}
+}
+/* O coração do feel: cada SFX de contato que já viajava (solo,
+   host e convidado pelo replay de eventos) dispara hitstop,
+   vibração, reação e respiro de câmera no mesmo instante do
+   som CC0 — nenhum campo novo na rede, nenhum tempo mudado. */
+function feelFromSfx(name){
+  if (phase !== 'fight' && phase !== 'roundEnd') return;
+  var parts = String(name || '').split(':');
+  var action = parts[0], def = feelFighter(parts[1]), att = feelFighter(parts[2]);
+  var zone = parts[3] || '';
+  var iAmDef = !!(def && def === P), iAmAtt = !!(att && att === P);
+  if (action === 'clash' || action === 'rock'){
+    hitstop('clash');
+    feelReact(def, 'guard', 0.55, 240);
+    if (iAmDef) feelVibrate(14); else if (iAmAtt) feelVibrate(8);
+  } else if (action === 'parry'){
+    hitstop('parry');
+    feelReact(def, 'guard', 0.8, 300);
+    feelReact(att, 'parryAtt', 1, 380); /* quem atacou recua aberto */
+    if (iAmDef) feelVibrate(20); else if (iAmAtt) feelVibrate(12);
+  } else if (action === 'guardBreak'){
+    hitstop('guardBreak');
+    feelReact(def, 'torso', 1.15, 420);
+    if (att) att._zanshinBoostWall = performance.now() + 1400;
+    if (iAmDef) feelVibrate([38, 35, 50]); else if (iAmAtt) feelVibrate(22);
+  } else if (action === 'wound'){
+    hitstop('wound');
+    feelReact(def, zone || 'torso', 1, 380);
+    if (att) att._zanshinBoostWall = performance.now() + 1400;
+    if (iAmDef) feelVibrate([30, 35, 40]); else if (iAmAtt) feelVibrate(16);
+  } else if (action === 'death'){
+    hitstop('fatal');
+    feelReact(def, zone === 'legs' ? 'leg' : 'torso', 1.3, 520);
+    if (att) att._zanshinBoostWall = performance.now() + 1800;
+    camBreathStart(1, 650);
+    if (iAmDef) feelVibrate([50, 45, 80], true);
+    else if (iAmAtt) feelVibrate([25, 35, 45], true);
+  } else if (action === 'drop'){
+    hitstop('drop');
+    feelReact(def, 'arm', 1.1, 420);
+    if (iAmDef) feelVibrate([28, 30, 35]); else feelVibrate(14);
+  } else if (action === 'special' && parts[2] === 'release'){
+    camBreathStart(0.6, 520); /* o especial respira junto da câmera */
+  }
+}
+/* Diagnóstico discreto (testes): números do feel sem poluir a tela */
+window.__dueloFeel = { table:HITSTOP_FEEL, hitstopFx:hitstopFx,
+  camBreath:camBreath, scale:hitstopScale, trigger:hitstop,
+  fromSfx:feelFromSfx, breathEnv:camBreathEnv };
 /* ============================================================
    IMPACT FRAME (v60) — um clarão de contraste estilo ufotable no
    contato, no aparo e no especial: centro claro, bordas escuras,
@@ -6390,7 +6529,7 @@ function resolveHit(att, def){
     if (!def.isPlayer && def.ai && def.ai.parryArm){ isParry = true; def.ai.parryArm = false; }
     if (isParry){
       def._ojiUntil = simTime + 1150; /* v67: contra-ataque imediato vira oji-waza */
-      hitstop(); att.combo = 0; att.bufferedAtk = null;
+      hitstop('parry'); att.combo = 0; att.bufferedAtk = null;
       sfx('parry:' + def.charId + ':' + att.charId); sparks(def.x, hy, def.z, '#ffe9a8', 24, 3.4, { size:0.2, life:560 });
       if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffd166', 0.95, -pd.x, -pd.z);
       shake = Math.max(shake, 4);
@@ -6404,7 +6543,7 @@ function resolveHit(att, def){
       return true;
     }
     if (w.heavy){
-      hitstop(); def.combo = 0; def.bufferedAtk = null;
+      hitstop('guardBreak'); def.combo = 0; def.bufferedAtk = null;
       sfx('guardBreak:' + def.charId + ':' + att.charId); sparks(def.x, hy, def.z, '#ffc48f', 26, 3.2, { size:0.21, life:600 });
       if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffb84d', 1.15, pd.x, pd.z);
       shake = Math.max(shake, 8);
@@ -6476,7 +6615,7 @@ function resolveHit(att, def){
        isOji ? ' · OJI — resposta do aparo' : ''));
     return true;
   }
-  hitstop(); def.combo = 0; def.bufferedAtk = null;
+  hitstop('wound'); def.combo = 0; def.bufferedAtk = null;
   sfx('wound:' + def.charId + ':' + att.charId + ':' + zone); shake = Math.max(shake, att.charId === 'rei' ? 7 : 5);
   impactFrame(0.7, 'red');
   def.hitFlash = 160;
@@ -9305,6 +9444,11 @@ var spk = null, souls = null, sparkles = null, dust = null;
 var _spawnColor = null, _spawnColor2 = null;
 function spawn(ps, x, y, z, colorHex, n, spd, upBias, opts){
   if (!ps) return;
+  /* v73: teto duro do pool — nunca nasce mais que o pool guarda
+     (480/240/280/180, anel que recicla o mais velho; zero alocação
+     nova por efeito, descarte real ao fim da vida) */
+  n = Math.min(n, ps.max);
+  if (n <= 0) return;
   opts = opts || {};
   if (!_spawnColor){ _spawnColor = new THREE.Color(); _spawnColor2 = new THREE.Color(); }
   var c = _spawnColor.set(colorHex);
@@ -9672,8 +9816,8 @@ function impactBurst(x, y, z, color, power, dirX, dirZ){
   var dirOpts = (dirX != null || dirZ != null)
     ? { dirX:dirX || 0, dirZ:dirZ || 0, spread:1.25, size:0.19*p, life:500 }
     : { size:0.19*p, life:500 };
-  sparks(x, y, z, color, Math.round(22*p), 3.1*p, dirOpts);
-  starBurst(x, y, z, color, Math.round(11*p), 2.0*p, { size:0.27*p });
+  sparks(x, y, z, color, Math.round(18*p), 3.1*p, dirOpts); /* v73: menos, no instante certo */
+  starBurst(x, y, z, color, Math.round(9*p), 2.0*p, { size:0.27*p });
   spawnGlow(x, y, z, color, 1.28*p, 330, 0.56);
   spawnImpactStar(x, y, z, color, 1.35*p);
   spawnRing(x, y, z, color, 1.18*p, 430, 0.54, 'billboard');
@@ -9723,6 +9867,9 @@ function spawnOneSlash(f, variant){
   item.max = special ? 470 : 235; /* pincelada do ✦ fica um respiro a mais no ar */
   item.scale = (f.weapon.reach + (special ? 0.65 : 0)) * (special ? 0.85 : 0.62) * (variant ? 0.76 : 1);
   if (f.charId === 'rei') item.scale *= 1.2; /* arco pesado do super forte */
+  /* v73: desenho do arco por escola — foice curta e seca, naginata
+     longa, corrente contida (só visual, alcance intacto) */
+  item.scale *= { gnarkill:0.92, rei:1, yuki:0.95, momo:1.08 }[f.charId] || 1;
   item.opacity = special ? (variant ? 0.78 : 1) : (f.charId === 'rei' ? 0.9 : 0.8);
   if (special){
     var spc = SPECIALS[f.charId];
@@ -11868,7 +12015,17 @@ function swordPose(f){
   return idle;
 }
 
-/* Rastro da lâmina durante o corte */
+/* Rastro da lâmina durante o corte.
+   v73: desenho por escola, sem passar do teto de sempre (9/frame
+   no golpe comum, pools fixos) — Gnarkill fino e rápido com alma
+   ocasional, Rei grosso e pesado levantando poeira, Yuki teal de
+   corrente, Momo pétala que flutua. Comunicação, não sujeira. */
+var TRAIL_STYLE = {
+  gnarkill:{ count:1,    size:0.17, life:300, color:'#ff2e63', color2:'#b388ff', drag:1.7,  grav:0.05, star:0.3 },
+  rei:     { count:0.62, size:0.30, life:430, color:null,      color2:'#ffc94d', drag:1.15, grav:0.22, star:0.25 },
+  yuki:    { count:0.85, size:0.19, life:380, color:'#5fd3ba', color2:'#3a9bff', drag:1.35, grav:0.08, star:0.45 },
+  momo:    { count:0.8,  size:0.22, life:520, color:'#ff9ebb', color2:'#ffd9e8', drag:1.0,  grav:0.02, star:0.7 }
+};
 function bladeTrail(f, rawDt){
   if (!spk || f.state !== 'atk' || !f.atkMove) return;
   var tm = atkTimings(f, f.atkType), t = f.stateT;
@@ -11922,14 +12079,27 @@ function bladeTrail(f, rawDt){
       { vx:tvx*0.55, vy:tvy*0.45 + 0.35, vz:tvz*0.55, jitter:0.35,
         life:720, size:0.25, drag:1.1, grav:0.08 });
   } else {
-    spawn(spk, tx, y + f.airY, tz, f.char.accent, nTrail, 0.24, 0,
-      { vx:tvx, vy:tvy, vz:tvz, jitter:0.26, life:360, size:0.21, alpha:0.95,
-        drag:1.45, grav:0.12, rot:trailRot, rotSpread:0.55, spin:2, color2:'#ffffff' });
-    if (Math.random() < 0.55){
-      starBurst(tx, y + f.airY, tz, f.char.accent, 1, 0.32,
+    var ts = TRAIL_STYLE[f.charId] || TRAIL_STYLE.gnarkill;
+    spawn(spk, tx, y + f.airY, tz, ts.color || f.char.accent,
+      Math.max(1, Math.round(nTrail * ts.count)), 0.24, 0,
+      { vx:tvx, vy:tvy, vz:tvz, jitter:0.26, life:ts.life, size:ts.size, alpha:0.95,
+        drag:ts.drag, grav:ts.grav, rot:trailRot, rotSpread:0.55, spin:2,
+        color2:ts.color2, swirl:f.charId === 'yuki' ? 1.6 : 0,
+        centerX:f.x, centerZ:f.z });
+    if (Math.random() < ts.star){
+      starBurst(tx, y + f.airY, tz, ts.color || f.char.accent, 1, 0.32,
         { vx:tvx*0.5, vy:tvy*0.4 + 0.22, vz:tvz*0.5, jitter:0.24,
-          life:560, size:0.19, alpha:0.72, drag:1.1, grav:0.04 });
+          life:560, size:0.19, alpha:0.72, drag:1.1, grav:0.04,
+          color2:ts.color2 });
     }
+    /* assinatura mínima de cada escola, 1 partícula ocasional */
+    if (f.charId === 'gnarkill' && Math.random() < 0.3)
+      spawn(souls, tx, y + f.airY, tz, '#ff5277', 1, 0.22, 0.4,
+        { vx:tvx*0.35, vy:0.55, vz:tvz*0.35, jitter:0.2, life:700,
+          size:0.3, alpha:0.8, drag:0.7, grav:-0.05, grow:0.5,
+          color2:'#ffd9e8' });
+    else if (f.charId === 'rei' && y < 0.8 && Math.random() < 0.45)
+      dustPuff(tx, 0.1, tz, '#cbb391', 2, 0.7);
   }
 }
 
@@ -12588,6 +12758,9 @@ function syncHuntHazards(now){
 
 function syncFighter(f, now, rawDt){
   var pt = f.parts; if (!pt) return;
+  /* v73: hitstop só visual — a interpolação da pose segura um fio
+     no contato; posição/simulação/rede seguem no tempo de sempre */
+  rawDt = rawDt * hitstopScale(now);
   if (f.isBoss){ syncYokai(f, now, rawDt); return; } /* v69 */
   var g = pt.g;
   var target = swordPose(f);
@@ -13046,8 +13219,78 @@ function syncFighter(f, now, rawDt){
   pt.swordGroup.visible = !f.dropped && !chainOut(f);
   pt.dropGroup.visible = f.dropped;
   if (f.dropped){
-    pt.dropGroup.position.set(f.x - Math.cos(f.yaw)*0.55, 0.05, f.z + Math.sin(f.yaw)*0.55);
-    pt.dropGroup.rotation.y = f.yaw + 0.7;
+    /* v73: a arma cai com peso — sai da mão, acelera, quica um fio
+       e FICA onde caiu (não segue o lutador). Rei: ōdachi pesada,
+       cai rápido e levanta poeira; os outros giram mais no ar. */
+    if (!f._dropAt){
+      f._dropAt = now; f._dropLanded = false;
+      f._dropX = f.x - Math.cos(f.yaw)*0.55;
+      f._dropZ = f.z + Math.sin(f.yaw)*0.55;
+      f._dropYaw = f.yaw + 0.7;
+    }
+    var dropDur = f.charId === 'rei' ? 340 : 460;
+    var dq = Math.min(1, (now - f._dropAt) / dropDur);
+    var dy = 0.05 + 0.9 * (1 - dq * dq); /* gravidade: acelera pra baixo */
+    if (dq >= 1){
+      var bt = (now - f._dropAt - dropDur) / 1000;
+      if (bt < 0.45) dy += Math.abs(Math.sin(bt * 14)) * 0.07 * (1 - bt / 0.45);
+      if (!f._dropLanded){
+        f._dropLanded = true;
+        dustPuff(f._dropX, 0.08, f._dropZ, '#d9c8a8',
+                 f.charId === 'rei' ? 10 : 6, f.charId === 'rei' ? 1.2 : 0.85);
+        spawnRing(f._dropX, 0.045, f._dropZ, '#e8dcc8',
+                  f.charId === 'rei' ? 0.95 : 0.7, 380, 0.32, 'ground');
+      }
+    }
+    pt.dropGroup.position.set(f._dropX, dy, f._dropZ);
+    pt.dropGroup.rotation.y = f._dropYaw + (1 - dq) * 0.9;
+    pt.dropGroup.rotation.x = (1 - dq) * (f.charId === 'rei' ? 1.1 : 1.9);
+    pt.dropGroup.rotation.z = (1 - dq) * 0.7;
+  } else if (f._dropAt){ f._dropAt = 0; f._dropLanded = false; }
+  /* v73: reação corporal ao impacto, por zona — aditiva sobre a
+     pose do frame (que é reescrita todo frame), envelope curto
+     com ataque seco. Só visual: estado, stagger e rede intactos. */
+  if (f._reactAt){
+    var rt = (now - f._reactAt) / Math.max(1, f._reactDur || 320);
+    if (rt >= 1) f._reactAt = 0;
+    else {
+      var rEnv = Math.pow(1 - rt, 1.4) * Math.min(1, rt * 8 + 0.35) *
+                 (f._reactPow || 1) * (reducedMotionFx ? 0.5 : 1);
+      var rPitch = 0, rRoll = 0;
+      if (f._reactZone === 'head'){
+        rPitch = -0.34; rRoll = 0.2;
+        if (pt.headG){ pt.headG.rotation.x -= 0.5 * rEnv; pt.headG.rotation.z += 0.24 * rEnv; }
+        pt.armS.rotation.x += 0.3 * rEnv; pt.armB.rotation.x += 0.34 * rEnv;
+      } else if (f._reactZone === 'arm'){
+        rPitch = -0.16; rRoll = 0.18;
+        pt.armS.rotation.x += 0.55 * rEnv; /* braço da arma cai */
+        pt.armB.rotation.x += 0.35 * rEnv;
+        if (pt.headG) pt.headG.rotation.z += 0.14 * rEnv;
+      } else if (f._reactZone === 'leg'){
+        rPitch = 0.22; rRoll = -0.2; /* perna cede: corpo dobra e afunda */
+        pt.legL.rotation.x += 0.5 * rEnv;
+        if (pt.shinL) pt.shinL.rotation.x += 0.6 * rEnv;
+        g.position.y -= 0.07 * rEnv;
+        if (pt.headG) pt.headG.rotation.x += 0.2 * rEnv;
+      } else if (f._reactZone === 'parryAtt'){
+        rPitch = -0.24; rRoll = -0.1;
+        pt.armS.rotation.x -= 0.32 * rEnv; /* arma desviada pra cima */
+      } else if (f._reactZone === 'guard'){
+        rPitch = -0.13;
+        pt.armS.rotation.x -= 0.14 * rEnv;
+      } else { /* torso */
+        rPitch = -0.4; rRoll = 0.12;
+        if (pt.headG) pt.headG.rotation.x -= 0.26 * rEnv;
+        pt.armB.rotation.x += 0.3 * rEnv;
+        g.position.y -= 0.04 * rEnv;
+      }
+      if (pt.torsoG){
+        pt.torsoG.rotation.x += rPitch * rEnv;
+        pt.torsoG.rotation.z += rRoll * rEnv;
+      }
+      g.rotation.x += rPitch * 0.45 * rEnv; /* vale também pro Meshy */
+      g.rotation.z += rRoll * 0.45 * rEnv;
+    }
   }
   pt.dirtBlob.visible = f.blindT > 0;
   var fl = f.hitFlash > 0 ? Math.min(0.75, f.hitFlash/200) : 0;
@@ -13388,9 +13631,10 @@ function updateCamera(rawDt){
       });
     }
     cineAmt += (cineTarget - cineAmt) * (rawDt > 0 ? 1 - Math.exp(-3.6 * rawDt/1000) : 0);
-    var camDist = (4.7 + far * 0.8 + close * 1.1 + (reducedMotion ? 0 : shunpoFx * 0.35)
+    var breathEnv = camBreathEnv(performance.now()); /* v73: respiro no fatal/especial */
+    var camDist = (4.7 + far * 0.8 + close * 1.1 + (reducedMotion ? 0 : shunpoFx * 0.35) - breathEnv * 0.16
       + cineAmt * (0.75 - cineCharge * 0.45)) * (1 + portrait * 0.22 - wide * 0.05);
-    var camH = 2.55 + far * 0.3 + close * 1.5 + portrait * 0.35 - wide * 0.08 + cineAmt * 0.32;
+    var camH = 2.55 + far * 0.3 + close * 1.5 + portrait * 0.35 - wide * 0.08 + cineAmt * 0.32 + breathEnv * 0.05;
     var side = (1.15 + close * 1.9 + cineAmt * 0.4) * (1 - portrait * 0.22 + wide * 0.32);
     /* Leve antecipação do movimento do Gnarkill: a câmera acompanha sem arrastar */
     var lvx = P.vx * 0.13, lvz = P.vz * 0.13;
@@ -13418,7 +13662,7 @@ function updateCamera(rawDt){
       lerp(1.02, 0.86, close),
       leadZ + fz * lookFwd + rz * lookSide);
     targetFov = Math.min(72, 55 + portrait * 15 - wide * 5 + close * 7
-      + (reducedMotion ? 0 : shunpoFx * 11) - cineAmt * 4);
+      + (reducedMotion ? 0 : shunpoFx * 11) - cineAmt * 4 - breathEnv * 2.3);
     if (camSnap){
       camPos.copy(tp); camLook.copy(tl); camSnap = false;
     } else if (rawDt > 0){
@@ -17719,7 +17963,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v72 · 17/12/2026'; /* v72: tema do Yokai (Fire and Ice Standoff) em streaming só na Caçada, loop 21,0s→84,5s, crossfade/ducking/mudo; Caçada só Pesadelo, duelo, online e ranking intactos */
+  var BUILD_ID = 'v73 · 17/12/2026'; /* v73: game feel — hitstop visual proporcional (toque/aparo/guarda/ferimento/fatal), vibração casada com o SFX CC0, câmera respirando no fatal/especial, rastro por escola, reação por zona, arma caindo com peso, zanshin reforçado; simulação, tempos, aparo 235ms e protocolo online intactos */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -20085,7 +20329,7 @@ window.Net = (function(){
                         m.round !== roundNum);
     phase = m.phase;
     roundNum = m.round; timeLeft = m.time;
-    if (roundChanged){ shake = 0; flashRed = 0; impactFx.t = 9999; impactFx.peak = 0; }
+    if (roundChanged){ shake = 0; flashRed = 0; impactFx.t = 9999; impactFx.peak = 0; hitstopFx.until = 0; camBreath.until = 0; }
     else {
       shake = Math.max(shake, m.shake || 0);
       flashRed = Math.max(flashRed, m.flash || 0);
