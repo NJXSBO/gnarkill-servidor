@@ -2140,6 +2140,7 @@ function startRound(){
   resetGrass(); /* v57: o capim cortado volta inteiro no round novo */
   if (typeof cineAmt !== 'undefined') cineAmt = 0;
   var cd0 = dirTo(P, E); camFwd.x = cd0.x; camFwd.z = cd0.z; camSnap = true;
+  if (typeof removeDirtMesh === 'function') projectiles.forEach(removeDirtMesh); /* v66: mesh não atravessa o round */
   projectiles = [];
   phase = 'intro';
   if (typeof localSfx === 'function') localSfx('round:' + P.charId);
@@ -2521,7 +2522,7 @@ function ensureAudio(){
     }
     /* v61: contexto nasceu (primeiro gesto) — decodifica as
        amostras CC0 em segundo plano, sem travar o início. */
-    if (AC){ loadSfxSamples(); preloadMusicTracks(); } /* v63: trilhas decodificam em segundo plano já no lobby */
+    if (AC){ loadSfxSamples(); } /* v66: trilha NÃO pré-carrega nem decodifica — entra em streaming só quando pedida */
   }
   if (AC && AC.state !== 'running'){
     try {
@@ -4742,6 +4743,7 @@ function loadSfxSamples(){
           settled = true; active--;
           if (buf){ sfxBuffers[name] = buf; sfxLoadedCount++; }
           else sfxFailedCount++;
+          delete SFX_SAMPLES_B64[name]; /* v66: base64 não fica residente */
           next();
         }
         try {
@@ -5288,8 +5290,9 @@ function localSfx(name){ return sfxImpl(name); }
    otimizados em assets/ (batalha 86,5s/96kbps ~1,0 MB, loop
    12,25s→85,75s; lobby 81,5s/80kbps ~0,8 MB, loop
    26,5s→80,5s): tocam do início e repetem o trecho em loop
-   exato de WebAudio. Carregam e decodificam de forma
-   assíncrona a partir do primeiro gesto, sem atrasar lobby,
+   exato por seek. v66: streaming via <audio>, sob demanda,
+   sem decodificar a trilha inteira (era ~59 MB de PCM), sem
+   atrasar lobby,
    luta nem online; a falha de uma não quebra a outra nem o
    jogo (segue sem música, sem erro na tela). Passam pelo
    ganho mestre: o mudo corta as duas. Volume de fundo,
@@ -5298,121 +5301,150 @@ function localSfx(name){ return sfxImpl(name); }
    especial/golpe fatal e no fim de round.
    ============================================================ */
 var MUSIC_TRACKS = {
-  battle:{ url:'batalha-loop.mp3.b64', vol:0.34, loopStart:12.25, loopEnd:85.75, fadeTau:0.45 },
-  lobby: { url:'lobby-loop.mp3.b64',   vol:0.30, loopStart:26.5,  loopEnd:80.5,  fadeTau:0.5 }
+  battle:{ url:'batalha-loop.mp3.b64', vol:0.34, loopStart:12.25, loopEnd:85.75 },
+  lobby: { url:'lobby-loop.mp3.b64',   vol:0.30, loopStart:26.5,  loopEnd:80.5 }
 };
 for (var _mk in MUSIC_TRACKS){
-  MUSIC_TRACKS[_mk].buf = null; MUSIC_TRACKS[_mk].loading = false;
-  MUSIC_TRACKS[_mk].failed = false; MUSIC_TRACKS[_mk].src = null;
-  MUSIC_TRACKS[_mk].gain = null; MUSIC_TRACKS[_mk].wanted = false;
+  MUSIC_TRACKS[_mk].el = null; MUSIC_TRACKS[_mk].wanted = false;
+  MUSIC_TRACKS[_mk].duckUntil = 0; MUSIC_TRACKS[_mk].restart = true;
 }
-var musicPaused = false, musicDuckTimer = null, musicDuckAt = 0;
+var musicPaused = false, musicDuckAt = 0, musicTickTimer = null;
 
-function preloadMusicTrack(tr){
-  if (!AC || tr.buf || tr.loading || tr.failed) return;
-  if (typeof fetch !== 'function') { tr.failed = true; return; }
-  tr.loading = true;
-  fetch(tr.url).then(function(r){
-    if (!r.ok) throw new Error('http ' + r.status);
-    return r.text();
-  }).then(function(txt){
-    var bin = atob(txt.replace(/\s+/g, ''));
-    var bytes = new Uint8Array(bin.length);
-    for (var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
-    return bytes.buffer;
-  }).then(function(ab){
-    return new Promise(function(resolve, reject){
-      try {
-        var pr = AC.decodeAudioData(ab, resolve, reject);
-        if (pr && pr.catch) pr.catch(reject);
-      } catch(e){ reject(e); }
-    });
-  }).then(function(buf){
-    tr.buf = buf; tr.loading = false;
-    if (tr.wanted) startMusicTrack(tr);
-  }).catch(function(){
-    tr.loading = false; tr.failed = true; /* sem essa trilha, sem drama */
-  });
-}
-function preloadMusicTracks(){
-  preloadMusicTrack(MUSIC_TRACKS.battle);
-  preloadMusicTrack(MUSIC_TRACKS.lobby);
-}
-function musicRampTo(tr, vol, tau){
-  if (!AC || !tr.gain) return;
+/* v66 ANTI-CRASH: antes as duas trilhas eram fetch+decodeAudioData
+   inteiras no primeiro gesto: 86,5s + 81,5s estéreo viram ~59 MB de
+   PCM float32 residentes para sempre — o maior peso isolado da
+   página no celular. Agora cada trilha é um <audio> em streaming:
+   o navegador decodifica só a janela que está tocando (poucos MB),
+   a outra fica pausada sem PCM, e nada é buscado antes de a
+   trilha ser pedida. Loop exato por seek no loopEnd (checagem a
+   cada 90ms; o arquivo tem ~0,75–1s de cauda após o loopEnd),
+   crossfade/ducking/mudo por volume do elemento. */
+function musicEl(tr){
+  if (tr.el) return tr.el;
   try {
-    tr.gain.gain.cancelScheduledValues(AC.currentTime);
-    tr.gain.gain.setTargetAtTime(Math.max(0.0001, vol), AC.currentTime, tau || 0.25);
-  } catch(e){}
+    var el = new Audio();
+    el.preload = 'auto';
+    el.loop = false;
+    el.volume = 0;
+    el.muted = !soundOn;
+    el.setAttribute('playsinline', '');
+    if (/\.b64$/.test(tr.url)){
+      /* Pages: trilha ao lado do index em base64; busca sob demanda,
+         vira Blob e toca em streaming no <audio> (v66 anti-crash). */
+      fetch(tr.url).then(function(r){ return r.text(); }).then(function(t){
+        var bin = atob(t.replace(/\s/g, ''));
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        el.src = URL.createObjectURL(new Blob([bytes], {type:'audio/mpeg'}));
+        if (tr.wanted) startMusicTrack(tr);
+      }).catch(function(){});
+    } else {
+      el.src = tr.url;
+    }
+    el.addEventListener('ended', function(){
+      if (!tr.wanted) return;
+      try { el.currentTime = tr.loopStart; } catch(e){}
+      var p = el.play(); if (p && p.catch) p.catch(function(){});
+    });
+    tr.el = el;
+  } catch(e){ tr.el = null; }
+  return tr.el;
 }
 function musicTargetVol(tr){
-  return (tr === MUSIC_TRACKS.battle && musicPaused) ? tr.vol * 0.22 : tr.vol;
+  if (!tr.wanted) return 0;
+  var v = tr.vol * 0.86; /* mesmo teto do ganho mestre antigo */
+  if (tr === MUSIC_TRACKS.battle && musicPaused) v *= 0.22;
+  if (tr === MUSIC_TRACKS.battle && performance.now() < tr.duckUntil) v *= 0.45;
+  return v;
 }
+function musicTick(){
+  var active = false;
+  for (var k in MUSIC_TRACKS){
+    var tr = MUSIC_TRACKS[k];
+    if (!tr.el) continue;
+    var tgt = musicTargetVol(tr), cur = tr.el.volume;
+    if (Math.abs(tgt - cur) > 0.006){
+      active = true;
+      var step = 0.05; /* crossfade de ~0,6s */
+      tr.el.volume = Math.max(0, Math.min(1, cur + (tgt > cur ? step : -step)));
+    } else if (cur !== tgt) tr.el.volume = tgt;
+    if (tr.wanted && !tr.el.paused){
+      active = true; /* vigia o ponto de loop enquanto toca */
+      if (tr.el.currentTime >= tr.loopEnd){
+        try { tr.el.currentTime = tr.loopStart; } catch(e){}
+      }
+    } else if (!tr.wanted && !tr.el.paused && tr.el.volume <= 0.006){
+      tr.el.pause(); /* pausada não segura PCM; src fica em cache */
+      tr.restart = true; /* próxima entrada começa do início, como antes */
+    }
+  }
+  if (!active && musicTickTimer){ clearInterval(musicTickTimer); musicTickTimer = null; }
+}
+function musicKick(){
+  if (!musicTickTimer) musicTickTimer = setInterval(musicTick, 90);
+  musicTick();
+}
+/* Compat: ninguém pré-carrega trilha (v66). */
+function preloadMusicTracks(){}
 function startMusicTrack(tr){
-  if (!AC || !tr.buf) return;
-  if (tr.src){ musicRampTo(tr, musicTargetVol(tr), 0.4); return; }
-  try {
-    tr.gain = AC.createGain();
-    tr.gain.gain.value = 0.0001;
-    tr.gain.connect(aDest()); /* ganho mestre: mudo corta as trilhas */
-    tr.src = AC.createBufferSource();
-    tr.src.buffer = tr.buf;
-    tr.src.loop = true;
-    tr.src.loopStart = tr.loopStart;
-    tr.src.loopEnd = Math.min(tr.loopEnd, Math.max(tr.loopStart + 1, tr.buf.duration - 0.05));
-    tr.src.connect(tr.gain);
-    tr.src.start();
-    musicRampTo(tr, musicTargetVol(tr), tr.fadeTau); /* crossfade ~1,2s */
-  } catch(e){ tr.src = null; tr.gain = null; }
+  var el = musicEl(tr);
+  if (!el) return;
+  el.muted = !soundOn;
+  if (el.paused){
+    if (tr.restart){ try { el.currentTime = 0; } catch(e){} tr.restart = false; }
+    var p = el.play();
+    if (p && p.catch) p.catch(function(){}); /* sem gesto ainda: próximo toque tenta de novo */
+  }
+  musicKick();
 }
 function stopMusicTrack(tr){
   tr.wanted = false;
-  if (!AC || !tr.src) return;
-  var src = tr.src, gain = tr.gain;
-  tr.src = null; tr.gain = null;
-  try {
-    gain.gain.cancelScheduledValues(AC.currentTime);
-    gain.gain.setTargetAtTime(0.0001, AC.currentTime, 0.4);
-    src.stop(AC.currentTime + 1.6);
-  } catch(e){ try { src.stop(); } catch(e2){} }
+  musicKick(); /* fade-out no tick e pausa ao zerar */
 }
 function battleMusicStart(){
   stopMusicTrack(MUSIC_TRACKS.lobby); /* crossfade lobby → batalha */
   var tr = MUSIC_TRACKS.battle;
   tr.wanted = true; musicPaused = false;
   if (!AC) return; /* sem gesto ainda: ensureAudio chama de novo */
-  preloadMusicTrack(tr);
-  if (tr.buf) startMusicTrack(tr);
-  /* se ainda decodifica, o .then do preload entra sozinho */
+  startMusicTrack(tr);
 }
 function lobbyMusicStart(){
   stopMusicTrack(MUSIC_TRACKS.battle); /* crossfade batalha → lobby */
   musicPaused = false;
-  if (musicDuckTimer){ clearTimeout(musicDuckTimer); musicDuckTimer = null; }
+  MUSIC_TRACKS.battle.duckUntil = 0;
   var tr = MUSIC_TRACKS.lobby;
   tr.wanted = true;
   if (!AC) return;
-  preloadMusicTrack(tr);
-  if (tr.buf) startMusicTrack(tr);
+  startMusicTrack(tr);
 }
 function battleMusicDuck(){
   var tr = MUSIC_TRACKS.battle;
-  if (!tr.wanted || !tr.src || musicPaused) return;
+  if (!tr.wanted || !tr.el || tr.el.paused || musicPaused) return;
   var now = performance.now();
   if (now - musicDuckAt < 1100) return; /* um mergulho por vez */
   musicDuckAt = now;
-  musicRampTo(tr, tr.vol * 0.45, 0.06);
-  if (musicDuckTimer) clearTimeout(musicDuckTimer);
-  musicDuckTimer = setTimeout(function(){
-    musicDuckTimer = null;
-    if (tr.wanted && tr.src && !musicPaused) musicRampTo(tr, tr.vol, 0.45);
-  }, 1500);
+  tr.duckUntil = now + 1500; /* tick mergulha e devolve sozinho */
+  musicKick();
 }
 function battleMusicSetPaused(paused){
   musicPaused = !!paused;
-  var tr = MUSIC_TRACKS.battle;
-  if (tr.wanted && tr.src) musicRampTo(tr, musicTargetVol(tr), 0.3);
+  musicKick();
 }
+function musicSetMuted(){
+  for (var k in MUSIC_TRACKS){
+    if (MUSIC_TRACKS[k].el) MUSIC_TRACKS[k].el.muted = !soundOn;
+  }
+}
+/* Aba oculta: pausa o streaming (não segura decodificador nem
+   mantém a página acordada); ao voltar, retoma a trilha pedida. */
+document.addEventListener('visibilitychange', function(){
+  for (var k in MUSIC_TRACKS){
+    var tr = MUSIC_TRACKS[k];
+    if (!tr.el) continue;
+    if (document.hidden){ if (!tr.el.paused) tr.el.pause(); }
+    else if (tr.wanted) startMusicTrack(tr);
+  }
+});
 /* Lobby só fora da tela de login (sem forçar autoplay nela) */
 function lobbyMusicAllowed(){
   var scr = document.getElementById('loginScreen');
@@ -8241,8 +8273,35 @@ function toonMat(c){
    usam: o flash de dano e o fade mexem no material de cada um. */
 var _toonShared = {};
 function toonMatShared(c){
-  if (!_toonShared[c]) _toonShared[c] = toonMat(c);
+  if (!_toonShared[c]){ _toonShared[c] = toonMat(c); _toonShared[c].userData.shared = true; }
   return _toonShared[c];
+}
+/* v66 ANTI-CRASH: descarte de verdade ao reconstruir lutador/arma/
+   altar/projétil. Antes era só scene.remove(): cada partida e cada
+   troca de personagem vazava centenas de geometrias/materiais na
+   GPU (dispose() existia só no altar), e a memória crescia a cada
+   entrar/sair/reconectar até a aba cair. Regras: geometria de
+   Sprite é compartilhada pelo Three (nunca descartar); material/
+   geometria marcados shared (cenário, terra, corrente) ficam;
+   textura só cai se for própria (ownTex — as de FX são globais);
+   subárvore do modelo Meshy é compartilhada entre clones. */
+function disposeObjectTree(root){
+  if (!root) return;
+  var geos = [], mats = [];
+  (function walk(o, sharedTree){
+    var shared = sharedTree || !!(o.userData && o.userData.sharedModel);
+    if (!shared){
+      if (o.geometry && !o.isSprite && geos.indexOf(o.geometry) < 0) geos.push(o.geometry);
+      var ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      ms.forEach(function(m){ if (mats.indexOf(m) < 0) mats.push(m); });
+      if (o.userData && o.userData.ownTex){
+        ms.forEach(function(m){ if (m.map) m.map.dispose(); });
+      }
+    }
+    (o.children || []).slice().forEach(function(c){ walk(c, shared); });
+  })(root, false);
+  geos.forEach(function(g){ if (!(g.userData && g.userData.shared)) g.dispose(); });
+  mats.forEach(function(m){ if (!(m.userData && m.userData.shared)) m.dispose(); });
 }
 var OUTLINE_HEX = 0x2b1b3d; /* tinta ameixa bem escura: traço de desenho */
 function addOutline(mesh, mat, os, strength){
@@ -8499,9 +8558,11 @@ function clearGroup(g){ while (g.children.length) g.remove(g.children[0]); }
 function rebuildWeaponMesh(f){
   if (!f.parts) return;
   var wg = buildWeaponMesh(f.weaponKey);
+  f.parts.swordPitch.children.slice().forEach(disposeObjectTree); /* v66 */
   clearGroup(f.parts.swordPitch); f.parts.swordPitch.add(wg);
   f.parts.weaponGlow = wg.userData.gemGlow || null;
   f.parts.tassel = wg.userData.tassel || null;
+  f.parts.dropInner.children.slice().forEach(disposeObjectTree); /* v66 */
   clearGroup(f.parts.dropInner); f.parts.dropInner.add(buildWeaponMesh(f.weaponKey));
 }
 /* Troca o modelo inteiro ao trocar de personagem: remove o corpo antigo
@@ -8510,11 +8571,16 @@ function rebuildFighterMesh(f, old){
   if (typeof scene === 'undefined' || !scene) return;
   [old, f].forEach(function(o){
     if (o && o.parts){
-      scene.remove(o.parts.g);
-      scene.remove(o.parts.dropGroup);
-      if (o.parts.aura) scene.remove(o.parts.aura);
-      if (o.parts.slash) scene.remove(o.parts.slash);
-      if (o.parts.shadowBlob) scene.remove(o.parts.shadowBlob);
+      var pt = o.parts;
+      if (pt.meshy && pt.meshy.mixer){
+        try { pt.meshy.mixer.stopAllAction(); pt.meshy.mixer.uncacheRoot(pt.meshy.root); } catch(e){}
+      }
+      [pt.g, pt.dropGroup, pt.aura, pt.slash, pt.shadowBlob].forEach(function(g){
+        if (g){ scene.remove(g); disposeObjectTree(g); } /* v66: libera GPU, não só tira da cena */
+      });
+      (pt.mats || []).concat(pt.outlineMats || []).forEach(function(m){
+        if (m && !(m.userData && m.userData.shared)) m.dispose();
+      });
       o.parts = null;
     }
   });
@@ -9303,6 +9369,7 @@ function maybeAttachMeshy(f){
   var pt = f.parts;
   try {
     var root = THREE.SkeletonUtils.clone(meshyGltf.scene);
+    root.userData.sharedModel = true; /* v66: clone compartilha geometria/textura — dispose pula */
     root.scale.setScalar(MESHY_SCALE);
     var bones = {}, skinned = null;
     root.traverse(function(o){
@@ -10624,7 +10691,8 @@ function syncFighter(f, now, rawDt){
 /* ---------- Terra (projétil 3D) ---------- */
 var dirtGeo = null, dirtMat = null;
 function makeDirtMesh(){
-  if (!dirtGeo){ dirtGeo = new THREE.SphereGeometry(0.052, 12, 10); dirtMat = toonMat(0xc99a63); }
+  if (!dirtGeo){ dirtGeo = new THREE.SphereGeometry(0.052, 12, 10); dirtMat = toonMat(0xc99a63);
+    dirtGeo.userData.shared = true; dirtMat.userData.shared = true; } /* v66 */
   var grp = new THREE.Group();
   for (var i=0;i<5;i++){
     var m = new THREE.Mesh(dirtGeo, dirtMat);
@@ -10634,8 +10702,10 @@ function makeDirtMesh(){
   return grp;
 }
 function removeDirtMesh(p){
-  if (p.mesh){ scene.remove(p.mesh); p.mesh = null; }
-  if (p.line){ scene.remove(p.line); p.line = null; }
+  /* v66: especial/corrente criam geometria própria a cada uso —
+     descartar ao remover (terra/corrente compartilhadas ficam) */
+  if (p.mesh){ scene.remove(p.mesh); disposeObjectTree(p.mesh); p.mesh = null; }
+  if (p.line){ scene.remove(p.line); disposeObjectTree(p.line); p.line = null; }
 }
 
 /* ---------- Foice voadora da Yuki (projétil 3D) ---------- */
@@ -10654,6 +10724,8 @@ function makeChainMesh(){
     chainHandleMat = toonMat(0x8a5a3b);
     chainGlowMat = new THREE.SpriteMaterial({ map:softTex, color:0x5fd3ba, transparent:true, opacity:0.75,
       depthWrite:false, blending:THREE.AdditiveBlending, fog:false });
+    [chainBladeGeo, chainHandleGeo].forEach(function(g){ g.userData.shared = true; }); /* v66 */
+    [chainBladeMat, chainHandleMat, chainGlowMat].forEach(function(m){ m.userData.shared = true; });
   }
   var grp = new THREE.Group();
   var blade = new THREE.Mesh(chainBladeGeo, chainBladeMat);
@@ -11133,8 +11205,15 @@ function applyMapVisibility(){
 }
 
 function spriteTexture(w, h, draw){
-  var c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
+  /* v66: canvas grande nasce na metade (coords lógicas iguais via
+     scale) — topo dos 3 mapas 1024²→512², torii/bambu/fundo do
+     altar idem: ~20 MB a menos de textura+mipmap na GPU */
+  var k = Math.max(w, h) >= 512 ? 0.5 : 1;
+  var c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  var g = c.getContext('2d');
+  if (k !== 1) g.scale(k, k);
+  draw(g, w, h);
   var tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -11384,13 +11463,7 @@ function buildAltar(key){
   if (altarGroup && altarChar === key) return;
   if (altarGroup){
     scene.remove(altarGroup);
-    altarGroup.traverse(function(o){
-      if (o.geometry) o.geometry.dispose();
-      if (o.userData.ownMat && o.material){
-        if (o.material.map && o.userData.ownTex) o.material.map.dispose();
-        o.material.dispose();
-      }
-    });
+    disposeObjectTree(altarGroup); /* v66: mesmo descarte, respeitando shared/ownTex */
   }
   altarChar = key;
   altarAnim = { flames:[], petals:[], mists:[], bell:null, glow:null, ring:null };
@@ -12938,6 +13011,29 @@ function updateArrozal(rawDt, now){
 
 /* Leitura rápida pra verificação (console/probe): mapa ativo,
    tufos, quantos cortados e quem está escondido no capim. */
+/* v66: leitura de memória pra verificação (console/probe) */
+window.MemDebug = function(){
+  var out = { build:(typeof BUILD_ID !== 'undefined' ? BUILD_ID : null) };
+  if (typeof renderer !== 'undefined' && renderer){
+    out.geometries = renderer.info.memory.geometries;
+    out.textures = renderer.info.memory.textures;
+    out.programs = renderer.info.programs ? renderer.info.programs.length : null;
+    out.pixelRatio = renderer.getPixelRatio();
+  }
+  if (window.performance && performance.memory)
+    out.heapMB = Math.round(performance.memory.usedJSHeapSize / 104857.6) / 10;
+  if (typeof MUSIC_TRACKS !== 'undefined'){
+    out.music = {};
+    for (var k in MUSIC_TRACKS){
+      var tr = MUSIC_TRACKS[k];
+      out.music[k] = { wanted:tr.wanted, el:!!tr.el,
+        paused: tr.el ? tr.el.paused : null,
+        t: tr.el ? Math.round(tr.el.currentTime * 10) / 10 : null,
+        vol: tr.el ? Math.round(tr.el.volume * 100) / 100 : null };
+    }
+  }
+  return out;
+};
 window.MapDebug = function(){
   var cut = 0;
   grassTufts.forEach(function(t){ if (t.cutT > 0) cut++; });
@@ -12993,9 +13089,8 @@ function initGL(){
 
   /* Céu de fim de tarde sóbrio: índigo-ardósia no topo, cinza
      esverdeado no meio, âmbar gasto no horizonte */
-  var skyCanvas = document.createElement('canvas'); skyCanvas.width = 2048; skyCanvas.height = 1024;
+  var skyCanvas = document.createElement('canvas'); skyCanvas.width = 1024; skyCanvas.height = 512; /* v66: era 2048×1024 */
   var skyCtx = skyCanvas.getContext('2d');
-  skyCtx.scale(2, 2);
   /* Faixas horizontais chapadas, como fundo pintado de desenho animado:
      cada faixa é uma cor só, com a fronteira bem marcada */
   var skyBands = [[0,'#2e3d4e'],[150,'#44586a'],[238,'#63798a'],[312,'#8a9a96'],
@@ -13032,7 +13127,7 @@ function initGL(){
   moonLight.position.set(10, 15, 6);
   moonLight.castShadow = true;
   /* menor lado manda: celular deitado é largo, mas continua celular */
-  var shadowSize = Math.min(window.innerWidth, window.innerHeight) < 520 ? 768 : 1024;
+  var shadowSize = Math.min(window.innerWidth, window.innerHeight) < 520 ? 512 : 1024; /* v66: sombra menor no celular */
   moonLight.shadow.mapSize.set(shadowSize, shadowSize);
   moonLight.shadow.camera.left = -11.5; moonLight.shadow.camera.right = 11.5;
   moonLight.shadow.camera.top = 11.5; moonLight.shadow.camera.bottom = -11.5;
@@ -13068,8 +13163,10 @@ function initGL(){
      e flores miúdas; arena de pedra creme com juntas, pétalas e
      anéis desenhados — nada de círculo chapado. */
   function canvasTexture(size, draw, repeat){
-    var c = document.createElement('canvas'); c.width = c.height = size;
-    draw(c.getContext('2d'), size);
+    /* v66: idem spriteTexture — chão/arena 1024²→512² */
+    var c = document.createElement('canvas'); c.width = c.height = Math.round(size / 2);
+    var g = c.getContext('2d'); g.scale(0.5, 0.5);
+    draw(g, size);
     var tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -13721,7 +13818,7 @@ function pixelRatioCap(){
      em pé tem área de sobra — o teto cai pra fluidez não cair junto.
      Menor lado pequeno = celular, deitado ou em pé. */
   var w = window.innerWidth, h = window.innerHeight, area = w * h;
-  var cap = Math.min(w, h) < 520 ? 1.5 : 1.75;
+  var cap = Math.min(w, h) < 520 ? 1.25 : 1.75; /* v66: teto do celular 1,5→1,25 (~30% menos pixel/MSAA) */
   if (area > 3400000) cap = Math.min(cap, 1.15);
   else if (area > 2200000) cap = Math.min(cap, 1.35);
   else if (area > 1500000) cap = Math.min(cap, 1.5);
@@ -13730,7 +13827,7 @@ function pixelRatioCap(){
 function initialPixelRatio(){
   /* começa um degrau abaixo do teto e sobe se sobrar fôlego:
      a primeira impressão é fluidez, não engasgo */
-  var start = Math.min(window.innerWidth, window.innerHeight) < 520 ? 1.35 : 1.6;
+  var start = Math.min(window.innerWidth, window.innerHeight) < 520 ? 1.15 : 1.6; /* v66 */
   return Math.min(pixelRatioCap(), start);
 }
 /* Resize coalescido: ao entrar/sair do modo vertical chegam vários
@@ -14084,6 +14181,7 @@ document.getElementById('btnSound').addEventListener('click', function(){
       audioMaster.gain.setTargetAtTime(soundOn ? 0.86 : 0, AC.currentTime, 0.03);
     } catch(e){}
   }
+  if (typeof musicSetMuted === 'function') musicSetMuted(); /* v66: mudo corta o streaming também */
   if (soundOn) localSfx('confirm:' + selChar + ':sound');
 });
 document.getElementById('btnPause').addEventListener('click', function(){ togglePause(); });
@@ -15156,7 +15254,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v65 · 16/12/2026'; /* v65: janela do altar maior, mapa sorteado entre os quatro (sem escolha no lobby) */
+  var BUILD_ID = 'v66 · 16/12/2026'; /* v66: anti-crash de memória — música em streaming, descarte de meshes, texturas/DPR menores no celular */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
