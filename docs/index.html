@@ -1037,51 +1037,6 @@
       #charSkills{ color:var(--washi2); }
       #charSkills b{ color:#e0a184; }
 
-      /* ---------- v57: seleção de mapa, fichas de RPG ---------- */
-      .map-row{ display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; margin-top:8px; }
-      .map-lbl{ flex:0 0 auto; align-self:center; color:var(--washi); background:var(--wood);
-        border:2px solid var(--sumi); border-radius:3px; font-family:var(--mono);
-        font-size:.62rem; font-weight:800; letter-spacing:.1em; padding:3px 8px;
-        box-shadow:inset 0 0 0 1.5px rgba(236,224,196,.3); }
-      .map-card{ flex:1 1 138px; min-width:0; display:flex; align-items:center; gap:9px;
-        text-align:left; cursor:pointer; color:#2a2419; font-family:inherit;
-        border:3px solid var(--sumi); border-radius:5px; padding:6px 10px 6px 8px;
-        background:
-          repeating-linear-gradient(0deg, rgba(90,66,48,.05) 0 2px, transparent 2px 6px),
-          linear-gradient(180deg,#e9dcbc,#d3c096);
-        box-shadow:0 4px 0 rgba(0,0,0,.55), inset 0 0 0 2px rgba(90,66,48,.45);
-        transition:transform .14s ease, box-shadow .14s ease; }
-      .map-card svg{ flex:0 0 auto; width:46px; height:34px; }
-      .map-card > span{ flex:1 1 auto; min-width:0; }
-      .map-card b{ display:block; font-family:var(--serif); font-size:.92rem;
-        letter-spacing:.03em; line-height:1.12; }
-      .map-card small{ display:block; font-family:var(--mono); font-size:.62rem;
-        font-weight:700; color:#6b5a3e; line-height:1.3; }
-      .map-card.sel{ transform:translateY(-3px);
-        background:
-          radial-gradient(120px 60px at 85% 0%, rgba(179,64,46,.16), transparent 70%),
-          repeating-linear-gradient(0deg, rgba(90,66,48,.05) 0 2px, transparent 2px 6px),
-          linear-gradient(180deg,#f6ecd2,#e6d7b4);
-        box-shadow:0 0 0 2px var(--gold-old), 0 6px 0 rgba(0,0,0,.6),
-          inset 0 0 0 2px rgba(147,51,31,.55); }
-      .map-card.host-locked{ opacity:.72; }
-      #mapNote{ display:none; text-align:center; color:var(--gold-old);
-        font-family:var(--mono); font-size:.66rem; font-weight:700; margin-top:5px; }
-      #mapNote.show{ display:block; }
-      @media (max-width:560px){
-        .map-card{ flex:1 1 42%; gap:7px; padding:5px 7px; }
-        .map-card svg{ width:38px; height:28px; }
-        .map-card b{ font-size:.8rem; }
-        .map-card small{ font-size:.56rem; }
-        .map-lbl{ display:none; }
-      }
-      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-row{ margin-top:6px; }
-      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card{ padding:4px 8px; }
-      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card svg{ width:36px; height:26px; }
-      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card small{ display:none; }
-      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card{ flex-basis:118px; }
-      html[data-orientacao="horizontal"][data-altura-tela="baixa"] .map-card b{ font-size:.78rem; }
-
       /* ---------- Botões: placas de RPG ---------- */
       .cta{
         background:linear-gradient(180deg,#c04a34,#a83a28 58%,#93331f);
@@ -1442,11 +1397,6 @@
         html[data-orientacao="horizontal"] .lobby-actions{ flex-wrap:wrap; }
         html[data-orientacao="horizontal"] #btnStart{ flex:1 1 100%; order:-1; }
         html[data-orientacao="horizontal"] .diff-wrap{ flex:1 1 auto; justify-content:center; }
-        html[data-orientacao="horizontal"] .map-lbl{ display:none; }
-        html[data-orientacao="horizontal"] .map-card{ padding:5px 7px; gap:7px; }
-        html[data-orientacao="horizontal"] .map-card svg{ width:36px; height:27px; }
-        html[data-orientacao="horizontal"] .map-card b{ font-size:.82rem; }
-        html[data-orientacao="horizontal"] .map-card small{ font-size:.56rem; line-height:1.22; }
         html[data-orientacao="horizontal"] .online-row{ flex-wrap:wrap; }
         html[data-orientacao="horizontal"] .online-row .cta{ flex:1 1 42%; font-size:.84rem; }
         html[data-orientacao="horizontal"] .hint{ font-size:.68rem; }
@@ -1519,7 +1469,6 @@
       .weapon-card .wtag{ padding:0 4px; }
       .weapon-card .stat{ margin:3px 9px 0; }
       #charSkills{ margin-top:7px; }
-      .map-row{ margin-top:7px; }
       .lobby-actions{ margin-top:8px; }
       .online-row{ margin-top:8px; }
       /* Placa do herói vira a plaquinha do altar: nome grande em
@@ -1540,11 +1489,6 @@
         .weapon-card .wtag{ font-size:.5rem; padding:0 2px; }
         .profile-main span{ font-size:.58rem; }
         #charSkills{ font-size:.63rem; margin-top:6px; }
-        .map-card{ padding:5px 7px; }
-        .map-card svg{ width:34px; height:26px; }
-        .map-card b{ font-size:.78rem; }
-        .map-card small{ font-size:.53rem; display:-webkit-box; -webkit-line-clamp:2;
-          -webkit-box-orient:vertical; overflow:hidden; }
         #btnStart{ min-height:52px; }
         .wrap:has(#setupPanel:not(.hidden)) #heroName{ bottom:8px; padding:5px 18px 6px; }
         .wrap:has(#setupPanel:not(.hidden)) #heroName b{ font-size:1.05rem; }
@@ -1569,6 +1513,33 @@
       }
       @media (prefers-reduced-motion: reduce){
         .weapon-card .splash img{ transition:none; }
+      }
+
+
+      /* ============================================================
+         v65 — altar em janela maior + mapa sorteado
+         A fileira de mapas saiu do lobby: a altura que ela ocupava
+         volta inteira pra vitrine do herói (a .stage é flex:1), e
+         os cards splash enxugam um fio pra devolver mais palco.
+         O mapa de cada partida é sorteado entre os quatro — solo
+         no LUTAR/revanche, online o anfitrião sorteia e manda pelo
+         campo 'map' que já existia no 'start'.
+         ============================================================ */
+      .weapon-card .splash{ height:clamp(62px, 9.6dvh, 94px); }
+      #charSkills{ margin-top:6px; }
+      .wrap:has(#setupPanel:not(.hidden)) #heroName b{ font-size:1.26rem; }
+      @media (max-width:560px){
+        .weapon-card .splash{ height:clamp(50px, 7.6dvh, 60px); }
+        .wrap:has(#setupPanel:not(.hidden)) #heroName b{ font-size:1.14rem; }
+      }
+      @media (max-height:540px){
+        .weapon-card .splash{ height:38px; }
+      }
+      @media (min-width:700px){
+        html[data-orientacao="vertical"] .weapon-card .splash{ height:108px; }
+      }
+      @media (min-width:920px) and (min-height:620px){
+        html[data-orientacao="horizontal"] .weapon-card .splash{ height:66px; }
       }
 
     </style>
@@ -1714,26 +1685,6 @@
           </button>
         </div>
         <div id="charSkills" aria-live="polite"></div>
-        <div class="map-row" id="mapCards" aria-label="Escolha o mapa">
-          <span class="map-lbl" aria-hidden="true">MAPA</span>
-          <button class="map-card sel" type="button" data-map="arena" aria-label="Campo de Duelo, arena aberta de pedra">
-            <svg viewBox="0 0 64 48" aria-hidden="true"><path d="M14 12h36M18 12v14M46 12v14M16 19h32" stroke="#93331f" stroke-width="4" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="38" rx="27" ry="7" fill="#9c937e" stroke="#1c1a14" stroke-width="2.4"/><ellipse cx="32" cy="38" rx="17" ry="4.2" fill="none" stroke="#9e3b32" stroke-width="2.2"/><path d="M6 34l4-9 4 9M50 34l4-10 4 10" fill="#33513e" stroke="#1c1a14" stroke-width="1.8"/></svg>
-            <span><b>Campo de Duelo</b><small>Arena aberta de pedra, leitura limpa</small></span>
-          </button>
-          <button class="map-card" type="button" data-map="bambuzal" aria-label="Clareira do Bambuzal, ilha flutuante com capim alto que esconde até a cintura">
-            <svg viewBox="0 0 64 48" aria-hidden="true"><ellipse cx="32" cy="20" rx="28" ry="8" fill="#5d7a44" stroke="#1c1a14" stroke-width="2.4"/><path d="M8 23c6 10 15 16 24 19 9-3 18-9 24-19-8 4-16 6-24 6S16 27 8 23Z" fill="#6e6252" stroke="#1c1a14" stroke-width="2.2"/><path d="M14 18V6M19 18V3M45 18V4M50 18V8" stroke="#4a7058" stroke-width="4.4" stroke-linecap="round"/><path d="M14 11h0M19 9h0M45 10h0" stroke="#2c4636" stroke-width="2"/><path d="M26 20c1-5 2-8 4-11M32 21c0-6 1-9 3-12M38 20c-1-5-2-8-4-10" stroke="#c9a24d" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M27 14h10M29 14v6M35 14v6" stroke="#93331f" stroke-width="2.6" stroke-linecap="round" fill="none"/><ellipse cx="10" cy="34" rx="8" ry="3.4" fill="#ece0c4" opacity=".9"/><ellipse cx="55" cy="31" rx="7" ry="3" fill="#ece0c4" opacity=".9"/></svg>
-            <span><b>Clareira do Bambuzal</b><small>Ilha flutuante · capim alto esconde até a cintura</small></span>
-          </button>
-          <button class="map-card" type="button" data-map="pedras" aria-label="Jardim de Pedras, ilha flutuante de areia rastelada com três pedras grandes que bloqueiam projéteis e especiais">
-            <svg viewBox="0 0 64 48" aria-hidden="true"><ellipse cx="32" cy="20" rx="28" ry="8" fill="#e6d6ae" stroke="#1c1a14" stroke-width="2.4"/><path d="M8 23c6 10 15 16 24 19 9-3 18-9 24-19-8 4-16 6-24 6S16 27 8 23Z" fill="#6e6252" stroke="#1c1a14" stroke-width="2.2"/><ellipse cx="32" cy="20" rx="19" ry="5" fill="none" stroke="#b39b6e" stroke-width="1.8"/><ellipse cx="32" cy="20" rx="11" ry="3" fill="none" stroke="#b39b6e" stroke-width="1.8"/><path d="M13 21l3-8 6-2 4 5-1 6Z" fill="#8d8a7c" stroke="#1c1a14" stroke-width="2"/><path d="M41 22l2-9 7-2 4 6-2 6Z" fill="#97917f" stroke="#1c1a14" stroke-width="2"/><path d="M28 15l2-6 5-1 3 4-1 4Z" fill="#84806f" stroke="#1c1a14" stroke-width="1.8"/><path d="M15 13c-3-4 1-8 6-7 4-3 9 0 8 4-4 3-10 4-14 3ZM40 11c-2-5 3-8 7-6 5-2 9 2 7 5-4 3-10 3-14 1Z" fill="#3d6644" stroke="#1c1a14" stroke-width="1.8"/></svg>
-            <span><b>Jardim de Pedras</b><small>Areia rastelada · pedras bloqueiam projétil e especial</small></span>
-          </button>
-          <button class="map-card" type="button" data-map="arrozal" aria-label="Arrozal Inundado, ilha flutuante ao amanhecer com lama que deixa o passo lento e passarela de madeira seca">
-            <svg viewBox="0 0 64 48" aria-hidden="true"><ellipse cx="32" cy="20" rx="28" ry="8" fill="#7a9a72" stroke="#1c1a14" stroke-width="2.4"/><path d="M8 23c6 10 15 16 24 19 9-3 18-9 24-19-8 4-16 6-24 6S16 27 8 23Z" fill="#7a6a58" stroke="#1c1a14" stroke-width="2.2"/><ellipse cx="32" cy="20" rx="21" ry="6" fill="#8fb0a0"/><path d="M12 24h40M16 21v5M24 21v5M32 21v5M40 21v5M48 21v5" stroke="#8a6238" stroke-width="3" stroke-linecap="round"/><path d="M18 17c0-3 1-5 3-7M24 16c0-3 1-5 3-6M42 16c0-3 1-5 3-6M48 17c0-3 1-5 3-7M20 25c0-2 1-4 2-5M44 25c0-2 1-4 2-5" stroke="#5da24a" stroke-width="2.4" stroke-linecap="round" fill="none"/><circle cx="52" cy="8" r="4.5" fill="#ffcf8a" stroke="#1c1a14" stroke-width="1.8"/><path d="M27 13h10M29 13v5M35 13v5" stroke="#93331f" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
-            <span><b>Arrozal Inundado</b><small>Amanhecer · lama deixa o passo lento, passarela é seca</small></span>
-          </button>
-        </div>
-        <div id="mapNote" aria-live="polite"></div>
         <div class="lobby-actions">
           <div class="diff-wrap">
             <span class="diff-lbl" aria-hidden="true">IA</span>
@@ -1943,10 +1894,13 @@ var selChar = 'gnarkill', enemyChar = 'rei', selDiff = 'normal';
 /* ============================================================
    v57 — mapas: Campo de Duelo (arena atual, intacta) e Clareira
    do Bambuzal (ilha flutuante chibi, objetos 2D virados pra
-   câmera). selMap é a escolha do lobby; activeMap é o mapa em
-   cena. Solo: os dois são o mesmo. Online: o ANFITRIÃO define —
-   manda no welcome/'map'/'start'/'resume' e o convidado espelha
-   (protocolo só ganha um campo, nada muda de formato).
+   câmera). selMap é o mapa sorteado da partida; activeMap é o
+   mapa em cena. v65: ninguém escolhe mapa no lobby — cada
+   partida sorteia entre os quatro. Solo sorteia no LUTAR e na
+   revanche; online o ANFITRIÃO sorteia a cada partida (revanche
+   sorteia de novo) e manda pelo campo 'map' que já existia no
+   'start'/'welcome'/'resume', e o convidado espelha — protocolo
+   intacto, os dois sempre no mesmo mapa.
    As manchas de capim alto moram aqui (posição determinística,
    igual nos dois aparelhos): quem entra some até a cintura —
    cabeça, arma e o balanço do mato entregam; nunca invisível.
@@ -1958,10 +1912,12 @@ var selMap = 'arena', activeMap = 'arena';
 function validMap(k){
   return (k === 'bambuzal' || k === 'pedras' || k === 'arrozal') ? k : 'arena';
 }
-function syncMapCards(){
-  document.querySelectorAll('.map-card').forEach(function(c){
-    c.classList.toggle('sel', c.getAttribute('data-map') === selMap);
-  });
+var MAP_KEYS = ['arena', 'bambuzal', 'pedras', 'arrozal'];
+/* v65: sorteio uniforme entre os quatro mapas, a cada partida */
+function drawRandomMap(){
+  selMap = MAP_KEYS[Math.floor(Math.random() * MAP_KEYS.length)];
+  setActiveMap(selMap);
+  return selMap;
 }
 function setActiveMap(k){
   activeMap = validMap(k);
@@ -2136,12 +2092,13 @@ function updateMatchupUI(){
   if (heroW) heroW.textContent = WEAPONS[pc.weapon].name;
   var vs = document.getElementById('vsLbl');
   if (vs){
-    /* v64: no lobby não há rival em cena — o selo nomeia o altar
-       do herói e o mapa escolhido; na luta volta o VS de sempre */
+    /* v64/v65: no lobby não há rival em cena — o selo nomeia só o
+       altar do herói (o mapa é sorteado e aparece na luta); na
+       luta volta o VS de sempre */
     if (phase === 'attract'){
       var ALTAR_LBL = { gnarkill:'✦ Altar do Ceifador', rei:'✦ Trono do Rei Esqueleto',
                         yuki:'✦ Santuário da Raposa', momo:'✦ Altar da Sakura' };
-      vs.textContent = (ALTAR_LBL[selChar] || '✦ Altar') + ' · ' + MAP_NAMES[validMap(selMap)];
+      vs.textContent = ALTAR_LBL[selChar] || '✦ Altar';
     } else vs.textContent = 'VS ' + ec.name + ' · ' + WEAPONS[ec.weapon].name;
   }
   var sk = document.getElementById('charSkills');
@@ -2186,7 +2143,10 @@ function startRound(){
   projectiles = [];
   phase = 'intro';
   if (typeof localSfx === 'function') localSfx('round:' + P.charId);
-  banner = { title:'ROUND ' + roundNum, sub:P.name + ' × ' + E.name, t:0, dur:1250 };
+  banner = { title:'ROUND ' + roundNum,
+             sub:P.name + ' × ' + E.name +
+               (roundNum === 1 ? ' · ' + MAP_NAMES[validMap(activeMap)] : ''),
+             t:0, dur:1250 }; /* v65: mapa sorteado se apresenta no round 1 */
   syncHUD(true);
 }
 function endRound(winner, reason){
@@ -2216,7 +2176,8 @@ function endMatch(){
   lobbyMusicStart(); /* v63: crossfade batalha → lobby no resultado */
   var won = P.wins >= WINS_NEEDED;
   document.getElementById('resultTitle').textContent = won ? '🌸 Vitória de ' + P.name + '!' : '💀 ' + E.name + ' venceu';
-  document.getElementById('resultText').textContent = P.wins + ' × ' + E.wins;
+  document.getElementById('resultText').textContent = P.wins + ' × ' + E.wins +
+    ' · ' + MAP_NAMES[validMap(activeMap)]; /* v65: mapa da partida no resultado */
   if (typeof localSfx === 'function') localSfx('result:' + P.charId + ':' + (won ? 'win' : 'lose'));
   document.getElementById('resultPanel').classList.remove('hidden');
   document.getElementById('setupPanel').classList.add('hidden');
@@ -10918,18 +10879,19 @@ function updateCamera(rawDt){
   if (rawDt > 0){ shunpoFx *= Math.exp(-rawDt/150); if (shunpoFx < 0.01) shunpoFx = 0; }
   var tp = _camTp, tl = _camTl, targetFov = 55;
   if (phase === 'attract'){
-    /* v64: câmera do altar — só o herói, de frente em 3/4, com um
-       balanço lento de vitrine. Sem arena nem rival pra enquadrar,
-       ela chega mais perto e o idle mala vira o centro da tela. */
+    /* v64/v65: câmera do altar — só o herói, de frente em 3/4, com
+       um balanço lento de vitrine. A v65 aproxima de verdade: a
+       janela cresceu (sem a fileira de mapas) e o herói tem que
+       ocupar a vitrine, já que ela gasta processamento. Palco
+       estreito afasta só o bastante pra arma não cortar; palco
+       largo aproxima sem cortar cabeça nem pés no altar. */
     var a = Math.sin(performance.now() * 0.00016) * 0.2;
     var attractAspect = camera.aspect || 1.7;
-    /* formato da tela manda na distância: palco estreito afasta e
-       abre o FOV; palco largo aproxima sem cortar a arma */
     var attractWide = Math.max(0, Math.min(1, (attractAspect - 1.6) / 0.8));
-    var attractDist = 3.55 + Math.max(0, 1.35 - attractAspect) * 2.0 - attractWide * 0.3;
-    tp.set(Math.sin(a)*attractDist, 1.78 + Math.max(0, 1.2 - attractAspect) * 0.4, Math.cos(a)*attractDist);
-    tl.set(0, 1.06, 0);
-    targetFov = 47 + Math.max(0, 1.2 - attractAspect) * 12 - attractWide * 3;
+    var attractDist = 3.38 + Math.max(0, 1.2 - attractAspect) * 1.1 - attractWide * 0.08;
+    tp.set(Math.sin(a)*attractDist, 1.78 + Math.max(0, 1.2 - attractAspect) * 0.32, Math.cos(a)*attractDist);
+    tl.set(0, 1.14, 0);
+    targetFov = 47 + Math.max(0, 1.2 - attractAspect) * 8;
     var ka = rawDt > 0 ? 1 - Math.exp(-2.2 * rawDt/1000) : 0;
     camPos.lerp(tp, ka);
     camLook.lerp(tl, ka);
@@ -14052,16 +14014,6 @@ document.getElementById('weaponCards').addEventListener('click', function(ev){
   }
   ensureAudio(); localSfx('select:' + selChar);
 });
-document.getElementById('mapCards').addEventListener('click', function(ev){
-  var card = ev.target.closest('.map-card'); if (!card) return;
-  var key = validMap(card.getAttribute('data-map'));
-  if (window.Net && Net.active){ Net.pickMap(key); return; }
-  selMap = key;
-  setActiveMap(key); /* v64: o mapa não entra na vitrine; vale pra luta */
-  syncMapCards();
-  updateMatchupUI(); /* selo do altar mostra o mapa escolhido */
-  ensureAudio(); localSfx('map:' + key);
-});
 document.getElementById('diffSeg').addEventListener('click', function(ev){
   var b = ev.target.closest('button'); if (!b) return;
   selDiff = b.getAttribute('data-diff');
@@ -14088,7 +14040,7 @@ function beginMatch(){
   document.getElementById('setupPanel').classList.add('hidden');
   document.getElementById('resultPanel').classList.add('hidden');
   document.getElementById('touchControls').classList.add('on');
-  setActiveMap(selMap); /* v57: solo luta no mapa do lobby */
+  drawRandomMap(); /* v65: solo sorteia o mapa a cada partida (LUTAR e revanche) */
   startMatch();
   showIconHint();
   if (typeof kickFrameLoop === 'function') kickFrameLoop();
@@ -15204,7 +15156,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v64 · 16/12/2026'; /* v64: lobby leve — herói no altar temático, cards splash art, sem arena/rival na vitrine */
+  var BUILD_ID = 'v65 · 16/12/2026'; /* v65: janela do altar maior, mapa sorteado entre os quatro (sem escolha no lobby) */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -15417,24 +15369,6 @@ window.Net = (function(){
     }
     refreshCards();
     refreshNetHud();
-    refreshMapNote();
-  }
-  /* v57: no online quem escolhe o mapa é o anfitrião; o convidado
-     vê a escolha espelhada nos cartões e a nota explica a regra */
-  function refreshMapNote(){
-    var note = el('mapNote');
-    if (note){
-      var txt = !Net.active ? ''
-        : Net.role === 'guest'
-          ? 'Mapa: ' + MAP_NAMES[validMap(selMap)] + ' — quem escolhe é o anfitrião'
-          : 'Mapa: ' + MAP_NAMES[validMap(selMap)] + ' — tua escolha vale pros dois';
-      note.textContent = txt;
-      note.classList.toggle('show', !!txt);
-    }
-    document.querySelectorAll('.map-card').forEach(function(c){
-      c.classList.toggle('host-locked', Net.active && Net.role === 'guest');
-      c.classList.toggle('sel', c.getAttribute('data-map') === selMap);
-    });
   }
   function refreshCards(){
     document.querySelectorAll('.weapon-card').forEach(function(c){
@@ -16597,7 +16531,7 @@ window.Net = (function(){
         syncLobbyPreview();
         refreshLobbyUI();
         break;
-      case 'map': /* v57: anfitrião trocou o mapa no lobby */
+      case 'map': /* compat: anfitrião anuncia o mapa; convidado espelha */
         if (Net.role === 'guest' && !Net.inMatch){
           selMap = validMap(m.map);
           setActiveMap(selMap);
@@ -16725,23 +16659,6 @@ window.Net = (function(){
     }
   }
 
-  /* v57: escolha de mapa no online — anfitrião manda, convidado espelha */
-  Net.pickMap = function(key){
-    ensureAudio();
-    if (Net.inMatch) return;
-    if (Net.role === 'guest'){
-      Net.statusFlash('Quem escolhe o mapa é o anfitrião — agora está em ' +
-        MAP_NAMES[validMap(selMap)] + '.');
-      localSfx('denied:' + selChar);
-      return;
-    }
-    selMap = validMap(key);
-    setActiveMap(selMap);
-    if (Net.connected) send({ t:'map', map:selMap });
-    refreshLobbyUI();
-    localSfx('map:' + selMap);
-  };
-
   /* ---------- pronto / início sincronizado ---------- */
   Net.toggleReady = function(){
     ensureAudio();
@@ -16778,6 +16695,10 @@ window.Net = (function(){
     var base = Net.baseMatchId || ('m_' + randId(16));
     Net.pendingMatchSeq = seq;
     Net.pendingMatchId = seq <= 1 ? base : base + '_r' + seq;
+    /* v65: o anfitrião sorteia o mapa desta partida (revanche
+       sorteia de novo) e o convidado espelha pelo campo 'map'
+       que já existia no 'start' — mesmo mapa pros dois */
+    drawRandomMap();
     send({ t:'start', delay:delay, map:validMap(selMap),
            matchId:Net.pendingMatchId, seq:seq });
     scheduleBegin(delay);
@@ -16832,7 +16753,7 @@ window.Net = (function(){
     el('setupPanel').classList.add('hidden');
     el('resultPanel').classList.add('hidden');
     el('touchControls').classList.add('on');
-    setActiveMap(selMap); /* v57: mesmo mapa nos dois (anfitrião definiu) */
+    setActiveMap(selMap); /* v65: mesmo mapa nos dois (anfitrião sorteou) */
     startMatch(); /* selChar = eu, enemyChar = rival (nos dois aparelhos) */
     if (typeof showIconHint === 'function') showIconHint();
     if (Net.role === 'guest'){
@@ -16939,7 +16860,6 @@ window.Net = (function(){
     setOnlineMenu(false);
     setActiveMap(selMap);
     refreshCards();
-    refreshMapNote();
     if (msg){
       show('onlinePanel', true);
       setStatus(msg);
