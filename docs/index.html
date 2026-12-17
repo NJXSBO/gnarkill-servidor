@@ -337,6 +337,35 @@
       #btnStart{ flex:1 1 auto; font-size:1.4rem; letter-spacing:.16em; min-height:58px; border-radius:20px;
         box-shadow:0 6px 0 #7e2a1c, 0 16px 32px rgba(168,58,40,.45), inset 0 2px 0 rgba(255,255,255,.8); }
       #btnStart:active{ box-shadow:0 2px 0 #7e2a1c, 0 8px 18px rgba(168,58,40,.4); }
+      /* v69: Caçada ao Yokai ao lado do LUTAR — ferro com fogo e gelo nas bordas */
+      #btnStart{ flex:1.1 1 0; white-space:nowrap; min-width:0; }
+      .lobby-actions .diff-wrap{ min-width:0; }
+      #btnHunt{ flex:1 1 0; min-width:0; min-height:58px; border-radius:20px; padding:6px 10px;
+        background:linear-gradient(100deg,#8f2a16 0%,#2b2f3a 52%,#173a5e 100%);
+        box-shadow:0 6px 0 #14161c, 0 16px 32px rgba(23,58,94,.45), inset 0 2px 0 rgba(255,255,255,.55);
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; line-height:1.12; }
+      #btnHunt b{ font-size:1.12rem; letter-spacing:.1em; white-space:nowrap; }
+      #btnHunt span{ font-size:.66rem; font-weight:800; letter-spacing:.14em; opacity:.88; text-transform:uppercase; }
+      #btnHunt:active{ box-shadow:0 2px 0 #14161c, 0 8px 18px rgba(23,58,94,.4); }
+      /* v71: Caçada só no Pesadelo — sem seletor de dificuldade no lobby */
+      /* v69: selos da caçada (sem barra de vida) */
+      #huntHud{ position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:8;
+        pointer-events:none; text-align:center; }
+      #huntHud.hidden{ display:none; }
+      .hunt-seals{ display:flex; gap:10px; justify-content:center; }
+      .hunt-seals .seal{ font-size:1.5rem; line-height:1; color:#f2b83b;
+        text-shadow:0 0 10px rgba(242,184,59,.85), 0 2px 3px rgba(0,0,0,.55);
+        transition:transform .35s ease, color .35s ease, opacity .35s ease; }
+      .hunt-seals .seal.cracked{ color:#ff7a2e; transform:rotate(24deg) scale(.92);
+        text-shadow:0 0 10px rgba(255,90,18,.9), 0 2px 3px rgba(0,0,0,.55); }
+      .hunt-seals .seal.broken{ color:#4a4238; transform:rotate(48deg) scale(.72); opacity:.55;
+        text-shadow:0 1px 2px rgba(0,0,0,.5); }
+      #huntPhaseLbl{ margin-top:2px; font-size:.72rem; font-weight:800; letter-spacing:.12em;
+        color:#fff; text-transform:uppercase; text-shadow:0 1px 4px rgba(0,0,0,.75); }
+      #huntFolego{ font-size:.66rem; font-weight:800; letter-spacing:.1em; color:#ffd166;
+        text-shadow:0 1px 4px rgba(0,0,0,.75); }
+      #huntFolego.used{ color:rgba(255,255,255,.45); text-decoration:line-through; }
+      .hunt-note{ font-size:.78rem; opacity:.85; }
       .row{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; }
       .online-row{ display:flex; gap:8px; margin-top:8px; }
       .online-row .cta{ flex:1 1 0; margin:0; min-height:44px; padding:8px 10px; font-size:.92rem;
@@ -397,7 +426,11 @@
         #charSkills{ font-size:.66rem; margin-top:7px; }
         .diff-lbl{ display:none; }
         .seg button{ padding:6px 8px; font-size:.74rem; min-height:36px; }
-        #btnStart{ font-size:1.22rem; min-height:54px; }
+        .seg button{ padding:6px 5px; font-size:.68rem; }
+        #btnStart{ font-size:.9rem; min-height:54px; letter-spacing:.02em; padding:10px 2px; }
+        #btnHunt{ min-height:54px; padding:5px 4px; }
+        #btnHunt b{ font-size:.86rem; letter-spacing:.03em; }
+        #btnHunt span{ font-size:.56rem; }
         .online-row .cta{ font-size:.76rem; min-height:44px; padding:6px 4px; gap:4px; }
         .online-row .cta svg{ width:15px; height:15px; }
         #heroName b{ font-size:.98rem; }
@@ -1751,6 +1784,11 @@
         <div id="impactFx"></div>
         <div id="heroName"><b id="heroNameTxt">Gnarkill</b><span id="heroWeaponTxt">Foice</span></div>
         <div id="vsLbl">VS Rei Esqueleto</div>
+        <div id="huntHud" class="hidden" aria-live="polite">
+          <div class="hunt-seals"><span class="seal" id="seal1">◆</span><span class="seal" id="seal2">◆</span><span class="seal" id="seal3">◆</span></div>
+          <div id="huntPhaseLbl">Fase I · O Orgulho</div>
+          <div id="huntFolego">✦ Fôlego do Altar</div>
+        </div>
         <div id="iconHint" aria-live="polite"></div>
         <div id="centerEl"><div id="centerTitle"></div><div id="centerSub"></div></div>
         <div id="bannerEl"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
@@ -1861,6 +1899,7 @@
             </div>
           </div>
           <button class="cta" id="btnStart" type="button">▶ LUTAR</button>
+          <button class="cta" id="btnHunt" type="button" aria-label="Caçada ao Yokai — protótipo solo contra o chefe, nível Pesadelo"><b>⚔ CAÇADA</b><span id="btnHuntSub">ao Yokai · solo · Pesadelo</span></button>
         </div>
         <div class="online-row" id="onlineRow">
           <button class="cta" id="btnQuickMatch" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/></svg>Partida rápida</button>
@@ -2229,6 +2268,7 @@ function resetFighter(f, x, z){
   if (!f.isPlayer) f.ai = { thinkT:0, plan:'approach', guardUntil:0, atkCd:800, dirtCd:3500, parryArm:false, strafeDir:1, strafeT:0, smx:0, smz:0, strafeAmt:1, dashCd:1200, specialCd:1800, holdCrouchT:0, evadeT:0, evadeX:0, evadeZ:0, blindT:0, blindGuard:false };
 }
 function startMatch(){
+  huntMode = false; hunt = null; huntHazards.length = 0; /* v69: duelo/online nunca herdam a caçada */
   if (enemyChar === selChar) enemyChar = pickEnemyChar();
   var oldP = P, oldE = E;
   P = makeFighter(true, selChar, -2.4, 0.4);
@@ -2317,6 +2357,7 @@ function startRound(){
   syncHUD(true);
 }
 function endRound(winner, reason){
+  if (huntMode) return; /* v69: caçada não tem rounds */
   phase = 'roundEnd'; phaseT = 0;
   battleMusicDuck(); /* v63: entre rounds a trilha continua, só respira */
   if (winner){
@@ -5494,19 +5535,7 @@ function musicEl(tr){
     el.volume = 0;
     el.muted = !soundOn;
     el.setAttribute('playsinline', '');
-    if (/\.b64$/.test(tr.url)){
-      /* Pages: trilha ao lado do index em base64; busca sob demanda,
-         vira Blob e toca em streaming no <audio> (v66 anti-crash). */
-      fetch(tr.url).then(function(r){ return r.text(); }).then(function(t){
-        var bin = atob(t.replace(/\s/g, ''));
-        var bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        el.src = URL.createObjectURL(new Blob([bytes], {type:'audio/mpeg'}));
-        if (tr.wanted) startMusicTrack(tr);
-      }).catch(function(){});
-    } else {
-      el.src = tr.url;
-    }
+    el.src = tr.url;
     el.addEventListener('ended', function(){
       if (!tr.wanted) return;
       try { el.currentTime = tr.loopStart; } catch(e){}
@@ -6255,6 +6284,8 @@ function updateImpactFx(rawDt){
   }
 }
 function killFighter(f, how){
+  if (huntMode && f === P){ playerFall(how); return; } /* v69: queda com Fôlego do Altar */
+  if (huntMode && f === E) return; /* chefe só cai quebrando as camadas */
   f.combo = 0; f.bufferedAtk = null;
   f.state = 'dead'; f.deadT = 0; f.fallen = false;
   slowmoTarget = 0.18; slowmoT = 720; shake = 10; flashRed = 0.5;
@@ -6266,6 +6297,8 @@ function killFighter(f, how){
   endRound(foe(f), how);
 }
 function resolveHit(att, def){
+  if (huntMode && att.isBoss) return bossResolveHit(att, def); /* v69 */
+  if (huntMode && def.isBoss) return playerHitBoss(att, def);
   var w = att.weapon;
   var reachGap = dist() - MIN_SEP;
   /* Talento colhe de mais longe; a estocada da Momo é a mais longa do jogo */
@@ -6470,6 +6503,7 @@ function spawnChainProjectile(f){
     { dirX:f.atkDirX, dirZ:f.atkDirZ, spread:0.7, color2:'#b8f1e4' });
 }
 function resolveChainHit(p, def){
+  if (huntMode && def.isBoss){ applyBossHit('arm', p.owner, { chain:true }); return; } /* v69 */
   var att = p.owner;
   var zone = p.zone;
   if (def.airborne) zone = 'torso';
@@ -6567,6 +6601,7 @@ function resolveSpecialHit(p, def){
   if (def.crouch && zone === 'torso') zone = 'head';
   var hy = ZONE_H[zone];
   var pd = dirTo(att, def);
+  if (huntMode && def.isBoss){ applyBossHit(zone, att, { special:true }); return; } /* v69 */
   if (def.guardHeld && !def.dropped && def.state !== 'atk'){
     var isParry = (simTime - def.guardPressT) <= PARRY_WINDOW + (def._parryBonusMs || 0);
     if (!def.isPlayer && def.ai && def.ai.parryArm){ isParry = true; def.ai.parryArm = false; }
@@ -6770,8 +6805,1277 @@ function updateProjectiles(dt){
   }
 }
 
+
+/* ============================================================
+   v70 — CAÇADA AO YOKAI (protótipo solo contra a IA)
+   O yokai ocupa o lugar do rival (E) com corpo, IA e regras
+   próprios, reaproveitando câmera, controles, mapas, sons e
+   trilhas do duelo. Sem barra de vida: 7 camadas (nível
+   único Pesadelo desde a v71), golpe limpo no tronco quebra 1, na cabeça
+   quebra 2; três fases visíveis (Orgulho → Lâmina Partida →
+   Fúria) com selos rachando. Jogador cai com hit limpo; um
+   Fôlego do Altar levanta uma vez. Sem online coop, sem
+   pontos/Elo/XP — recompensa é só visual de protótipo.
+   Duelo e online intactos: huntMode só liga pelo botão da
+   caçada e desliga em qualquer partida normal (startMatch
+   limpa).
+   v70 (feedback do Umbra: "muito fácil"): durante a frase a
+   pele de yokai aguenta — golpe não interrompe nem quebra
+   camada, só enche postura; camada quebra na abertura
+   (respiro curto pós-frase, cambalear, cansaço, postura
+   quebrada). Frases mais longas/variadas, respiro curto, e
+   ele lê o jogador: repetição de aproximação/golpe, ficar
+   colado, ficar longe, defender demais e aparar em rotina
+   têm resposta própria. Telegrafia, glint de aparo de 235ms
+   e contrajogo preservados: todo golpe tem saída, guarda ou
+   aparo, e a preparação nunca cai abaixo de ~450ms.
+   ============================================================ */
+var huntMode = false;
+var hunt = null;
+var huntHazards = []; /* {kind:'fire'|'ice'|'wave', x,z,r,t,dur, mesh} */
+var selHuntDiff = 'pesadelo'; /* v71: nível único da Caçada, sem seletor no lobby */
+
+var YK_PHASES = {
+  1:{ name:'Fase I · O Orgulho', speed:2.56, breath:1650, open:920, windMult:1 },
+  2:{ name:'Fase II · A Lâmina Partida', speed:2.76, breath:1350, open:830, windMult:0.92 },
+  3:{ name:'Fase III · A Fúria', speed:2.96, breath:1050, open:760, windMult:0.86 }
+};
+/* v71: Pesadelo é o único nível da Caçada (7 camadas, parâmetros
+   apertados da v70); sem Normal e sem escolha no lobby. */
+var YK_DIFF = {
+  pesadelo:{ label:'Pesadelo', layers:7, postureMax:5, breathMult:0.76, openMult:0.8,
+             windMult:0.92, speedBonus:0.14, guardP:0.58, secondTempoP:0.65,
+             tired:1300, eclipseCd:17000, fagulhaMult:1.5 }
+};
+function huntDiff(){ return YK_DIFF[hunt && hunt.diff] || YK_DIFF.pesadelo; }
+/* Moveset do chefe: telegrafia longa, cor é informação
+   (vermelho = fogo/arco largo, azul = gelo/rápido), direção
+   trava 250ms antes do corte e todo golpe tem saída, guarda
+   ou aparo no glint de 235ms — igual ao duelo. */
+var YK_MOVES = {
+  carmesim:{ id:'carmesim', name:'Corte Carmesim', blade:'red', type:'V', zone:'head', height:'high',
+             windup:640, active:165, rec:600, reach:2.85, lunge:0.55, arc:0.18, push:2.7 },
+  glacial:{ id:'glacial', name:'Arco Glacial', blade:'blue', type:'H', zone:'arm', height:'mid',
+            windup:520, active:155, rec:500, reach:2.95, lunge:0.45, arc:0.05, push:2.4 },
+  cruzR:{ id:'cruzR', name:'Cruz das Duas Lâminas', blade:'red', type:'H', zone:'torso', height:'mid',
+          windup:540, active:150, rec:300, reach:2.9, lunge:0.5, arc:0.1, push:2.5 },
+  cruzB:{ id:'cruzB', name:'Cruz das Duas Lâminas', blade:'blue', type:'H', zone:'arm', height:'mid',
+          windup:480, active:150, rec:300, reach:2.9, lunge:0.5, arc:0.1, push:2.4 },
+  cruzR2:{ id:'cruzR2', name:'Cruz das Duas Lâminas', blade:'red', type:'V', zone:'torso', height:'mid',
+           windup:580, active:160, rec:700, reach:2.9, lunge:0.55, arc:0.15, push:2.8 },
+  varredura:{ id:'varredura', name:'Varredura Baixa', blade:'red', type:'H', zone:'leg', height:'low',
+              windup:720, active:175, rec:680, reach:3.0, lunge:0.35, arc:-0.05, push:2.6 },
+  giro:{ id:'giro', name:'Giro Anti-Cerco', blade:'both', type:'H', zone:'torso', height:'mid',
+         windup:800, active:280, rec:780, reach:3.2, lunge:0.1, arc:-1, push:3.4, spin:true },
+  ombro:{ id:'ombro', name:'Ombro do Yokai', blade:'both', type:'H', zone:'torso', height:'mid',
+          windup:540, active:150, rec:560, reach:2.35, lunge:0.65, arc:-0.35, push:4.1 },
+  quebra:{ id:'quebra', name:'Quebra-Guarda', blade:'both', type:'V', zone:'torso', height:'high',
+           windup:980, active:180, rec:760, reach:2.95, lunge:0.5, arc:0.28, push:3.6, guardBreak:true },
+  investida:{ id:'investida', name:'Investida do Yokai', blade:'both', type:'V', zone:'torso', height:'mid',
+              windup:760, active:230, rec:720, reach:2.75, lunge:0.2, arc:0.45, push:3.2, charge:true },
+  rastro:{ id:'rastro', name:'Rastro de Fogo', blade:'red', type:'H', zone:'leg', height:'low',
+           windup:820, active:185, rec:740, reach:2.85, lunge:0.3, arc:0.05, push:2.6, hazard:'fire' },
+  gelo:{ id:'gelo', name:'Chão Congelado', blade:'blue', type:'H', zone:'arm', height:'mid',
+         windup:660, active:160, rec:640, reach:2.95, lunge:0.35, arc:0.1, push:2.3, hazard:'ice' },
+  onda:{ id:'onda', name:'Onda de Fogo', blade:'red', type:'H', zone:'leg', height:'low',
+         windup:880, active:165, rec:700, reach:2.55, lunge:0.25, arc:0.1, push:2.6, wave:true },
+  pisada:{ id:'pisada', name:'Pisada Sísmica', blade:'none', type:'V', zone:'leg', height:'low',
+           windup:900, active:210, rec:840, reach:3.5, lunge:0.05, arc:-1, push:2.8 },
+  eclipse1:{ id:'eclipse1', name:'Dança do Eclipse', blade:'red', type:'H', zone:'torso', height:'mid',
+             windup:1250, active:175, rec:340, reach:3.3, lunge:0.6, arc:-0.1, push:3.0, spin:true },
+  eclipse2:{ id:'eclipse2', name:'Dança do Eclipse', blade:'red', type:'H', zone:'torso', height:'mid',
+             windup:580, active:175, rec:340, reach:3.3, lunge:0.6, arc:-0.1, push:3.0, spin:true },
+  eclipse3:{ id:'eclipse3', name:'Dança do Eclipse', blade:'red', type:'V', zone:'head', height:'high',
+             windup:700, active:175, rec:380, reach:3.15, lunge:0.55, arc:0.1, push:3.1 },
+  eclipse4:{ id:'eclipse4', name:'Dança do Eclipse', blade:'red', type:'V', zone:'torso', height:'mid',
+             windup:860, active:210, rec:1100, reach:3.35, lunge:0.7, arc:0.05, push:3.8, hazard:'fire', eclipseFinal:true }
+};
+
+function huntSyncHud(){ if (typeof syncHUD === 'function') syncHUD(true); }
+
+function startHunt(){
+  huntMode = true;
+  var diffKey = 'pesadelo'; /* v71: nível único */
+  var diff = YK_DIFF[diffKey];
+  var oldP = P, oldE = E;
+  P = makeFighter(true, selChar, -3.2, 0.6);
+  E = makeFighter(false, 'rei', 3.0, -0.6); /* base pesada: poses/som graves */
+  E.isBoss = true;
+  E.name = 'Yokai';
+  E.char = { name:'Yokai', weapon:'odachi', accent:'#ff5a2e',
+             speed:YK_PHASES[1].speed + diff.speedBonus,
+             shunpoCd:99999, dirt:0, ai:{} };
+  E.weapon = { name:'Duas Lâminas', reach:2.85, windupV:700, windupH:700,
+               active:165, recV:640, recH:640, cdV:0, cdH:0, heavy:false };
+  E.weaponKey = 'odachi';
+  E.ai = { thinkT:0, plan:'approach', guardUntil:0, atkCd:900, dirtCd:99999, parryArm:false,
+           strafeDir:1, strafeT:0, smx:0, smz:0, strafeAmt:1, dashCd:99999, specialCd:99999,
+           holdCrouchT:0, evadeT:0, evadeX:0, evadeZ:0, blindT:0, blindGuard:false };
+  hunt = {
+    diff:diffKey, layers:diff.layers, maxLayers:diff.layers,
+    phase:1, posture:0, folego:true,
+    elapsed:0, parries:0, layersBroken:0, falls:0,
+    over:false, ended:false, endWin:false, endT:0, reviveT:0,
+    transT:0, roarT:0, tiredT:0, kneelT:0, openT:0, recoilT:0,
+    breathT:1150, gapT:0, queue:[], phraseActive:false, phraseMoves:0,
+    afterPhrase:false, eclipsePhrase:false, revenge:false, phraseNatural:false,
+    move:null, moveFired:false, lockDir:null, faceA:Math.atan2(P.x - E.x, P.z - E.z),
+    guardT:0, guardCd:0, guardThinkT:0, counterAfterGuard:false,
+    behindT:0, strafeDir:1, strafeT:0,
+    giroCd:0, eclipseCd:0, investidaCd:0, fireCd:0, iceCd:0, ondaCd:0, quebraCd:0,
+    armRedT:0, armBlueT:0, disarmRedT:0, disarmBlueT:0,
+    armRedHits:0, armBlueHits:0, legArmorHits:0, legHits:0, limp:false,
+    kneelDone:{}, blindImmuneUntil:0, wasBlind:false,
+    layerCdT:0, burnT:0, roarDone:false, transMsgDone:false,
+    /* leitura do jogador (v70): hábitos viram resposta do chefe */
+    read:{ closeT:0, farT:0, guardT:0, guardBlocks:0, lastGuardBlockT:-9999,
+           approachSector:-1, approachRepeat:0, wasFar:true,
+           punishSector:-1, punishRepeat:0, punishType:'', punishTypeRepeat:0,
+           atkType:'', atkTypeRepeat:0, atkRecent:0, lastAtkT:-9999,
+           pAtkSeen:false, force:'', skinMsgDone:false, readMsgDone:false },
+    lastTemplate:'', secondTempoLast:false, wave2T:0, wave2Dir:null
+  };
+  huntHazards.length = 0;
+  roundNum = 1; timeLeft = ROUND_TIME; phaseT = 0;
+  slowmo = 1; slowmoTarget = 1; slowmoT = 0;
+  shake = 0; flashRed = 0; shunpoFx = 0;
+  if (typeof impactFx !== 'undefined'){ impactFx.t = 9999; impactFx.peak = 0; }
+  resetGrass();
+  if (typeof cineAmt !== 'undefined') cineAmt = 0;
+  var cd0 = dirTo(P, E); camFwd.x = cd0.x; camFwd.z = cd0.z; camSnap = true;
+  if (typeof removeDirtMesh === 'function') projectiles.forEach(removeDirtMesh);
+  projectiles = [];
+  updateMatchupUI();
+  document.getElementById('nameE').textContent = 'Yokai';
+  document.getElementById('weaponE').textContent = 'Espadas de Fogo e Gelo';
+  var vs = document.getElementById('vsLbl');
+  if (vs) vs.textContent = 'VS Yokai · Caçada · ' + diff.label;
+  if (typeof rebuildFighterMesh === 'function'){ rebuildFighterMesh(P, oldP); rebuildFighterMesh(E, oldE); }
+  battleMusicStart(); /* mesma trilha de batalha em streaming (v63/v66) */
+  phase = 'intro';
+  if (typeof localSfx === 'function') localSfx('round:' + P.charId);
+  banner = { title:'CAÇADA AO YOKAI',
+             sub:P.name + ' × Yokai · ' + diff.label + ' · ' + MAP_NAMES[validMap(activeMap)],
+             t:0, dur:1250 };
+  huntSyncHud();
+}
+
+function endHunt(win){
+  if (!hunt || hunt.ended) return;
+  hunt.ended = true;
+  phase = 'matchEnd';
+  lobbyMusicStart();
+  var mm = Math.floor(hunt.elapsed / 60000), ss = Math.floor(hunt.elapsed / 1000) % 60;
+  var tempo = mm + ':' + (ss < 10 ? '0' : '') + ss;
+  var fagulhas = Math.round((win
+    ? 100 + hunt.parries * 5 + (hunt.folego ? 25 : 0)
+    : hunt.layersBroken * 12) * huntDiff().fagulhaMult);
+  document.getElementById('resultTitle').textContent =
+    win ? '✦ O Yokai caiu!' : '💀 O Yokai venceu';
+  document.getElementById('resultText').textContent = win
+    ? 'Os três selos quebraram em ' + tempo + ' · ' + huntDiff().label +
+      ' · ' + MAP_NAMES[validMap(activeMap)]
+    : 'Você caiu na ' + YK_PHASES[hunt.phase].name + ' · ' + huntDiff().label +
+      ' · faltaram ' + hunt.layers + (hunt.layers === 1 ? ' camada' : ' camadas') +
+      ' · ' + tempo;
+  var rw = document.getElementById('resultReward');
+  if (rw){
+    rw.innerHTML = '✦ <b>Fagulhas do Yokai ×' + fagulhas + '</b> · aparos ' + hunt.parries +
+      (win && hunt.folego ? ' · sem usar o Fôlego do Altar' : '') +
+      '<br><span class="hunt-note">Protótipo solo: recompensa visual, sem pontos/Elo/XP do ranking.</span>';
+    rw.classList.remove('hidden');
+  }
+  document.getElementById('btnRematch').textContent = 'Caçar de novo';
+  document.getElementById('btnChange').textContent = 'Voltar ao lobby';
+  if (typeof localSfx === 'function') localSfx('result:' + P.charId + ':' + (win ? 'win' : 'lose'));
+  document.getElementById('resultPanel').classList.remove('hidden');
+  document.getElementById('setupPanel').classList.add('hidden');
+  joyReset();
+  document.getElementById('touchControls').classList.remove('on');
+  if (typeof exitImmersive === 'function') exitImmersive();
+  setTimeout(function(){
+    var rp = document.getElementById('resultPanel');
+    if (rp && rp.scrollIntoView) rp.scrollIntoView({ block:'center', behavior:'smooth' });
+  }, 90);
+}
+
+function bossBladeColor(blade){
+  return blade === 'blue' ? '#57b6ff' : (blade === 'both' ? '#ffb03a' : '#ff5a2e');
+}
+
+/* Abertura de verdade: respiro pós-frase, cambalear, cansaço ou
+   postura quebrada. Fora dela, durante a frase, a pele de yokai
+   aguenta o golpe (postura, sem interrupção nem camada). */
+function bossOpen(){
+  return hunt.tiredT > 0 || hunt.kneelT > 0 || hunt.openT > 0 ||
+    (E.state === 'stagger' && hunt.recoilT <= 0);
+}
+function bossInPhrase(){
+  return hunt.phraseActive &&
+    (E.state === 'atk' || hunt.queue.length > 0 || hunt.gapT > 0 || hunt.recoilT > 0);
+}
+/* setor de aproximação do jogador em volta do chefe (0 frente,
+   1/3 lados, 2 costas) — base da leitura de repetição */
+function bossSectorOfPlayer(){
+  var fx = Math.sin(hunt.faceA), fz = Math.cos(hunt.faceA);
+  var toP = dirTo(E, P);
+  var dot = fx * toP.x + fz * toP.z;
+  var side = fx * toP.z - fz * toP.x;
+  if (dot > 0.45) return 0;
+  if (dot < -0.45) return 2;
+  return side >= 0 ? 1 : 3;
+}
+
+function bossStartMove(id){
+  var mv = YK_MOVES[id];
+  if (!mv || E.state === 'dead') return;
+  hunt.move = mv; hunt.moveFired = false; hunt.lockDir = null;
+  /* fases/dificuldade apertam a preparação sem atropelar a leitura:
+     piso de 450ms mantém telegrafia e glint de 235ms honestos */
+  var wind = mv.windup * YK_PHASES[hunt.phase].windMult * huntDiff().windMult;
+  if (mv.blade === 'red' && hunt.armRedT > 0) wind *= 1.25;   /* braço ferido: preparação mais longa */
+  if (mv.blade === 'blue' && hunt.armBlueT > 0) wind *= 1.25;
+  wind = Math.max(450, wind);
+  /* no meio da frase a recuperação encurta (encadeamento); o golpe
+     final mantém o zanshin inteiro — é ele que abre a janela */
+  var rec = hunt.queue.length ? mv.rec * 0.55 : mv.rec;
+  E.weapon = { name:'Duas Lâminas', reach:mv.reach, windupV:wind, windupH:wind,
+               active:mv.active, recV:rec, recH:rec, cdV:0, cdH:0, heavy:false };
+  E.cdV = 0; E.cdH = 0; E.dropped = false;
+  startAttack(E, mv.type, false, mv.height === 'low');
+  /* A técnica é do chefe: zona/altura/timings próprios sobre a
+     máquina de combate do duelo (glint, arco, passo, zanshin) */
+  E.atkZone = mv.zone; E.atkHeight = mv.height; E.atkLow = mv.height === 'low';
+  E.atkKey = mv.height === 'high' ? '2V' : (mv.height === 'low' ? '0H' : (mv.type === 'V' ? '1V' : '1H'));
+  var base = CHAR_MOVES.rei[E.atkKey] || CHAR_MOVES.rei['1H'];
+  var copy = {};
+  for (var k in base) copy[k] = base[k];
+  copy.name = mv.name; copy.wind = 1; copy.act = 1; copy.rec = 1; copy.cd = 1;
+  copy.lunge = mv.lunge; copy.spin = mv.spin ? 1 : 0;
+  E.atkMove = copy;
+  if (E.blindT > 0){ /* cego: corta o ar na direção errada */
+    var off = (Math.random() * 1.5 - 0.75);
+    var ca = Math.cos(off), sa = Math.sin(off);
+    var dx = E.atkDirX * ca - E.atkDirZ * sa, dz = E.atkDirX * sa + E.atkDirZ * ca;
+    E.atkDirX = dx; E.atkDirZ = dz;
+  }
+  hunt.lockDir = { x:E.atkDirX, z:E.atkDirZ };
+  if (mv.id === 'giro') hunt.giroCd = 6500;
+  if (mv.id === 'investida') hunt.investidaCd = 5200;
+  if (mv.hazard === 'fire') hunt.fireCd = 6500;
+  if (mv.hazard === 'ice') hunt.iceCd = 6500;
+  if (mv.wave) hunt.ondaCd = 7000;
+  if (mv.guardBreak) hunt.quebraCd = 6000;
+  if (mv.id === 'eclipse1'){ sfx('special:rei:windup'); hunt.roarT = Math.max(hunt.roarT, 500); }
+  else if (mv.id === 'pisada' || mv.id === 'giro' || mv.guardBreak) sfx('special:rei:windup');
+  else if (mv.hazard === 'fire' || mv.wave) sfx('special:gnarkill:windup');
+  else if (mv.hazard === 'ice') sfx('special:yuki:windup');
+  if (typeof showMoveLabel === 'function') showMoveLabel(E, copy);
+}
+
+/* Frases desenhadas por fase e contexto (v70): mais longas,
+   variadas e sem repetir o desenho anterior. O contexto vem da
+   leitura do jogador — colado, longe, defendendo, repetindo. */
+function bossQueuePhrase(force){
+  var d = dist(), ph = hunt.phase, rd = hunt.read;
+  var q = [], key = '';
+  hunt.eclipsePhrase = false;
+  var blueOk = ph < 3 && hunt.disarmBlueT <= 0;
+  var redOk = hunt.disarmRedT <= 0;
+  var ctx = force || rd.force || '';
+  rd.force = '';
+  function pick(list){
+    var opts = list.filter(function(t){ return t[0] !== hunt.lastTemplate; });
+    if (!opts.length) opts = list;
+    var t = opts[Math.floor(Math.random() * opts.length)];
+    key = t[0];
+    return t[1].slice();
+  }
+  if (ph === 3 && hunt.eclipseCd <= 0 && d < 5.8 && redOk && ctx !== 'longe'){
+    q = ['eclipse1', 'eclipse2', 'eclipse3', 'eclipse4'];
+    hunt.eclipseCd = huntDiff().eclipseCd; hunt.eclipsePhrase = true; key = 'eclipse';
+  } else if (ctx === 'colado' || (d < 2.2 && rd.closeT > 700)){
+    /* colado batendo / parado na frente: giro, varredura, pisada, ombro */
+    var anti = [];
+    if (hunt.giroCd <= 0) anti.push(['giro-varre', ['giro', redOk ? 'varredura' : 'ombro']]);
+    anti.push(['ombro-cruz', blueOk ? ['ombro', 'cruzB', 'cruzR2'] : ['ombro', 'carmesim']]);
+    if (ph >= 2) anti.push(['pisada-corte', ['pisada', redOk ? 'carmesim' : 'glacial']]);
+    if (redOk) anti.push(['varre-giro', hunt.giroCd <= 0 ? ['varredura', 'giro'] : ['varredura', 'carmesim']]);
+    q = pick(anti);
+  } else if (ctx === 'longe' || d > 4.5){
+    /* longe demais: investida e onda fecham o espaço */
+    var longe = [];
+    if (hunt.investidaCd <= 0)
+      longe.push(['investida-frase', ['investida',
+        blueOk && Math.random() < 0.5 ? 'glacial' : 'carmesim',
+        ph >= 2 ? 'varredura' : 'glacial']]);
+    if (ph >= 2 && hunt.ondaCd <= 0 && redOk)
+      longe.push(['onda-investida', hunt.investidaCd <= 0
+        ? ['onda', 'investida', 'carmesim'] : ['onda', 'carmesim', 'varredura']]);
+    if (ph >= 2 && hunt.fireCd <= 0 && redOk)
+      longe.push(['rastro-onda', hunt.ondaCd <= 0 ? ['rastro', 'onda'] : ['rastro', 'carmesim']]);
+    if (!longe.length) longe.push(['vem', [blueOk ? 'glacial' : 'carmesim', 'carmesim']]);
+    q = pick(longe);
+  } else if (ctx === 'guarda' || rd.guardT > 1000 || P.guardHeld){
+    /* defendendo demais: quebra-guarda, cruz em dois tempos, pisada */
+    var antiG = [];
+    if (hunt.quebraCd <= 0) antiG.push(['quebra-frase',
+      ['quebra', blueOk ? 'glacial' : 'varredura']]);
+    antiG.push(['cruz-guarda', blueOk ? ['cruzR', 'cruzB', 'cruzR2'] : ['cruzR', 'cruzR2', 'varredura']]);
+    if (ph >= 2) antiG.push(['pisada-guarda', ['pisada', 'carmesim']]);
+    if (redOk) antiG.push(['varre-quebra', hunt.quebraCd <= 0
+      ? ['varredura', 'quebra'] : ['varredura', 'carmesim', 'glacial']]);
+    q = pick(antiG);
+  } else if (ph === 1){
+    var p1 = [
+      ['orgulho-a', ['carmesim', 'glacial', 'varredura']],
+      ['orgulho-b', ['glacial', 'carmesim']],
+      ['orgulho-c', blueOk ? ['cruzR', 'cruzB', 'cruzR2'] : ['carmesim', 'varredura']],
+      ['orgulho-d', ['varredura', 'carmesim', 'glacial']],
+      ['orgulho-e', ['glacial', 'glacial', 'carmesim']]
+    ];
+    if (hunt.iceCd <= 0 && blueOk) p1.push(['orgulho-gelo', ['gelo', 'glacial', 'carmesim']]);
+    if (d > 3.4 && hunt.investidaCd <= 0) p1.push(['orgulho-inv', ['investida', 'glacial']]);
+    q = pick(p1);
+    if (Math.random() < 0.5) q.push(redOk ? 'varredura' : 'glacial'); /* Pesadelo: golpe extra na frase */
+  } else if (ph === 2){
+    /* Lâmina Partida: fogo e gelo combinados na mesma frase */
+    var p2 = [
+      ['partida-a', ['carmesim', 'glacial', 'varredura', 'cruzR2']],
+      ['partida-b', blueOk ? ['cruzR', 'cruzB', 'varredura'] : ['carmesim', 'varredura', 'carmesim']],
+      ['partida-c', ['pisada', 'carmesim', 'glacial']],
+      ['partida-d', ['glacial', 'varredura', 'carmesim']]
+    ];
+    if (hunt.fireCd <= 0 && hunt.iceCd <= 0 && redOk && blueOk)
+      p2.push(['fogo-gelo', Math.random() < 0.5
+        ? ['rastro', 'gelo', 'carmesim'] : ['gelo', 'rastro', 'glacial']]);
+    else if (hunt.fireCd <= 0 && redOk) p2.push(['partida-fogo', ['rastro', 'carmesim', 'glacial']]);
+    else if (hunt.iceCd <= 0 && blueOk) p2.push(['partida-gelo', ['gelo', 'cruzR', 'cruzB']]);
+    if (hunt.ondaCd <= 0 && redOk && d > 3.0) p2.push(['partida-onda', ['onda', 'investida', 'glacial']]);
+    if (hunt.quebraCd <= 0) p2.push(['partida-quebra', ['glacial', 'quebra', 'varredura']]);
+    q = pick(p2);
+    if (Math.random() < 0.55) q.push(redOk ? 'carmesim' : 'glacial'); /* Pesadelo */
+  } else {
+    var p3 = [
+      ['furia-a', ['carmesim', 'varredura', 'carmesim', 'pisada']],
+      ['furia-b', ['cruzR', 'cruzR2', 'giro']],
+      ['furia-c', ['varredura', 'carmesim', 'quebra']],
+      ['furia-d', ['carmesim', 'carmesim', 'varredura', 'cruzR2']]
+    ];
+    if (hunt.fireCd <= 0 && redOk) p3.push(['furia-fogo', ['rastro', 'carmesim', 'varredura']]);
+    if (hunt.ondaCd <= 0 && redOk) p3.push(['furia-onda', ['onda', 'carmesim', 'pisada']]);
+    if (hunt.giroCd <= 0) p3.push(['furia-giro', ['giro', 'carmesim', 'varredura']]);
+    q = pick(p3);
+    if (Math.random() < 0.6) q.push(redOk ? 'varredura' : 'ombro'); /* Pesadelo */
+  }
+  /* lâmina no chão não corta: troca pelo golpe da outra mão/ombro */
+  q = q.map(function(id){
+    var mv = YK_MOVES[id];
+    if (mv.blade === 'blue' && !blueOk) return redOk ? 'carmesim' : 'ombro';
+    if (mv.blade === 'red' && !redOk) return blueOk ? 'glacial' : 'ombro';
+    return id;
+  });
+  hunt.lastTemplate = key;
+  hunt.queue = q;
+  hunt.phraseActive = true;
+  hunt.phraseMoves = q.length;
+  hunt.gapT = 0;
+  hunt.openT = 0;
+}
+
+function bossRoar(dur, title, sub){
+  hunt.roarT = Math.max(hunt.roarT, dur || 900);
+  hunt.queue = []; hunt.phraseActive = false; hunt.openT = 0; hunt.recoilT = 0;
+  sfx('special:rei:windup'); sfx('earth');
+  shake = Math.max(shake, 4);
+  if (typeof spawnRing === 'function')
+    spawnRing(E.x, 0.05, E.z, '#ff8a3a', 2.6, 620, 0.5, 'ground');
+  if (title) banner = { title:title, sub:sub || '', t:0, dur:1300 };
+}
+
+function bossTransitionPhase(ph){
+  hunt.phase = ph;
+  hunt.transT = 1500; hunt.transMsgDone = false;
+  hunt.queue = []; hunt.phraseActive = false; hunt.afterPhrase = false;
+  hunt.openT = 0; hunt.recoilT = 0; hunt.breathT = 650;
+  hunt.posture = 0;
+  E.state = 'idle'; E.stateT = 0; E.combo = 0; E.bufferedAtk = null;
+  E.char.speed = (YK_PHASES[ph].speed + huntDiff().speedBonus) * (hunt.limp ? 0.7 : 1);
+  var pd = dirTo(E, P);
+  if (dist() < 3.4) knock(P, pd.x, pd.z, 2.4); /* empurra sem derrubar */
+  if (ph === 2){
+    banner = { title:'A ARMADURA CAIU!', sub:'Fase II · A Lâmina Partida — ele acelera', t:0, dur:1600 };
+    sparks(E.x, 0.5, E.z, '#b8b2a2', 30, 3.2, { size:0.2, life:700, color2:'#ffc94d' });
+    if (typeof dustPuff === 'function') dustPuff(E.x, 0.15, E.z, '#cfc4a8', 18, 2.0);
+  } else {
+    banner = { title:'A ESPADA AZUL QUEBROU!', sub:'Fase III · A Fúria — cabelo em chamas, mas ele cansa', t:0, dur:1700 };
+    sparks(E.x, 1.4, E.z, '#57b6ff', 34, 3.8, { size:0.2, life:720, color2:'#ffffff' });
+    sparks(E.x, 1.9, E.z, '#ff5a2e', 26, 2.6, { size:0.22, life:760, color2:'#ffc94d' });
+    hunt.eclipseCd = Math.max(hunt.eclipseCd, 5000);
+  }
+  impactFrame(0.9, 'gold');
+  sfx('guardBreak:rei:' + P.charId); sfx('gong'); sfx('earth');
+  bossRoar(1400);
+  huntSyncHud();
+}
+
+function bossCheckPhase(){
+  if (hunt.layers <= 0) return;
+  /* selo 1 quebra com 2 camadas perdidas; selo 2, restando 2 */
+  if (hunt.phase === 1 && hunt.layers <= 2) bossTransitionPhase(3);
+  else if (hunt.phase === 1 && hunt.layers <= hunt.maxLayers - 2) bossTransitionPhase(2);
+  else if (hunt.phase === 2 && hunt.layers <= 2) bossTransitionPhase(3);
+}
+
+function bossCheckPosture(){
+  if (hunt.posture < huntDiff().postureMax || hunt.over || E.state === 'dead') return;
+  hunt.posture = 0;
+  hunt.queue = []; hunt.phraseActive = false; hunt.afterPhrase = true;
+  hunt.phraseNatural = false; hunt.recoilT = 0; hunt.tiredT = 0;
+  E.state = 'stagger'; E.stateT = 0; E.staggerDur = 2600; E.combo = 0;
+  hunt.kneelT = 2600; hunt.openT = 2600;
+  banner = { title:'POSTURA QUEBRADA!', sub:'Ele cambaleia aberto — golpe limpo agora!', t:0, dur:1400 };
+  sfx('guardBreak:rei:' + P.charId); sfx('earth');
+  impactFrame(0.9, 'gold'); shake = Math.max(shake, 7);
+  sparks(E.x, 1.5, E.z, '#ffd166', 30, 3.4, { size:0.21, life:640 });
+  if (typeof spawnRing === 'function') spawnRing(E.x, 0.05, E.z, '#ffd166', 2.2, 560, 0.55, 'ground');
+  huntSyncHud();
+}
+
+function bossBreakLayers(n, zone){
+  hunt.layers -= n;
+  hunt.layersBroken += n;
+  hunt.layerCdT = 1150; /* cadeia do Gnarkill não apaga o chefe num fôlego */
+  hunt.queue = []; hunt.phraseActive = false; hunt.afterPhrase = true;
+  hunt.phraseNatural = false;
+  hunt.openT = 0; hunt.recoilT = 0; hunt.tiredT = 0; hunt.kneelT = 0;
+  hunt.revenge = true; /* ele volta bravo, respiro curto */
+  var pd = dirTo(P, E);
+  knock(E, pd.x, pd.z, 1.15);
+  E.hitFlash = 200;
+  impactFrame(1, 'gold'); shake = Math.max(shake, 9);
+  sfx('guardBreak:rei:' + P.charId); sfx('earth');
+  soulPuff(E.x, 1.35, E.z, 1.6);
+  sparks(E.x, 1.45, E.z, '#ffc94d', 36, 3.9, { size:0.22, life:700, color2:'#ff5a2e' });
+  if (typeof impactBurst === 'function') impactBurst(E.x, 1.45, E.z, '#ffb03a', 1.35, pd.x, pd.z);
+  if (hunt.layers <= 0){
+    hunt.layers = 0;
+    hunt.over = true; hunt.endWin = true; hunt.endT = 2150;
+    E.state = 'dead'; E.deadT = 0; E.combo = 0;
+    slowmoTarget = 0.18; slowmoT = 760; flashRed = 0.35;
+    banner = { title:'O YOKAI CAIU!', sub:'O golpe final quebrou o último selo', t:0, dur:2100 };
+    sfx('death:rei:' + P.charId); sfx('gong');
+    soulPuff(E.x, 1.2, E.z, 2.1);
+  } else {
+    E.state = 'stagger'; E.stateT = 0; E.staggerDur = 680; E.combo = 0;
+    banner = { title: zone === 'head' ? 'CABEÇA! DUAS CAMADAS!' : 'CAMADA QUEBRADA!',
+               sub:'Um selo rachou no corpo dele', t:0, dur:1250 };
+    bossCheckPhase();
+  }
+  huntSyncHud();
+}
+
+/* Golpe do jogador conectando no chefe (corpo a corpo, corrente
+   e especial passam por aqui). v70: durante a frase a pele de
+   yokai aguenta — sem interrupção nem camada, só postura (e o
+   chefe completa o corte: trocar golpe com ele sai caro).
+   Camada quebra na abertura; guarda enche postura e chama
+   contra-ataque; braço/perna têm efeito próprio na abertura. */
+function applyBossHit(zone, att, opts){
+  opts = opts || {};
+  if (!hunt || hunt.over || E.state === 'dead') return true;
+  var pd = dirTo(att, E);
+  var hy = (ZONE_H[zone] || 0.95) * 1.28;
+  var rd = hunt.read;
+  if (hunt.transT > 0 || (hunt.roarT > 0 && !bossInPhrase())){
+    sparks(E.x, hy, E.z, '#ffd166', 12, 2.2, { size:0.18, life:460 });
+    sfx('clash:rei:' + att.charId);
+    if (!hunt.transMsgDone){
+      hunt.transMsgDone = true;
+      banner = { title:'ELE RUGE!', sub:'A transição de fase não aceita golpe — respire e prepare', t:0, dur:1100 };
+    }
+    return true;
+  }
+  var open = bossOpen();
+  /* leitura da punição: mesmo setor e mesmo golpe de novo, ele
+     fecha a guarda mesmo no respiro — varie ângulo ou técnica */
+  var sector = bossSectorOfPlayer();
+  var atkKey = att.atkType + (att.atkLow ? 'low' : '');
+  var readPunish = !open && !bossInPhrase() && E.state !== 'atk' &&
+    ((sector === rd.punishSector && rd.punishRepeat >= 2) ||
+     (atkKey === rd.punishType && rd.punishTypeRepeat >= 2));
+  if ((E.guardHeld && E.state !== 'atk' && hunt.tiredT <= 0) || readPunish){
+    hunt.posture += (att.charId === 'rei' ? 2 : 1) + (opts.special ? 1 : 0);
+    hitstop();
+    sfx('clash:rei:' + att.charId);
+    sparks(E.x, hy, E.z, '#bfe8ff', 18, 2.7, { size:0.19, life:520 });
+    if (typeof impactBurst === 'function') impactBurst(E.x, hy, E.z, '#a8d8ff', 0.8, pd.x, pd.z);
+    knock(E, pd.x, pd.z, 0.55); knock(att, -pd.x, -pd.z, 0.5);
+    shake = Math.max(shake, 3.5);
+    if (readPunish && !rd.readMsgDone){
+      rd.readMsgDone = true;
+      banner = { title:'ELE LEU VOCÊ!', sub:'Mesma entrada de novo, ele fecha a guarda — varie o ângulo ou o golpe', t:0, dur:1300 };
+    }
+    if (dist() < 3.6) hunt.counterAfterGuard = true; /* guardou colado: responde */
+    bossCheckPosture();
+    huntSyncHud();
+    return true;
+  }
+  if (!open && bossInPhrase()){
+    /* pele de yokai: o golpe risca, enche postura e ele não para */
+    hunt.posture += (zone === 'head' ? 1.5 : 1) + (opts.special ? 1 : 0) +
+      (att.charId === 'rei' ? 0.5 : 0);
+    hitstop();
+    E.hitFlash = 90;
+    sfx('clash:rei:' + att.charId);
+    sparks(E.x, hy, E.z, '#ffd166', 16, 2.6, { size:0.19, life:500, color2:'#ff5a2e' });
+    if (typeof impactBurst === 'function') impactBurst(E.x, hy, E.z, '#ffb03a', 0.7, pd.x, pd.z);
+    knock(att, -pd.x, -pd.z, 0.65);
+    shake = Math.max(shake, 3);
+    if (!rd.skinMsgDone){
+      rd.skinMsgDone = true;
+      banner = { title:'PELE DE YOKAI!', sub:'Durante a frase ele não para — quebre a postura ou espere a abertura', t:0, dur:1500 };
+    }
+    bossCheckPosture(); /* postura quebrada interrompe até a frase */
+    huntSyncHud();
+    return true;
+  }
+  /* golpe limpo (abertura ou respiro sem leitura) */
+  hitstop();
+  E.hitFlash = 170;
+  sfx('wound:rei:' + att.charId + ':' + zone);
+  sparks(E.x, hy, E.z, '#c04a34', 16, 2.8, { size:0.2, life:560, color2:'#ffc94d' });
+  if (typeof impactBurst === 'function')
+    impactBurst(E.x, hy, E.z, att.char.accent, opts.special ? 1.25 : 0.9, pd.x, pd.z);
+  shake = Math.max(shake, 5.5);
+  if (zone === 'head' || zone === 'torso'){
+    if (hunt.layerCdT > 0){
+      hunt.posture += 2;
+      banner = { title:'POSTURA!', sub:'Ele ainda cambaleia do último selo — a guarda dele cede', t:0, dur:900 };
+      bossCheckPosture();
+    } else {
+      rd.punishRepeat = sector === rd.punishSector ? rd.punishRepeat + 1 : 1;
+      rd.punishSector = sector;
+      rd.punishTypeRepeat = atkKey === rd.punishType ? rd.punishTypeRepeat + 1 : 1;
+      rd.punishType = atkKey;
+      bossBreakLayers(zone === 'head' ? 2 : 1, zone);
+    }
+    return true;
+  }
+  if (zone === 'arm'){
+    /* lado do corpo atingido decide qual lâmina sofre */
+    var fx = Math.sin(hunt.faceA), fz = Math.cos(hunt.faceA);
+    var toP = dirTo(E, P);
+    var side = fx * toP.z - fz * toP.x;
+    var red = side >= 0;
+    if (opts.chain){ /* corrente da Yuki ancora o braço */
+      if (red) hunt.armRedT = Math.max(hunt.armRedT, 2600);
+      else hunt.armBlueT = Math.max(hunt.armBlueT, 2600);
+      banner = { title:'BRAÇO ANCORADO!', sub:'A corrente segura a lâmina ' + (red ? 'vermelha' : 'azul') + ' — entre agora!', t:0, dur:1100 };
+      hunt.posture += 1;
+    } else if (red){
+      hunt.armRedHits++;
+      if (hunt.armRedHits >= 2 && hunt.disarmRedT <= 0){
+        hunt.armRedHits = 0; hunt.disarmRedT = 6000;
+        banner = { title:'ESPADA VERMELHA NO CHÃO!', sub:'Ele luta só com a azul por alguns segundos', t:0, dur:1300 };
+        sfx('drop:rei');
+      } else {
+        hunt.armRedT = 8000;
+        banner = { title:'BRAÇO DO FOGO FERIDO!', sub:'Os cortes vermelhos preparam mais devagar', t:0, dur:1100 };
+      }
+      hunt.posture += 1;
+    } else {
+      hunt.armBlueHits++;
+      if (hunt.armBlueHits >= 2 && hunt.disarmBlueT <= 0 && hunt.phase < 3){
+        hunt.armBlueHits = 0; hunt.disarmBlueT = 6000;
+        banner = { title:'ESPADA AZUL NO CHÃO!', sub:'Ele luta só com a vermelha por alguns segundos', t:0, dur:1300 };
+        sfx('drop:rei');
+      } else {
+        hunt.armBlueT = 8000;
+        banner = { title:'BRAÇO DO GELO FERIDO!', sub:'Os cortes azuis preparam mais devagar', t:0, dur:1100 };
+      }
+      hunt.posture += 1;
+    }
+    knock(E, pd.x, pd.z, 0.7);
+    bossCheckPosture();
+    huntSyncHud();
+    return true;
+  }
+  /* perna */
+  if (hunt.phase === 1){
+    hunt.legArmorHits++;
+    sparks(E.x, 0.45, E.z, '#b8b2a2', 20, 2.6, { size:0.19, life:560, color2:'#ffc94d' });
+    sfx('rock:' + att.charId);
+    if (hunt.legArmorHits >= 2){
+      banner = { title:'PLACAS ARRANCADAS!', sub:'A armadura das pernas não aguenta mais', t:0, dur:1200 };
+      bossTransitionPhase(2);
+    } else {
+      banner = { title:'PLACA RACHOU!', sub:'Mais um golpe nas pernas e a armadura cai', t:0, dur:1100 };
+    }
+    knock(E, pd.x, pd.z, 0.6);
+    huntSyncHud();
+    return true;
+  }
+  hunt.legHits++;
+  if (hunt.legHits === 1){
+    hunt.limp = true;
+    E.char.speed = (YK_PHASES[hunt.phase].speed + huntDiff().speedBonus) * 0.7;
+    banner = { title:'ELE MANCA!', sub:'Sem armadura, a perna sente — ele anda mais devagar', t:0, dur:1200 };
+  } else if (!hunt.kneelDone[hunt.phase]){
+    hunt.kneelDone[hunt.phase] = true;
+    hunt.legHits = 0;
+    hunt.queue = []; hunt.phraseActive = false; hunt.afterPhrase = true;
+    hunt.phraseNatural = false;
+    E.state = 'stagger'; E.stateT = 0; E.staggerDur = 2600;
+    hunt.kneelT = 2600; hunt.openT = 2600;
+    banner = { title:'DE JOELHO!', sub:'Janela limpa — tronco ou cabeça agora!', t:0, dur:1400 };
+    sfx('earth'); shake = Math.max(shake, 6);
+  } else {
+    hunt.legHits = 0;
+    hunt.posture += 1;
+    banner = { title:'PERNA FERIDA!', sub:'Ele já acostumou — a postura dele cede', t:0, dur:1000 };
+    bossCheckPosture();
+  }
+  knock(E, pd.x, pd.z, 0.7);
+  huntSyncHud();
+  return true;
+}
+
+function playerHitBoss(att, def){
+  var w = att.weapon;
+  var effReach = w.reach + (att.atkSpecial ? (specialOf(att).reachBonus || 0.45) : 0) +
+    ((att.charId === 'momo' && att.atkType === 'V') ? 0.35 : 0) + 0.38; /* corpo maior */
+  if (dist() - MIN_SEP > effReach) return false;
+  var rock = segmentRockHit(att.x, att.z, def.x, def.z, -0.1);
+  if (rock){
+    if (!att.atkWhiffFx){
+      att.atkWhiffFx = true;
+      rockImpactFx(rock.x, ZONE_H[strikeZone(att, att.atkType)] || 0.95,
+                   rock.z, att.char.accent, '#e8dcc8', att.charId);
+    }
+    return false;
+  }
+  return applyBossHit(strikeZone(att, att.atkType), att, { special:att.atkSpecial });
+}
+
+function playerFall(reason){
+  if (P.state === 'dead' || hunt.over) return;
+  hunt.falls++;
+  P.combo = 0; P.bufferedAtk = null;
+  P.state = 'dead'; P.deadT = 0; P.fallen = false;
+  slowmoTarget = 0.18; slowmoT = 720; shake = 10; flashRed = 0.5;
+  impactFrame(1, 'red');
+  sfx('death:' + P.charId + ':rei');
+  soulPuff(P.x, 0.95, P.z, 1.55);
+  sparks(P.x, 1.0, P.z, '#c04a34', 30, 3.4, { size:0.22, life:650 });
+  hunt.queue = []; hunt.phraseActive = false; hunt.openT = 0; hunt.recoilT = 0;
+  if (hunt.folego){
+    hunt.folego = false;
+    hunt.reviveT = 3000;
+    hunt.breathT = 2700;
+    banner = { title:'VOCÊ CAIU!', sub:reason + ' — o Fôlego do Altar ainda respira…', t:0, dur:1900 };
+    bossRoar(1200);
+  } else {
+    hunt.over = true; hunt.endWin = false; hunt.endT = 1750;
+    banner = { title:'VOCÊ CAIU!', sub:reason, t:0, dur:1750 };
+  }
+  huntSyncHud();
+}
+
+/* Golpe do chefe conectando no jogador: arco de verdade (sair
+   da linha funciona), altura manda, guarda segura empurrando,
+   aparo no glint abre o chefe e enche postura. */
+function bossResolveHit(att, def){
+  var mv = hunt.move;
+  if (!mv || hunt.over) return false;
+  if (dist() - MIN_SEP > mv.reach) return false;
+  var pd = dirTo(att, def);
+  if (pd.x * att.atkDirX + pd.z * att.atkDirZ < mv.arc) return false; /* saiu do arco */
+  var rock = segmentRockHit(att.x, att.z, def.x, def.z, -0.1);
+  if (rock){
+    if (!att.atkWhiffFx){
+      att.atkWhiffFx = true;
+      rockImpactFx(rock.x, 1.1, rock.z, bossBladeColor(mv.blade), '#e8dcc8', 'rei');
+    }
+    return false;
+  }
+  if (def.dashT > 0){
+    if (!att.atkWhiffFx){
+      att.atkWhiffFx = true;
+      sparks(def.x, 0.95, def.z, def.char.accent, 7, 1.4);
+    }
+    return false;
+  }
+  if (def._graceUntil && simTime <= def._graceUntil) return false;
+  var zone = mv.zone;
+  if (def.crouch && mv.height === 'high'){
+    if (!att.atkWhiffFx){ att.atkWhiffFx = true; sparks(def.x, 1.62, def.z, '#c9b8ff', 5, 1.1); }
+    return false;
+  }
+  if (def.airborne && zone === 'leg') return false; /* pular escapa do baixo */
+  if (def.airborne) zone = 'torso';
+  if (def.crouch && zone === 'torso') zone = 'head';
+  var hy = ZONE_H[zone] || 0.95;
+  var col = bossBladeColor(mv.blade);
+
+  if (mv.id === 'pisada'){
+    /* onda no chão: guarda não salva, pulo/shunpo salvam */
+    def.state = 'stagger'; def.stateT = 0;
+    def.staggerDur = def.guardHeld ? 800 : 1150;
+    def.combo = 0; def.bufferedAtk = null;
+    knock(def, pd.x, pd.z, 2.7);
+    sfx('earth'); shake = Math.max(shake, 8);
+    impactFrame(0.85, 'red');
+    if (typeof dustPuff === 'function') dustPuff(def.x, 0.15, def.z, '#e8dcc8', 16, 2.0);
+    banner = { title:'PISADA SÍSMICA!', sub:'A onda te derrubou — pule no tempo do anel', t:0, dur:1200 };
+    return true;
+  }
+
+  if (def.guardHeld && !def.dropped && def.state !== 'atk'){
+    var sincePress = simTime - def.guardPressT;
+    if (sincePress <= PARRY_WINDOW + (def._parryBonusMs || 0)){
+      def._ojiUntil = simTime + 1150;
+      hunt.parries++;
+      hitstop(); att.combo = 0; att.bufferedAtk = null;
+      sfx('parry:' + def.charId + ':rei');
+      sparks(def.x, hy, def.z, '#ffe9a8', 26, 3.6, { size:0.21, life:580, color2:col });
+      if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffd166', 1.05, -pd.x, -pd.z);
+      shake = Math.max(shake, 5);
+      knock(def, pd.x, pd.z, 1.1); knock(att, -pd.x, -pd.z, 1.3);
+      impactFrame(0.9, 'gold');
+      /* segundo tempo (v70): aparar em rotina, ele gira a outra
+         lâmina em vez de cambalear — anunciado, com telegrafia
+         inteira e nunca duas vezes seguidas. Postura continua
+         cedendo; se ela quebra, o joelho manda. */
+      var secondTempo = hunt.parries >= 2 && !hunt.secondTempoLast &&
+        !mv.eclipseFinal && hunt.posture + 1 < huntDiff().postureMax &&
+        Math.random() < huntDiff().secondTempoP;
+      if (secondTempo){
+        hunt.secondTempoLast = true;
+        hunt.posture += 1;
+        var blueOk2 = hunt.phase < 3 && hunt.disarmBlueT <= 0;
+        var redOk2 = hunt.disarmRedT <= 0;
+        var follow = ['varredura', 'carmesim'];
+        if (blueOk2) follow.push('glacial');
+        if (hunt.quebraCd <= 0) follow.push('quebra');
+        follow = follow.filter(function(id){
+          return id !== mv.id && (YK_MOVES[id].blade !== 'red' || redOk2);
+        });
+        hunt.queue = [follow[Math.floor(Math.random() * follow.length)]];
+        hunt.phraseActive = true; hunt.phraseMoves = 1; hunt.afterPhrase = false;
+        hunt.gapT = 200;
+        hunt.recoilT = 300;
+        att.state = 'stagger'; att.stateT = 0; att.staggerDur = 300;
+        sfx('special:rei:windup');
+        banner = { title:'SEGUNDO TEMPO!', sub:'Ele girou a outra lâmina — apare de novo ou saia!', t:0, dur:1100 };
+      } else {
+        hunt.secondTempoLast = false;
+        hunt.posture += mv.eclipseFinal ? 3 : 2;
+        hunt.queue = []; hunt.phraseActive = false; hunt.afterPhrase = true;
+        hunt.phraseNatural = false; hunt.recoilT = 0; hunt.tiredT = 0;
+        att.state = 'stagger'; att.stateT = 0; att.staggerDur = 980;
+        hunt.openT = Math.max(hunt.openT, 980);
+        banner = { title:'APARO!', sub:'A lâmina ' + (mv.blade === 'blue' ? 'azul' : 'vermelha') +
+                   ' parou — contra-ataque!', t:0, dur:950 };
+        bossCheckPosture();
+      }
+      huntSyncHud();
+      return true;
+    }
+    hitstop();
+    sfx('clash:' + def.charId + ':rei');
+    sparks(def.x, hy, def.z, col, 20, 3.0, { size:0.2, life:540, color2:'#ffffff' });
+    if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, col, 0.9, pd.x, pd.z);
+    shake = Math.max(shake, 5.5);
+    /* leitura da guarda: bloquear em sequência troca o próximo
+       golpe da frase por quebra-guarda/varredura/pisada */
+    var rdG = hunt.read;
+    rdG.guardBlocks = simTime - rdG.lastGuardBlockT < 3500 ? rdG.guardBlocks + 1 : 1;
+    rdG.lastGuardBlockT = simTime;
+    if (mv.eclipseFinal || mv.guardBreak){
+      def.state = 'stagger'; def.stateT = 0; def.staggerDur = 920;
+      def.combo = 0; def.bufferedAtk = null;
+      knock(def, pd.x, pd.z, 4.3);
+      impactFrame(0.9, 'white');
+      banner = { title:'GUARDA QUEBRADA!', sub:mv.eclipseFinal
+        ? 'O corte final do Eclipse esmagou a defesa'
+        : 'As duas lâminas esmagaram a defesa — agache, saia ou apare', t:0, dur:1100 };
+    } else {
+      knock(def, pd.x, pd.z, mv.push || 2.6);
+      knock(att, -pd.x, -pd.z, 0.45);
+      if (rdG.guardBlocks >= 2 && hunt.queue.length &&
+          hunt.queue[0] !== 'quebra' && hunt.queue[0] !== 'pisada'){
+        hunt.queue[0] = hunt.quebraCd <= 0 && Math.random() < 0.6 ? 'quebra'
+          : (hunt.phase >= 2 && Math.random() < 0.5 ? 'pisada'
+             : (hunt.disarmRedT <= 0 ? 'varredura' : 'pisada'));
+      }
+    }
+    return true;
+  }
+
+  /* golpe limpo no jogador */
+  hitstop();
+  def.hitFlash = 170;
+  sparks(def.x, hy, def.z, col, 24, 3.4, { size:0.21, life:620, color2:'#c04a34' });
+  if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, col, 1.15, pd.x, pd.z);
+  shake = Math.max(shake, 7);
+  impactFrame(0.85, 'red');
+  if (zone === 'head' || zone === 'torso'){
+    knock(def, pd.x, pd.z, 3.4);
+    playerFall(mv.name + (zone === 'head' ? ' na cabeça' : ' no tronco'));
+    return true;
+  }
+  sfx('wound:' + def.charId + ':rei:' + zone);
+  def.combo = 0; def.bufferedAtk = null;
+  if (zone === 'arm'){
+    if (def.dropped){ playerFall('Desarmado, não pôde se defender'); return true; }
+    if (def.armCrip){
+      def.dropped = true; sfx('drop:' + def.charId);
+      banner = { title:'ARMA NO CHÃO!', sub:'Seu braço cedeu — a arma caiu!', t:0, dur:1200 };
+    } else {
+      def.armCrip = true;
+      banner = { title:'BRAÇO FERIDO!', sub:'A lâmina ' + (mv.blade === 'blue' ? 'azul' : 'vermelha') + ' pegou seu braço', t:0, dur:1200 };
+    }
+  } else {
+    if (def.legCrip){
+      knock(def, pd.x, pd.z, 3.0);
+      playerFall('Duas pernas feridas — não consegue mais ficar de pé');
+      return true;
+    }
+    def.legCrip = true;
+    banner = { title:'PERNA FERIDA!', sub:'Sem shunpo, sem pulo — saia do alcance dele', t:0, dur:1200 };
+  }
+  def.state = 'stagger'; def.stateT = 0; def.staggerDur = 620;
+  knock(def, pd.x, pd.z, 2.4);
+  huntSyncHud();
+  return true;
+}
+
+/* Onda de fogo (v70): corre pelo chão na direção travada do
+   golpe — pulo/shunpo escapam, guarda empurra, aparo no glint
+   dissipa. Na Fúria vem uma segunda, atrasada e desviada. */
+function bossSpawnWave(dir, delay){
+  if (delay){
+    hunt.wave2T = delay;
+    hunt.wave2Dir = { x:dir.x, z:dir.z };
+    return;
+  }
+  huntHazards.push({ kind:'wave', x:E.x + dir.x * 1.1, z:E.z + dir.z * 1.1,
+                     r:0.78, t:0, dur:2800, vx:dir.x * 7.2, vz:dir.z * 7.2,
+                     glintDone:false, armT:300, mesh:null });
+  sfx('special:gnarkill:release');
+  sparks(E.x + dir.x * 1.4, 0.3, E.z + dir.z * 1.4, '#ff5a2e', 24, 2.8,
+    { size:0.22, life:600, color2:'#ffc94d' });
+  if (huntHazards.length > 30) huntHazards.splice(0, huntHazards.length - 30);
+}
+
+function bossSpawnHazard(kind){
+  var dir = { x:E.atkDirX, z:E.atkDirZ };
+  if (kind === 'fire'){
+    var dur = activeMap === 'arrozal' ? 3200 : 6500; /* fogo sobre a água apaga antes */
+    for (var i = 0; i < 5; i++){
+      var fx = E.x + dir.x * (0.9 + i * 0.78), fz = E.z + dir.z * (0.9 + i * 0.78);
+      var rr = Math.sqrt(fx * fx + fz * fz);
+      if (rr > ARENA_R - 0.4){ fx *= (ARENA_R - 0.4) / rr; fz *= (ARENA_R - 0.4) / rr; }
+      huntHazards.push({ kind:'fire', x:fx, z:fz, r:0.88, t:0, dur:dur, mesh:null });
+    }
+    sfx('special:gnarkill:release');
+    sparks(E.x + dir.x * 1.6, 0.25, E.z + dir.z * 1.6, '#ff5a2e', 26, 2.8,
+      { size:0.22, life:620, color2:'#ffc94d' });
+  } else {
+    for (var j = 0; j < 3; j++){
+      var ix = E.x + dir.x * (1.3 + j * 1.15), iz = E.z + dir.z * (1.3 + j * 1.15);
+      if (j === 2 && dist() < 5.2){ ix = P.x; iz = P.z; }
+      var ir = Math.sqrt(ix * ix + iz * iz);
+      if (ir > ARENA_R - 0.4){ ix *= (ARENA_R - 0.4) / ir; iz *= (ARENA_R - 0.4) / ir; }
+      huntHazards.push({ kind:'ice', x:ix, z:iz, r:1.3, t:0, dur:5500, mesh:null });
+    }
+    sfx('special:yuki:release');
+    sparks(E.x + dir.x * 1.8, 0.3, E.z + dir.z * 1.8, '#57b6ff', 24, 2.6,
+      { size:0.2, life:600, color2:'#ffffff' });
+  }
+  if (huntHazards.length > 30) huntHazards.splice(0, huntHazards.length - 30);
+}
+
+function huntTick(dt){
+  if (!hunt) return;
+  if (!hunt.over && phase === 'fight') hunt.elapsed += dt;
+  var cds = ['giroCd', 'eclipseCd', 'investidaCd', 'fireCd', 'iceCd', 'ondaCd',
+             'quebraCd', 'guardCd', 'armRedT', 'armBlueT', 'disarmRedT',
+             'disarmBlueT', 'layerCdT'];
+  for (var i = 0; i < cds.length; i++) if (hunt[cds[i]] > 0) hunt[cds[i]] -= dt;
+  if (hunt.transT > 0) hunt.transT -= dt;
+  if (hunt.roarT > 0) hunt.roarT -= dt;
+  if (hunt.tiredT > 0) hunt.tiredT -= dt;
+  if (hunt.kneelT > 0) hunt.kneelT -= dt;
+  if (hunt.openT > 0) hunt.openT -= dt;
+  if (hunt.recoilT > 0) hunt.recoilT -= dt;
+  if (hunt.posture > 0 && E.state !== 'stagger')
+    hunt.posture = Math.max(0, hunt.posture - dt / 7200); /* postura esfria sem pressão */
+  /* leitura do jogador: hábitos acumulam e viram contexto */
+  if (phase === 'fight' && !hunt.over && P.state !== 'dead' && E.state !== 'dead'){
+    var rd = hunt.read, dd = dist();
+    if (dd < 2.35) rd.closeT += dt; else rd.closeT = Math.max(0, rd.closeT - dt * 1.6);
+    if (dd > 4.6) rd.farT += dt; else rd.farT = Math.max(0, rd.farT - dt * 1.8);
+    if (P.guardHeld && dd < 4.2) rd.guardT += dt;
+    else rd.guardT = Math.max(0, rd.guardT - dt * 1.4);
+    if (dd >= 3.4) rd.wasFar = true;
+    else if (rd.wasFar && dd < 3.1){
+      rd.wasFar = false;
+      var sec = bossSectorOfPlayer();
+      rd.approachRepeat = sec === rd.approachSector ? rd.approachRepeat + 1 : 1;
+      rd.approachSector = sec;
+    }
+    if (simTime - rd.lastAtkT > 3200) rd.atkRecent = 0;
+    if (P.state === 'atk' && !rd.pAtkSeen){
+      rd.pAtkSeen = true;
+      var pk = P.atkType + (P.atkLow ? 'low' : '');
+      rd.atkTypeRepeat = pk === rd.atkType ? rd.atkTypeRepeat + 1 : 1;
+      rd.atkType = pk;
+      rd.atkRecent = simTime - rd.lastAtkT < 2600 ? rd.atkRecent + 1 : 1;
+      rd.lastAtkT = simTime;
+    } else if (P.state !== 'atk') rd.pAtkSeen = false;
+  }
+  /* segunda onda da Fúria, atrasada e desviada para onde você foi */
+  if (hunt.wave2T > 0){
+    hunt.wave2T -= dt;
+    if (hunt.wave2T <= 0 && hunt.wave2Dir && !hunt.over){
+      var wd = dirTo(E, P);
+      var mix = { x:hunt.wave2Dir.x * 0.45 + wd.x * 0.55,
+                  z:hunt.wave2Dir.z * 0.45 + wd.z * 0.55 };
+      var ml2 = Math.sqrt(mix.x * mix.x + mix.z * mix.z) || 1;
+      bossSpawnWave({ x:mix.x / ml2, z:mix.z / ml2 });
+      hunt.wave2Dir = null;
+    }
+  }
+  /* terra nos olhos: cega uma vez, depois ele acostuma por 12s */
+  if (E.blindT > 0 && simTime < hunt.blindImmuneUntil) E.blindT = 0;
+  if (E.blindT > 0) hunt.wasBlind = true;
+  else if (hunt.wasBlind){ hunt.wasBlind = false; hunt.blindImmuneUntil = simTime + 12000; }
+  /* efeito do golpe no instante em que o corte abre */
+  if (E.state === 'atk' && hunt.move && !hunt.moveFired){
+    var tm = atkTimings(E, E.atkType);
+    if (E.stateT >= tm.windup){
+      hunt.moveFired = true;
+      if (hunt.move.hazard) bossSpawnHazard(hunt.move.hazard);
+      if (hunt.move.wave){
+        var wdir = { x:E.atkDirX, z:E.atkDirZ };
+        bossSpawnWave(wdir);
+        if (hunt.phase >= 3) bossSpawnWave(wdir, 480);
+      }
+      if (hunt.move.id === 'pisada'){
+        sfx('earth'); shake = Math.max(shake, 7);
+        if (typeof spawnRing === 'function')
+          spawnRing(E.x, 0.05, E.z, '#e8dcc8', 3.45, 620, 0.65, 'ground');
+        if (typeof dustPuff === 'function') dustPuff(E.x, 0.14, E.z, '#e8dcc8', 20, 2.4);
+      }
+      if (hunt.move.id === 'giro' && typeof spawnRing === 'function')
+        spawnRing(E.x, 0.7, E.z, '#ffb03a', 3.0, 460, 0.5, 'billboard');
+    }
+  }
+  /* perigos no chão: fogo aleija quem insiste, gelo tira mobilidade;
+     a onda corre e cobra pulo, shunpo, guarda ou aparo no glint */
+  var inFire = false, inIce = false;
+  for (var h = huntHazards.length - 1; h >= 0; h--){
+    var hz = huntHazards[h];
+    hz.t += dt;
+    if (hz.t >= hz.dur){ huntHazards.splice(h, 1); continue; }
+    if (hz.kind === 'wave'){
+      if (hz.armT > 0) hz.armT -= dt;
+      hz.x += hz.vx * dt / 1000; hz.z += hz.vz * dt / 1000;
+      if (Math.sqrt(hz.x * hz.x + hz.z * hz.z) > ARENA_R + 0.5){
+        huntHazards.splice(h, 1); continue;
+      }
+      if (Math.random() < 0.55)
+        sparks(hz.x, 0.28, hz.z, '#ff7a2e', 2, 0.8,
+          { size:0.2, life:460, grav:-0.2, color2:'#ffc94d' });
+      var wdx = P.x - hz.x, wdz = P.z - hz.z;
+      var wdist = Math.sqrt(wdx * wdx + wdz * wdz);
+      if (!hz.glintDone && P.state !== 'dead' &&
+          (wdist - hz.r) / 7.2 * 1000 <= PARRY_WINDOW){
+        hz.glintDone = true;
+        if (typeof spawnGlintFx === 'function') spawnGlintFx(hz.x, 0.55, hz.z, '#ff5a2e');
+        localSfx('glint:rei');
+      }
+      if (hz.armT <= 0 && P.state !== 'dead' && !P.airborne && P.dashT <= 0 &&
+          !(P._graceUntil && simTime <= P._graceUntil) && wdist < hz.r + 0.32){
+        huntHazards.splice(h, 1);
+        var wpush = { x:hz.vx / 7.2, z:hz.vz / 7.2 };
+        if (P.guardHeld && !P.dropped && P.state !== 'atk' &&
+            simTime - P.guardPressT <= PARRY_WINDOW + (P._parryBonusMs || 0)){
+          hunt.parries++;
+          hunt.posture += 2;
+          sfx('parry:' + P.charId + ':rei');
+          sparks(P.x, 0.55, P.z, '#ffe9a8', 24, 3.2, { size:0.2, life:540, color2:'#ff5a2e' });
+          banner = { title:'APARO NA ONDA!', sub:'O fogo se partiu na sua lâmina — a postura dele cede', t:0, dur:1050 };
+          bossCheckPosture();
+        } else if (P.guardHeld && !P.dropped && P.state !== 'atk'){
+          hitstop();
+          sfx('clash:' + P.charId + ':rei');
+          sparks(P.x, 0.55, P.z, '#ff7a2e', 18, 2.8, { size:0.2, life:520 });
+          P.state = 'stagger'; P.stateT = 0; P.staggerDur = 640;
+          P.combo = 0; P.bufferedAtk = null;
+          knock(P, wpush.x, wpush.z, 3.1);
+          banner = { title:'ONDA DE FOGO!', sub:'A guarda segurou, mas o chão queimou — pule a próxima', t:0, dur:1100 };
+        } else {
+          hitstop();
+          sparks(P.x, 0.4, P.z, '#ff5a2e', 24, 3.0, { size:0.21, life:600, color2:'#ffc94d' });
+          sfx('wound:' + P.charId + ':rei:leg');
+          knock(P, wpush.x, wpush.z, 2.9);
+          if (P.legCrip){ playerFall('A onda de fogo pegou a perna ferida'); }
+          else {
+            P.legCrip = true;
+            P.state = 'stagger'; P.stateT = 0; P.staggerDur = 620;
+            banner = { title:'PERNA QUEIMADA!', sub:'A onda corre pelo chão — pule, apare no brilho ou saia da linha', t:0, dur:1300 };
+          }
+        }
+        huntSyncHud();
+      }
+      continue;
+    }
+    if (P.state !== 'dead' && !P.airborne && P.dashT <= 0){
+      var dx = P.x - hz.x, dz = P.z - hz.z;
+      if (dx * dx + dz * dz < hz.r * hz.r){
+        if (hz.kind === 'fire') inFire = true; else inIce = true;
+      }
+    }
+  }
+  if (inIce) P._slowUntil = simTime + 140; /* shunpo quebra o gelo (startDash limpa) */
+  if (inFire && !(P._graceUntil && simTime <= P._graceUntil)){
+    hunt.burnT += dt;
+    if (hunt.burnT > 600){
+      hunt.burnT = 0;
+      var away = dirTo(E, P);
+      knock(P, away.x, away.z, 2.8);
+      sparks(P.x, 0.4, P.z, '#ff5a2e', 22, 2.8, { size:0.21, life:600, color2:'#ffc94d' });
+      sfx('wound:' + P.charId + ':rei:leg');
+      if (P.legCrip){ playerFall('O fogo do Yokai pegou a perna ferida'); }
+      else {
+        P.legCrip = true;
+        P.state = 'stagger'; P.stateT = 0; P.staggerDur = 620;
+        banner = { title:'PERNA QUEIMADA!', sub:'Ficar sobre o rastro de fogo aleija — atravesse rápido ou pule', t:0, dur:1300 };
+        huntSyncHud();
+      }
+    }
+  } else hunt.burnT = Math.max(0, hunt.burnT - dt * 1.6);
+  /* Fôlego do Altar: levanta uma vez, chefe recua rindo */
+  if (hunt.reviveT > 0){
+    hunt.reviveT -= dt;
+    if (hunt.reviveT <= 0 && P.state === 'dead' && !hunt.over){
+      P.state = 'idle'; P.stateT = 0; P.deadT = 0;
+      P.armCrip = false; P.legCrip = false; P.dropped = false; P.blindT = 0;
+      P.vx = 0; P.vz = 0; P.kx = 0; P.kz = 0;
+      P._graceUntil = simTime + 2000;
+      soulPuff(P.x, 0.95, P.z, 1.7);
+      sparks(P.x, 1.0, P.z, '#ffd166', 28, 3.0, { size:0.2, life:700 });
+      if (typeof spawnRing === 'function') spawnRing(P.x, 0.05, P.z, '#ffd166', 1.6, 620, 0.6, 'ground');
+      sfx('gong');
+      banner = { title:'FÔLEGO DO ALTAR!', sub:'Você levantou — a segunda queda é o fim', t:0, dur:1500 };
+      huntSyncHud();
+    }
+  }
+  if (hunt.over && !hunt.ended){
+    hunt.endT -= dt;
+    if (hunt.endT <= 0) endHunt(hunt.endWin);
+  }
+}
+
+/* IA do chefe em frases com respiro (v67 em escala de chefe):
+   aproxima → provoca → frase de golpes → respira circulando.
+   Defesa/aparo do jogador nunca respiram; a iniciativa sim. */
+function bossInput(dt){
+  var inp = bossInput._inp ||
+    (bossInput._inp = { mx:0, mz:0, crouch:false, guard:false, jump:false,
+      atkV:false, atkH:false, atkS:false, dirt:false, dash:false, dashDir:null });
+  inp.mx = 0; inp.mz = 0; inp.crouch = false; inp.guard = false; inp.jump = false;
+  inp.atkV = false; inp.atkH = false; inp.atkS = false; inp.dirt = false;
+  inp.dash = false; inp.dashDir = null;
+  huntTick(dt);
+  if (hunt.over || P.state === 'dead' || E.state === 'dead') return inp;
+  if (!hunt.roarDone){
+    hunt.roarDone = true;
+    bossRoar(1050, 'O YOKAI DESPERTOU!', 'Ele escolheu você — quebre os três selos');
+    return inp;
+  }
+  /* direção do golpe trava 250ms antes do corte: sair da linha funciona */
+  if (E.state === 'atk' && hunt.lockDir){
+    var tm = atkTimings(E, E.atkType);
+    if (E.stateT < tm.windup - 250){
+      hunt.lockDir.x = E.atkDirX; hunt.lockDir.z = E.atkDirZ;
+    } else {
+      E.atkDirX = hunt.lockDir.x; E.atkDirZ = hunt.lockDir.z;
+    }
+    hunt.faceA = Math.atan2(E.atkDirX, E.atkDirZ);
+  }
+  if (hunt.transT > 0 || hunt.roarT > 0 || hunt.tiredT > 0) return inp;
+  if (E.state === 'atk'){
+    if (hunt.move && hunt.move.charge){
+      var tm2 = atkTimings(E, E.atkType);
+      if (E.stateT >= tm2.windup - 60 && E.stateT <= tm2.windup + tm2.active + 150){
+        var chargeSpd = 7.3 + hunt.phase * 0.25;
+        E.vx = E.atkDirX * chargeSpd; E.vz = E.atkDirZ * chargeSpd;
+        if (Math.random() < 0.5 && typeof dustPuff === 'function')
+          dustPuff(E.x, 0.12, E.z, '#e8dcc8', 3, 0.9);
+        /* investida na pedra: ele fica aberto, recompensa do cenário */
+        if (activeMap === 'pedras'){
+          for (var ri = 0; ri < ROCKS.length; ri++){
+            var rk = ROCKS[ri], rdx = E.x - rk.x, rdz = E.z - rk.z;
+            if (rdx * rdx + rdz * rdz < (rk.r + 0.55) * (rk.r + 0.55)){
+              E.state = 'stagger'; E.stateT = 0; E.staggerDur = 1050;
+              hunt.queue = []; hunt.phraseActive = false; hunt.afterPhrase = true;
+              rockImpactFx(E.x + E.atkDirX * 0.7, 1.1, E.z + E.atkDirZ * 0.7, '#ffb03a', '#e8dcc8', 'rei');
+              banner = { title:'NA PEDRA!', sub:'A investida quebrou na cobertura — ele está aberto!', t:0, dur:1200 };
+              break;
+            }
+          }
+        }
+      }
+    }
+    return inp;
+  }
+  if (E.state !== 'idle' && E.state !== 'guard') return inp;
+
+  /* encarar o jogador com giro limitado (sobe com a fase) */
+  var wantA = Math.atan2(P.x - E.x, P.z - E.z);
+  var da = ((wantA - hunt.faceA + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  var maxTurn = (1.9 + hunt.phase * 0.16) * dt / 1000;
+  hunt.faceA += Math.max(-maxTurn, Math.min(maxTurn, da));
+  var d = dist(), rd = hunt.read;
+
+  /* fim de frase: respiro curto com abertura no começo — quem
+     sobreviveu perto pune; quem fugiu longe vê a janela fechar.
+     Na Fúria, frase longa cobra cansaço punível, mas curto. */
+  if (hunt.afterPhrase && !hunt.queue.length){
+    hunt.afterPhrase = false;
+    hunt.phraseActive = false;
+    var phCfg = YK_PHASES[hunt.phase];
+    hunt.breathT = phCfg.breath * huntDiff().breathMult * (0.82 + Math.random() * 0.45);
+    if (hunt.phraseNatural) hunt.openT = phCfg.open * huntDiff().openMult;
+    hunt.phraseNatural = false;
+    if (hunt.revenge){ /* quebrou camada: ele volta bravo, sem abertura grátis */
+      hunt.revenge = false;
+      hunt.breathT *= 0.55;
+      hunt.openT = 0;
+    }
+    if (hunt.phase === 3 && (hunt.eclipsePhrase || hunt.phraseMoves >= 4)){
+      hunt.tiredT = huntDiff().tired;
+      hunt.openT = Math.max(hunt.openT, hunt.tiredT);
+      hunt.breathT = Math.max(hunt.breathT, hunt.tiredT + 350);
+      hunt.eclipsePhrase = false;
+      banner = { title:'ELE CANSOU!', sub:'A fúria cobra o preço — janela curta do golpe limpo', t:0, dur:1400 };
+      sfx('earth');
+    }
+  }
+
+  /* guarda reativa: lê o golpe do jogador e fecha as lâminas.
+     Relógio próprio de decisão (não sorteia por subpasso), nunca
+     durante a abertura/cansaço, e golpe repetido ele lê melhor. */
+  if (hunt.guardT > 0){
+    hunt.guardT -= dt;
+    inp.guard = true;
+    if (hunt.guardT <= 0 && hunt.counterAfterGuard){
+      hunt.counterAfterGuard = false;
+      if (d < 3.7 && !hunt.over){
+        hunt.breathT = 0;
+        bossQueuePhrase(rd.guardT > 800 ? 'guarda' : (d < 2.3 ? 'colado' : ''));
+      }
+    }
+    return inp;
+  }
+  hunt.guardThinkT -= dt;
+  if (P.state === 'atk' && d < 3.7 && hunt.guardCd <= 0 && hunt.breathT > 0 &&
+      hunt.openT <= 0 && hunt.tiredT <= 0 && E.blindT <= 0 && hunt.guardThinkT <= 0){
+    hunt.guardThinkT = 95;
+    var guardP = huntDiff().guardP + (hunt.phase - 1) * 0.07 +
+      (rd.atkTypeRepeat >= 3 ? 0.22 : 0) + (P.atkSpecial ? 0.12 : 0);
+    if (Math.random() < guardP){
+      hunt.guardT = 430; hunt.guardCd = 1950;
+      inp.guard = true;
+      return inp;
+    }
+  }
+
+  /* anti-cerco: jogador colado nas costas chama o giro */
+  var fx = Math.sin(hunt.faceA), fz = Math.cos(hunt.faceA);
+  var toP = dirTo(E, P);
+  if (d < 2.4 && fx * toP.x + fz * toP.z < -0.25 && hunt.giroCd <= 0 && !hunt.queue.length){
+    hunt.behindT += dt;
+    if (hunt.behindT > 620){
+      hunt.behindT = 0;
+      hunt.breathT = 0; hunt.openT = 0;
+      bossQueuePhrase('colado');
+    }
+  } else hunt.behindT = Math.max(0, hunt.behindT - dt * 2);
+
+  if (hunt.queue.length){
+    hunt.gapT -= dt;
+    if (hunt.gapT <= 0){
+      var nextId = hunt.queue.shift();
+      bossStartMove(nextId);
+      /* encadeamento apertado, com finta ocasional: pausa segurando
+         a pose antes do próximo corte pra quebrar o ritmo do aparo */
+      hunt.gapT = 55 + Math.random() * 95 +
+        (hunt.queue.length && hunt.phase >= 2 && Math.random() < 0.2
+          ? 260 + Math.random() * 190 : 0) +
+        (hunt.move && hunt.move.id === 'pisada' ? 450 : 0) +
+        (hunt.move && hunt.move.guardBreak ? 350 : 0);
+      if (!hunt.queue.length){ hunt.afterPhrase = true; hunt.phraseNatural = true; }
+    }
+    return inp;
+  }
+
+  /* leitura corta o respiro: hábito claro, resposta imediata */
+  if (hunt.breathT > 280 && hunt.openT <= 0){
+    if (rd.closeT > 1150 && d < 2.5){ hunt.breathT = 0; rd.force = 'colado'; rd.closeT = 0; }
+    else if (rd.farT > 1500 && d > 4.4){ hunt.breathT = 0; rd.force = 'longe'; rd.farT = 0; }
+    else if (rd.guardT > 1250 && d < 4.2){ hunt.breathT = 0; rd.force = 'guarda'; rd.guardT = 0; }
+    else if (rd.approachRepeat >= 3 && d < 3.2 && rd.atkRecent >= 2){
+      hunt.breathT = 0; rd.force = 'colado'; rd.approachRepeat = 0;
+    }
+  }
+
+  if (hunt.breathT > 0){
+    hunt.breathT -= dt;
+    /* na abertura ele cambaleia pra trás/circula devagar; fora
+       dela pressiona — respiro não é passeio nem pra ele */
+    hunt.strafeT -= dt;
+    if (hunt.strafeT <= 0){ hunt.strafeT = 1100 + Math.random() * 1300; hunt.strafeDir *= -1; }
+    var dir = dirTo(E, P);
+    var sx = -dir.z * hunt.strafeDir, sz = dir.x * hunt.strafeDir;
+    var mx, mz, mag;
+    if (hunt.openT > 0){
+      mx = sx * 0.6 - dir.x * 0.45; mz = sz * 0.6 - dir.z * 0.45; mag = 0.58;
+    } else {
+      mx = sx * 0.5; mz = sz * 0.5; mag = 0.92;
+      if (d > 2.75){ mx += dir.x; mz += dir.z; }
+      else if (d < 1.7){ mx -= dir.x * 0.45; mz -= dir.z * 0.45; }
+    }
+    if (E.blindT > 0){ mx = Math.sin(simTime / 700); mz = Math.cos(simTime / 900); }
+    /* não pisa no próprio fogo */
+    for (var hi = 0; hi < huntHazards.length; hi++){
+      var hz = huntHazards[hi];
+      if (hz.kind !== 'fire') continue;
+      var hdx = E.x - hz.x, hdz = E.z - hz.z;
+      if (hdx * hdx + hdz * hdz < (hz.r + 0.5) * (hz.r + 0.5)){ mx += hdx * 1.6; mz += hdz * 1.6; }
+    }
+    var ml = Math.sqrt(mx * mx + mz * mz) || 1;
+    inp.mx = mx / ml * mag; inp.mz = mz / ml * mag;
+    return inp;
+  }
+
+  bossQueuePhrase();
+  if (hunt.queue.length){
+    var firstId = hunt.queue.shift();
+    bossStartMove(firstId);
+    hunt.gapT = 55 + Math.random() * 95;
+    if (!hunt.queue.length){ hunt.afterPhrase = true; hunt.phraseNatural = true; }
+  }
+  return inp;
+}
+
 /* ---------------- IA do Rei Esqueleto ---------------- */
 function aiInput(dt){
+  if (huntMode && hunt) return bossInput(dt); /* v69: IA do chefe em frases */
   var ai = E.ai, D = DIFFS[selDiff];
   /* v67 IA em frases: intenções encadeadas por personagem com
      respiro variável entre frases (tensão -> troca -> silêncio),
@@ -7059,6 +8363,7 @@ function startDash(f, inp){
     else { var dto = dirTo(f, foe(f)); f.dashVX = dto.x; f.dashVZ = dto.z; }
   }
   f.dashBufT = 0;
+  f._slowUntil = 0; /* v69: shunpo quebra o gelo do Yokai */
   f.dashT = SHUNPO_TIME; f.dashCd = f.char.shunpoCd || SHUNPO_CD; f.lastShunpoT = simTime;
   f.vx = f.dashVX * 15; f.vz = f.dashVZ * 15; /* arranque imediato */
   if (f.airborne) f.vy = Math.max(f.vy, 0.6);
@@ -7368,7 +8673,10 @@ function updateFighter(f, inp, dt){
      Cada lutador tem seu passo: Gnarkill o mais rápido, Rei o mais lento */
   var speed = f.legCrip ? 1.18 : (f.char.speed || 2.66);
   var inMud = fighterInMud(f); /* v58: lama pesa igual pros dois */
-  if (inMud) speed *= MUD.speedMult;
+  /* v69: gelo do Yokai deixa 35% lento; lama e gelo não somam, vale o pior */
+  var slowF = Math.min(inMud ? MUD.speedMult : 1,
+                       (f._slowUntil && simTime <= f._slowUntil) ? 0.65 : 1);
+  speed *= slowF;
   if (f.dashT > 0){
     /* Shunpo: velocidade direta, explode e assenta — ~2,1 unidades
        no passo, ~2,6 com o deslize (v36: maior, pra sair da linha
@@ -7492,10 +8800,13 @@ function frame(ts){
       /* O intro segue o relógio real (teto de 500ms): se a transição de
          navegador segurar os frames, o round não fica preso no banner */
       phaseT += Math.min(500, Math.max(rawDt, gap));
-      if (phaseT >= 1250){ phase = 'fight'; banner = { title:'LUTEM!', sub:'', t:0, dur:600 }; sfx('gong'); phaseT = 0; }
+      if (phaseT >= 1250){ phase = 'fight';
+        banner = huntMode ? { title:'QUEBRE OS SELOS!', sub:'Tronco 1 · cabeça 2 · na frase ele não para: puna a abertura', t:0, dur:1250 }
+                          : { title:'LUTEM!', sub:'', t:0, dur:600 };
+        sfx('gong'); phaseT = 0; }
     } else if (phase === 'fight'){
-      timeLeft -= dt/1000;
-      if (timeLeft <= 0){
+      if (!huntMode) timeLeft -= dt/1000; /* v69: caçada sem timer, pressão é o chefe */
+      if (!huntMode && timeLeft <= 0){
         timeLeft = 0;
         var scoreP = (P.armCrip?1:0) + (P.legCrip?1:0) + (P.dropped?1:0);
         var scoreE = (E.armCrip?1:0) + (E.legCrip?1:0) + (E.dropped?1:0);
@@ -8943,6 +10254,7 @@ function rebuildFighterMesh(f, old){
    articulações e mesma altura total de antes: poses, telegrafia e
    gameplay não mudam — só o avatar. */
 function buildFighterMesh(f){
+  if (f.isBoss){ buildYokaiMesh(f); return; } /* v69 */
   var isP = f.isPlayer;
   var chId = f.charId, skeleton = chId === 'rei';
   var mats = [], outlineMats = [];
@@ -10686,8 +11998,561 @@ function updateShunpoLines(rawDt){
   }
 }
 
+
+/* ============================================================
+   v69 — corpo do Yokai por código, no espírito da arte:
+   bombado sem camisa, calça de armadura de ferro, cabelão
+   vermelho com mechas douradas, chifres, orelhas pontudas,
+   espada vermelha numa mão e azul na outra, ~1,35× os
+   lutadores. Fases leem no corpo: placas das pernas caem,
+   espada azul quebra, cabelo pega fogo, selos racham no peito.
+   ============================================================ */
+function buildYokaiMesh(f){
+  var mats = [], outlineMats = [];
+  function std(c){ var mt = toonMat(c); mats.push(mt); return mt; }
+  var outlineMat = new THREE.MeshBasicMaterial({ color:OUTLINE_HEX, side:THREE.BackSide });
+  outlineMats.push(outlineMat);
+  var skinMat = std(0xe09a5f), skinDk = std(0xc47c42);
+  var hairMat = std(0xb81f16), hairDk = std(0x8f130d), goldMat = std(0xf5c542);
+  var ironMat = std(0x3d434f), ironDk = std(0x2a2e37), pantsMat = std(0x23232e);
+  var ropeRed = std(0xb3402e), ropeBlue = std(0x2c4a7c), boneMat = std(0xf2ede2);
+  var darkMat = std(0x17171e);
+  var redBladeMat = std(0xd63a1e);
+  redBladeMat.emissive.set(0xff3a12).multiplyScalar(0.55);
+  redBladeMat.userData.baseEmissive = redBladeMat.emissive.clone();
+  var blueBladeMat = std(0x2e7fd6);
+  blueBladeMat.emissive.set(0x2e9bff).multiplyScalar(0.55);
+  blueBladeMat.userData.baseEmissive = blueBladeMat.emissive.clone();
+  var eyeMat = std(0xff2e2e);
+  eyeMat.emissive.set(0xff2222).multiplyScalar(0.9);
+  eyeMat.userData.baseEmissive = eyeMat.emissive.clone();
+
+  var g = new THREE.Group(); g.rotation.order = 'YXZ';
+  g.scale.setScalar(1.38);
+  function add(parent, geo, mat, x, y, z, os){
+    var ms = new THREE.Mesh(geo, mat);
+    ms.position.set(x || 0, y || 0, z || 0);
+    if (os !== false) addOutline(ms, outlineMat, os || [1.045, 1.025, 1.045]);
+    parent.add(ms); return ms;
+  }
+  function poly(parent, r, mat, x, y, z, sx, sy, sz, os){
+    var ms = add(parent, new THREE.IcosahedronGeometry(r, 0), mat, x, y, z, os);
+    ms.scale.set(sx || 1, sy || 1, sz || 1);
+    return ms;
+  }
+  function cone(parent, r, h, mat, x, y, z, seg, os){
+    return add(parent, new THREE.ConeGeometry(r, h, seg || 6), mat, x, y, z, os);
+  }
+  function cyl(parent, rT, rB, h, mat, x, y, z, seg, os){
+    return add(parent, new THREE.CylinderGeometry(rT, rB, h, seg || 7), mat, x, y, z, os);
+  }
+  function box(parent, w, h, d, mat, x, y, z, os){
+    return add(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z, os);
+  }
+
+  var hips = new THREE.Group(); hips.position.y = 0.64; g.add(hips);
+  var torsoG = new THREE.Group(); torsoG.position.y = 0.02; hips.add(torsoG);
+
+  /* tronco nu bombado: peitorais, abdômen, ombros largos */
+  box(torsoG, 0.62, 0.52, 0.4, skinMat, 0, 0.3, 0);
+  poly(torsoG, 0.21, skinMat, -0.17, 0.44, 0.14, 1.15, 0.85, 0.75);
+  poly(torsoG, 0.21, skinMat, 0.17, 0.44, 0.14, 1.15, 0.85, 0.75);
+  box(torsoG, 0.34, 0.3, 0.3, skinDk, 0, 0.08, 0.06);
+  [-0.09, 0.09].forEach(function(ax){
+    [0.16, 0.02].forEach(function(ay){
+      box(torsoG, 0.13, 0.11, 0.06, skinMat, ax, ay, 0.22, false);
+    });
+  });
+  poly(torsoG, 0.2, skinMat, -0.42, 0.5, 0, 1.1, 0.95, 1);
+  poly(torsoG, 0.2, skinMat, 0.42, 0.5, 0, 1.1, 0.95, 1);
+  /* tatuagem de chama no ombro esquerdo */
+  poly(torsoG, 0.09, ropeRed, 0.44, 0.52, 0.13, 1, 1.3, 0.4, false);
+  poly(torsoG, 0.06, ropeRed, 0.47, 0.38, 0.12, 1, 1.4, 0.4, false);
+
+  /* selos no peito: racham conforme as camadas quebram */
+  var sealMats = [], seals = [];
+  [-0.19, 0, 0.19].forEach(function(sx){
+    var sm = std(0xf2b83b);
+    sm.emissive.set(0xf2b83b).multiplyScalar(0.35);
+    sm.userData.baseEmissive = sm.emissive.clone();
+    sealMats.push(sm);
+    var seal = add(torsoG, new THREE.OctahedronGeometry(0.085, 0), sm, sx, 0.3, 0.27, false);
+    seal.scale.set(1, 1.35, 0.45);
+    seals.push(seal);
+  });
+
+  /* cinturão de corda vermelha/azul com borlas e placa central */
+  cyl(hips, 0.36, 0.4, 0.17, ironDk, 0, 0.02, 0, 8);
+  var rope = add(hips, new THREE.TorusGeometry(0.37, 0.045, 6, 14), ropeRed, 0, 0.06, 0, false);
+  rope.rotation.x = Math.PI / 2;
+  var rope2 = add(hips, new THREE.TorusGeometry(0.38, 0.035, 6, 14), ropeBlue, 0, -0.02, 0, false);
+  rope2.rotation.x = Math.PI / 2;
+  box(hips, 0.24, 0.3, 0.07, ironMat, 0, -0.14, 0.3);
+  var gem = add(hips, new THREE.OctahedronGeometry(0.075, 0), goldMat, 0, -0.14, 0.35, false);
+  gem.scale.set(1, 1.3, 0.5);
+  [-0.2, 0.2].forEach(function(tx){
+    cyl(hips, 0.02, 0.02, 0.16, ropeRed, tx, -0.14, 0.3, 5, false);
+    cone(hips, 0.055, 0.16, ropeRed, tx, -0.3, 0.3, 6, false).rotation.x = Math.PI;
+  });
+
+  /* pernas: calça escura + placas de ferro (caem na fase II) */
+  function makeLeg(side){
+    var leg = new THREE.Group();
+    leg.position.set(side * 0.19, -0.02, 0);
+    hips.add(leg);
+    cyl(leg, 0.17, 0.13, 0.42, pantsMat, 0, -0.2, 0, 7);
+    var armor = new THREE.Group(); leg.add(armor);
+    box(armor, 0.3, 0.24, 0.34, ironMat, side * 0.03, -0.16, 0.02);
+    box(armor, 0.32, 0.07, 0.36, goldMat, side * 0.03, -0.05, 0.02, false);
+    box(armor, 0.28, 0.2, 0.32, ironDk, side * 0.02, -0.38, 0.02);
+    box(armor, 0.3, 0.06, 0.34, ironMat, side * 0.02, -0.49, 0.02, false);
+    var shin = new THREE.Group(); shin.position.y = -0.42; leg.add(shin);
+    cyl(shin, 0.11, 0.09, 0.34, pantsMat, 0, -0.15, 0, 7);
+    var shinArmor = box(shin, 0.2, 0.26, 0.1, ironMat, 0, -0.14, 0.1);
+    armor.userData.shinPlate = shinArmor;
+    var foot = new THREE.Group(); foot.position.y = -0.34; shin.add(foot);
+    box(foot, 0.17, 0.07, 0.3, skinDk, 0, -0.02, 0.06);
+    box(foot, 0.19, 0.035, 0.34, ropeRed, 0, -0.07, 0.06, false);
+    leg.userData.shin = shin; leg.userData.foot = foot; leg.userData.armor = armor;
+    return leg;
+  }
+  var legL = makeLeg(-1), legR = makeLeg(1);
+
+  /* braços bombados com bracelete de ferro e espada em cada mão */
+  function makeSword(bladeMat, ropeMat){
+    var sw = new THREE.Group();
+    cyl(sw, 0.032, 0.032, 0.24, darkMat, 0, 0.02, 0, 6, false);
+    var wrap = cyl(sw, 0.038, 0.038, 0.16, ropeMat, 0, 0.03, 0, 6, false);
+    wrap.scale.z = 0.8;
+    cyl(sw, 0.085, 0.085, 0.035, goldMat, 0, 0.16, 0, 8, false);
+    var blade = new THREE.Group(); blade.position.y = 0.18; sw.add(blade);
+    var bMain = box(blade, 0.075, 0.78, 0.028, bladeMat, 0, 0.39, 0, false);
+    bMain.rotation.z = 0.045; /* fio levemente curvo */
+    var tip = cone(blade, 0.045, 0.2, bladeMat, 0.035, 0.86, 0, 4, false);
+    tip.scale.z = 0.35;
+    var glowTip = new THREE.Object3D(); glowTip.position.y = 0.82; blade.add(glowTip);
+    sw.userData.blade = blade; sw.userData.tip = glowTip;
+    return sw;
+  }
+  function makeArm(side, bladeMat, ropeMat){
+    var arm = new THREE.Group();
+    arm.position.set(side * 0.5, 0.52, 0);
+    torsoG.add(arm);
+    poly(arm, 0.17, skinMat, side * 0.05, -0.1, 0, 1, 1.25, 1);
+    cyl(arm, 0.12, 0.1, 0.3, skinMat, side * 0.07, -0.26, 0, 7);
+    var fore = new THREE.Group(); fore.position.set(side * 0.08, -0.42, 0); arm.add(fore);
+    cyl(fore, 0.13, 0.11, 0.24, ironMat, 0, -0.1, 0, 7);
+    box(fore, 0.2, 0.06, 0.2, goldMat, 0, -0.01, 0, false);
+    poly(fore, 0.09, skinMat, 0, -0.28, 0, 1, 1.1, 1);
+    var sword = makeSword(bladeMat, ropeMat);
+    sword.position.set(0, -0.3, 0.02);
+    fore.add(sword);
+    arm.userData.fore = fore; arm.userData.sword = sword;
+    return arm;
+  }
+  var armR = makeArm(-1, redBladeMat, ropeRed);   /* vermelha: mão direita dele */
+  var armL = makeArm(1, blueBladeMat, ropeBlue);  /* azul: mão esquerda dele */
+  /* coto da espada azul quebrada (fase III) */
+  var blueStub = cone(armL.userData.sword.userData.blade, 0.05, 0.16, blueBladeMat, 0.01, 0.3, 0, 4, false);
+  blueStub.scale.z = 0.35; blueStub.visible = false;
+
+  /* cabeça chibi: chifres, orelhas, olhos vermelhos, sorriso */
+  var headG = new THREE.Group(); headG.position.y = 0.78; torsoG.add(headG);
+  poly(headG, 0.34, skinMat, 0, 0.08, 0, 1, 0.95, 0.92);
+  poly(headG, 0.16, skinMat, 0, -0.12, 0.14, 1.15, 0.7, 0.8); /* queixo/mandíbula */
+  [-1, 1].forEach(function(sd){
+    var horn = cone(headG, 0.09, 0.54, darkMat, sd * 0.26, 0.5, -0.02, 6);
+    horn.rotation.z = -sd * 0.38; horn.rotation.x = -0.18;
+    var ear = cone(headG, 0.07, 0.3, skinMat, sd * 0.38, 0.08, 0, 5);
+    ear.rotation.z = sd * 1.85;
+    box(headG, 0.1, 0.055, 0.03, eyeMat, sd * 0.13, 0.08, 0.31, false).rotation.z = sd * 0.35;
+    box(headG, 0.13, 0.035, 0.03, hairDk, sd * 0.14, 0.19, 0.3, false).rotation.z = -sd * 0.45;
+  });
+  box(headG, 0.2, 0.055, 0.03, boneMat, 0, -0.1, 0.3, false); /* sorriso de dentes */
+  cone(headG, 0.028, 0.09, boneMat, -0.07, -0.16, 0.3, 4, false).rotation.x = Math.PI;
+  cone(headG, 0.028, 0.09, boneMat, 0.07, -0.16, 0.3, 4, false).rotation.x = Math.PI;
+  poly(headG, 0.05, ropeRed, 0.24, -0.02, 0.26, 0.7, 1.3, 0.35, false); /* marca no rosto */
+
+  /* cabelão vermelho com mechas douradas: massa atrás, laterais e franja */
+  var hairG = new THREE.Group(); headG.add(hairG);
+  poly(hairG, 0.4, hairMat, 0, 0.24, -0.1, 1.12, 0.95, 1.05);
+  var backHair = cone(hairG, 0.46, 1.5, hairMat, 0, -0.45, -0.3, 7);
+  backHair.rotation.x = Math.PI + 0.16; backHair.scale.z = 0.62;
+  var backHair2 = cone(hairG, 0.34, 1.25, hairDk, 0.14, -0.38, -0.36, 6);
+  backHair2.rotation.x = Math.PI + 0.22; backHair2.scale.z = 0.55;
+  [-1, 1].forEach(function(sd){
+    var sideHair = cone(hairG, 0.2, 0.95, hairMat, sd * 0.36, -0.22, -0.05, 6);
+    sideHair.rotation.x = Math.PI; sideHair.rotation.z = sd * 0.16; sideHair.scale.z = 0.6;
+    var streak = cone(hairG, 0.08, 0.66, goldMat, sd * 0.23, 0.14, 0.22, 5, false);
+    streak.rotation.x = Math.PI - 0.25; streak.rotation.z = sd * 0.3; streak.scale.z = 0.5;
+    var spike = cone(hairG, 0.13, 0.55, hairMat, sd * 0.3, 0.52, -0.12, 5);
+    spike.rotation.z = -sd * 0.7; spike.rotation.x = -0.4;
+  });
+  var fringe = cone(hairG, 0.11, 0.44, goldMat, 0, 0.3, 0.28, 5, false);
+  fringe.rotation.x = Math.PI - 0.35; fringe.scale.z = 0.45;
+  var topSpike = cone(hairG, 0.16, 0.6, hairMat, -0.08, 0.6, -0.16, 5);
+  topSpike.rotation.z = 0.55; topSpike.rotation.x = -0.5;
+  /* contas e borla no cabelo */
+  poly(hairG, 0.055, darkMat, -0.42, 0.02, 0.08, 1, 1, 1, false);
+  poly(hairG, 0.065, ironMat, -0.44, -0.12, 0.08, 1, 1, 1, false);
+  cone(hairG, 0.06, 0.2, ropeRed, -0.44, -0.32, 0.08, 6, false).rotation.x = Math.PI;
+
+  g.traverse(function(o){ if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+  scene.add(g);
+
+  var shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.62, 12),
+    new THREE.MeshBasicMaterial({ color:0x352040, transparent:true, opacity:0.32, depthWrite:false }));
+  shadowBlob.rotation.x = -Math.PI / 2;
+  shadowBlob.position.set(f.x, 0.026, f.z);
+  shadowBlob.renderOrder = 2;
+  scene.add(shadowBlob);
+
+  var aura = new THREE.Group();
+  aura.position.set(f.x, 0.038, f.z);
+  var auraMat = new THREE.MeshBasicMaterial({ color:0xff5a2e, transparent:true,
+    opacity:0.42, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending });
+  var auraRing = new THREE.Mesh(new THREE.RingGeometry(0.58, 0.7, 16), auraMat);
+  auraRing.rotation.x = -Math.PI / 2; auraRing.renderOrder = 3; aura.add(auraRing);
+  /* marca de perigo no chão durante a telegrafia de área */
+  var teleMat = new THREE.MeshBasicMaterial({ color:0xff3a12, transparent:true, opacity:0,
+    depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending });
+  var teleRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), teleMat);
+  teleRing.rotation.x = -Math.PI / 2; teleRing.position.y = 0.012;
+  teleRing.renderOrder = 4; teleRing.visible = false; aura.add(teleRing);
+  var teleDiscMat = new THREE.MeshBasicMaterial({ color:0xff3a12, transparent:true, opacity:0,
+    depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending });
+  var teleDisc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 32), teleDiscMat);
+  teleDisc.rotation.x = -Math.PI / 2; teleDisc.position.y = 0.008;
+  teleDisc.renderOrder = 4; teleDisc.visible = false; aura.add(teleDisc);
+  var lineG = new THREE.Group(); lineG.visible = false; aura.add(lineG);
+  var lineMat = new THREE.MeshBasicMaterial({ color:0xffb03a, transparent:true, opacity:0.22,
+    depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending });
+  var linePlane = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 7.2), lineMat);
+  linePlane.rotation.x = -Math.PI / 2; linePlane.position.set(0, 0.01, 3.6);
+  linePlane.renderOrder = 4; lineG.add(linePlane);
+  scene.add(aura);
+
+  f.parts = { g:g, hips:hips, torsoG:torsoG, legL:legL, legR:legR,
+              shinL:legL.userData.shin, shinR:legR.userData.shin,
+              footL:legL.userData.foot, footR:legR.userData.foot,
+              headG:headG, aura:aura, auraMat:auraMat, shadowBlob:shadowBlob,
+              slash:null, dropGroup:null, mats:mats, outlineMats:outlineMats,
+              weaponGlow:armR.userData.sword.userData.tip,
+              yokai:{ armR:armR, armL:armL, foreR:armR.userData.fore, foreL:armL.userData.fore,
+                      swordR:armR.userData.sword, swordL:armL.userData.sword,
+                      hairG:hairG, hairMat:hairMat, seals:seals, sealMats:sealMats,
+                      armorL:legL.userData.armor, armorR:legR.userData.armor,
+                      shinPlateL:legL.userData.armor.userData.shinPlate,
+                      shinPlateR:legR.userData.armor.userData.shinPlate,
+                      blueBlade:armL.userData.sword.userData.blade, blueStub:blueStub,
+                      redBladeMat:redBladeMat, blueBladeMat:blueBladeMat, eyeMat:eyeMat,
+                      teleRing:teleRing, teleMat:teleMat, teleDisc:teleDisc, teleDiscMat:teleDiscMat,
+                      lineG:lineG, flameAcc:0 } };
+}
+
+function ykLerp(a, b, t){ return a + (b - a) * t; }
+function ykEase(p){ return p * p * (3 - 2 * p); }
+
+function syncYokai(f, now, rawDt){
+  var pt = f.parts, yk = pt.yokai;
+  var h = hunt || { phase:1, layers:7, maxLayers:7, move:null, roarT:0, tiredT:0,
+                    kneelT:0, openT:0, disarmRedT:0, disarmBlueT:0, faceA:f.yaw };
+  var mv = (f.state === 'atk' && h.move) ? h.move : null;
+  var tm = mv ? atkTimings(f, f.atkType) : null;
+  var atkPhase = '';
+  var wp = 0, ap = 0, rp = 0;
+  if (mv){
+    if (f.stateT < tm.windup){ atkPhase = 'windup'; wp = f.stateT / Math.max(1, tm.windup); }
+    else if (f.stateT < tm.windup + tm.active){ atkPhase = 'active'; ap = (f.stateT - tm.windup) / Math.max(1, tm.active); }
+    else { atkPhase = 'rec'; rp = Math.min(1, (f.stateT - tm.windup - tm.active) / Math.max(1, tm.rec)); }
+  }
+  /* pose-alvo do chefe: coreografia lenta, corte explosivo */
+  var T = { armRx:-0.32, armRz:-0.34, foreRx:-0.25, swordRx:2.65,
+            armLx:-0.32, armLz:0.34, foreLx:-0.25, swordLx:2.65,
+            torsoX:0.07 + Math.sin(now / 520) * 0.025, torsoY:0, headX:0.05,
+            drop:0, legLx:0.12, legRx:-0.12, shinL:0.14, shinR:0.14, spin:0 };
+  var walkSw = f.moving && f.state === 'idle' ? Math.sin(f.walkPhase) * 0.62 * f.moveAmt : 0;
+  T.legLx += walkSw; T.legRx -= walkSw;
+  T.armRx += walkSw * 0.35; T.armLx -= walkSw * 0.35;
+  if (f.state === 'guard'){
+    T.armRx = -1.2; T.armRz = -0.15; T.swordRx = 0.25; T.foreRx = -0.5;
+    T.armLx = -1.35; T.armLz = 0.15; T.swordLx = 0.25; T.foreLx = -0.5;
+    T.torsoY = 0.32; T.torsoX = 0.16; T.drop = 0.07;
+    T.legLx = 0.3; T.legRx = -0.3; T.shinL = 0.3; T.shinR = 0.3;
+  } else if (h.roarT > 0 && f.state !== 'dead'){
+    T.armRx = -2.65; T.armRz = -0.75; T.swordRx = 0.3;
+    T.armLx = -2.65; T.armLz = 0.75; T.swordLx = 0.3;
+    T.torsoX = -0.14; T.headX = -0.5; T.drop = 0.04;
+    T.legLx = 0.34; T.legRx = -0.34;
+  } else if (h.tiredT > 0 && f.state === 'idle'){
+    T.torsoX = 0.58 + Math.sin(now / 300) * 0.05; T.headX = 0.55; T.drop = 0.3;
+    T.armRx = -0.15; T.armLx = -0.15; T.swordRx = 3.0; T.swordLx = 3.0;
+    T.legLx = 0.42; T.legRx = -0.2; T.shinL = 0.5; T.shinR = 0.34;
+  } else if (h.openT > 0 && f.state === 'idle'){
+    /* abertura pós-frase: lâminas baixas, peito aberto — lê-se de longe */
+    T.torsoX = 0.4 + Math.sin(now / 340) * 0.04; T.headX = 0.38; T.drop = 0.18;
+    T.armRx = 0.25; T.armLx = 0.25; T.armRz = -0.55; T.armLz = 0.55;
+    T.swordRx = 2.95; T.swordLx = 2.95;
+    T.legLx = 0.36; T.legRx = -0.26; T.shinL = 0.42; T.shinR = 0.3;
+  } else if (f.state === 'stagger'){
+    if (h.kneelT > 0){
+      T.drop = 0.44; T.torsoX = 0.34; T.headX = 0.42;
+      T.legLx = -1.45; T.shinL = 2.0; T.legRx = 0.4; T.shinR = 1.5;
+      T.armRx = -0.5; T.armLx = -0.5; T.swordRx = 2.9; T.swordLx = 2.9;
+    } else {
+      T.torsoX = -0.3; T.headX = -0.32; T.drop = 0.1;
+      T.armRx = -1.7; T.armRz = -0.9; T.armLx = -1.7; T.armLz = 0.9;
+      T.swordRx = 1.2; T.swordLx = 1.2;
+    }
+  } else if (mv){
+    var red = mv.blade === 'red' || mv.blade === 'both';
+    var blue = mv.blade === 'blue' || mv.blade === 'both';
+    var holdP = wp < 0.72 ? ykEase(wp / 0.72) * 0.82 : 0.82 + ykEase((wp - 0.72) / 0.28) * 0.18;
+    if (mv.id === 'pisada'){
+      if (atkPhase === 'windup'){
+        T.legRx = ykLerp(-0.12, -1.55, holdP); T.shinR = ykLerp(0.14, 0.7, holdP);
+        T.armRx = -2.4; T.armLx = -2.4; T.swordRx = 0.4; T.swordLx = 0.4;
+        T.torsoX = -0.12; T.drop = 0.06;
+      } else if (atkPhase === 'active'){
+        T.legRx = ykLerp(-1.55, 0.3, Math.min(1, ap * 1.6)); T.shinR = 0.1;
+        T.armRx = -0.7; T.armLx = -0.7; T.torsoX = 0.42; T.drop = 0.3;
+      } else { T.torsoX = 0.3; T.drop = 0.2; }
+    } else if (mv.spin){
+      if (atkPhase === 'windup'){
+        T.armRx = ykLerp(-0.32, -1.45, holdP); T.armRz = ykLerp(-0.34, -1.25, holdP);
+        T.armLx = ykLerp(-0.32, -1.45, holdP); T.armLz = ykLerp(0.34, 1.25, holdP);
+        T.swordRx = ykLerp(2.65, 1.35, holdP); T.swordLx = T.swordRx;
+        T.drop = 0.2 * holdP; T.torsoY = -0.55 * holdP;
+      } else if (atkPhase === 'active'){
+        T.spin = ap * Math.PI * 2;
+        T.armRx = -1.45; T.armRz = -1.3; T.armLx = -1.45; T.armLz = 1.3;
+        T.swordRx = 1.35; T.swordLx = 1.35; T.drop = 0.14; T.torsoY = 0.4;
+      } else { T.spin = Math.PI * 2; T.drop = 0.1; T.torsoY = 0.3; }
+    } else if (mv.height === 'low'){
+      if (atkPhase === 'windup'){
+        if (red){ T.armRx = ykLerp(-0.32, 0.85, holdP); T.swordRx = ykLerp(2.65, 3.4, holdP); }
+        if (blue){ T.armLx = ykLerp(-0.32, 0.85, holdP); T.swordLx = ykLerp(2.65, 3.4, holdP); }
+        T.torsoX = 0.42 * holdP; T.drop = 0.24 * holdP; T.torsoY = (red ? -0.5 : 0.5) * holdP;
+      } else if (atkPhase === 'active'){
+        var sw = Math.min(1, ap * 1.5);
+        if (red){ T.armRx = ykLerp(0.85, -1.55, sw); T.armRz = ykLerp(-0.9, 0.55, sw); T.swordRx = 2.2; }
+        if (blue){ T.armLx = ykLerp(0.85, -1.55, sw); T.armLz = ykLerp(0.9, -0.55, sw); T.swordLx = 2.2; }
+        T.torsoX = 0.48; T.drop = 0.26; T.torsoY = red ? 0.55 : -0.55;
+      } else { T.torsoX = 0.3; T.drop = 0.14; }
+    } else if (mv.type === 'V'){
+      if (atkPhase === 'windup'){
+        if (red){ T.armRx = ykLerp(-0.32, -2.8, holdP); T.swordRx = ykLerp(2.65, 0.3, holdP); }
+        if (blue){ T.armLx = ykLerp(-0.32, -2.8, holdP); T.swordLx = ykLerp(2.65, 0.3, holdP); }
+        if (!red){ T.armRx = 0.45; } if (!blue){ T.armLx = 0.45; }
+        T.torsoX = -0.16 * holdP; T.torsoY = (red ? -0.42 : 0.42) * holdP;
+        T.legRx = -0.4; T.legLx = 0.35;
+      } else if (atkPhase === 'active'){
+        var cut = Math.min(1, ap * 1.7);
+        if (red){ T.armRx = ykLerp(-2.8, -0.5, cut); T.swordRx = ykLerp(0.3, 2.3, cut); }
+        if (blue){ T.armLx = ykLerp(-2.8, -0.5, cut); T.swordLx = ykLerp(0.3, 2.3, cut); }
+        T.torsoX = ykLerp(-0.16, 0.52, cut); T.drop = 0.12 * cut;
+        T.torsoY = red ? 0.3 : -0.3;
+      } else { T.torsoX = 0.34; T.drop = 0.08; }
+      if (mv.charge){ T.torsoX += 0.28; T.legLx = 0.55; T.legRx = -0.55; }
+    } else { /* horizontal */
+      if (atkPhase === 'windup'){
+        if (red){ T.armRx = ykLerp(-0.32, -1.4, holdP); T.armRz = ykLerp(-0.34, -1.35, holdP); T.swordRx = ykLerp(2.65, 1.3, holdP); }
+        if (blue){ T.armLx = ykLerp(-0.32, -1.4, holdP); T.armLz = ykLerp(0.34, 1.35, holdP); T.swordLx = ykLerp(2.65, 1.3, holdP); }
+        T.torsoY = (red ? -0.65 : 0.65) * holdP; T.drop = 0.08 * holdP;
+      } else if (atkPhase === 'active'){
+        var arc = Math.min(1, ap * 1.55);
+        if (red){ T.armRx = -1.4; T.armRz = ykLerp(-1.35, 0.95, arc); T.swordRx = 1.3; }
+        if (blue){ T.armLx = -1.4; T.armLz = ykLerp(1.35, -0.95, arc); T.swordLx = 1.3; }
+        T.torsoY = red ? 0.65 : -0.65; T.torsoX = 0.2;
+      } else { T.torsoY = red ? 0.35 : -0.35; T.torsoX = 0.14; }
+    }
+  }
+  if (!f._ykPose) f._ykPose = T;
+  var rate = atkPhase === 'active' ? 36 : atkPhase === 'windup' ? 10.5
+           : atkPhase === 'rec' ? 8 : 9;
+  var pk = rawDt > 0 ? 1 - Math.exp(-rate * rawDt / 1000) : 0;
+  var pc = f._ykPose;
+  for (var key in T){
+    if (key === 'spin') continue;
+    pc[key] += (T[key] - pc[key]) * pk;
+  }
+  var spin = T.spin || 0;
+
+  /* posição, encarar e queda */
+  var groundY = 0;
+  if (activeMap === 'arrozal' && !f.airborne){
+    if (onBoardwalk(f.x, f.z)) groundY = 0.12;
+    else if (inMudAt(f.x, f.z)) groundY = -0.055;
+  }
+  var bob = f.state === 'idle' && !f.airborne ? Math.sin(now / 460 + 2) * 0.022 : 0;
+  var roarShake = h.roarT > 0 && !reducedMotion ? Math.sin(now / 34) * 0.012 : 0;
+  pt.g.position.set(f.x + roarShake, f.airY + groundY - pc.drop * 0.62 + bob, f.z);
+  var targetYaw = h.faceA != null ? h.faceA : Math.atan2(P.x - f.x, P.z - f.z);
+  var dy = ((targetYaw - f.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  f.yaw += dy * (rawDt > 0 ? 1 - Math.exp(-11 * rawDt / 1000) : 0);
+  pt.g.rotation.y = f.yaw + spin;
+  if (f.state === 'dead'){
+    var fp = Math.min(1, f.deadT / 550);
+    pt.g.rotation.x = -(1 - Math.pow(1 - fp, 2)) * 1.5;
+  } else pt.g.rotation.x = 0;
+  pt.g.rotation.z = 0;
+
+  pt.torsoG.rotation.x = pc.torsoX;
+  pt.torsoG.rotation.y = pc.torsoY;
+  pt.hips.rotation.y = pc.torsoY * 0.45;
+  pt.headG.rotation.x = pc.headX;
+  pt.headG.rotation.y = -pc.torsoY * 0.55;
+  yk.armR.rotation.x = pc.armRx; yk.armR.rotation.z = pc.armRz;
+  yk.armL.rotation.x = pc.armLx; yk.armL.rotation.z = pc.armLz;
+  yk.foreR.rotation.x = pc.foreRx; yk.foreL.rotation.x = pc.foreLx;
+  yk.swordR.rotation.x = pc.swordRx; yk.swordL.rotation.x = pc.swordLx;
+  pt.legL.rotation.x = pc.legLx; pt.legR.rotation.x = pc.legRx;
+  pt.shinL.rotation.x = pc.shinL; pt.shinR.rotation.x = pc.shinR;
+  pt.legL.rotation.z = 0.07; pt.legR.rotation.z = -0.07;
+  yk.hairG.rotation.x = 0.06 + Math.sin(now / 640) * 0.045 - pc.torsoX * 0.22;
+  yk.hairG.rotation.z = Math.sin(now / 780) * 0.05 - pc.torsoY * 0.18;
+
+  /* fases no corpo */
+  var armorOn = h.phase === 1;
+  yk.armorL.visible = armorOn; yk.armorR.visible = armorOn;
+  yk.shinPlateL.visible = armorOn; yk.shinPlateR.visible = armorOn;
+  var blueBroken = h.phase >= 3;
+  yk.blueBlade.visible = !blueBroken;
+  yk.blueStub.visible = blueBroken;
+  yk.swordR.visible = !(h.disarmRedT > 0);
+  yk.swordL.visible = !(h.disarmBlueT > 0);
+  /* selos do peito: cada selo guarda um trecho das camadas */
+  var brokenL = (h.maxLayers || 6) - h.layers;
+  var sealAt = [2, (h.maxLayers || 6) - 2, h.maxLayers || 6];
+  var sealState = sealAt.map(function(at){
+    return brokenL >= at ? 2 : (brokenL >= at - 1 ? 1 : 0);
+  });
+  for (var si = 0; si < 3; si++){
+    var st = sealState[si], seal = yk.seals[si], sm = yk.sealMats[si];
+    seal.rotation.z = st === 1 ? 0.55 : 0;
+    var ss = st === 2 ? 0.72 : st === 1 ? 0.92 : 1;
+    seal.scale.set(ss, ss * 1.35, 0.45);
+    if (sm.userData._st !== st){
+      sm.userData._st = st;
+      if (st === 0){ sm.color.set(0xf2b83b); sm.emissive.set(0xf2b83b).multiplyScalar(0.35); }
+      else if (st === 1){ sm.color.set(0xd66a1e); sm.emissive.set(0xff5a12).multiplyScalar(0.5); }
+      else { sm.color.set(0x3a3630); sm.emissive.set(0x000000); }
+      sm.userData.baseEmissive = sm.emissive.clone();
+    }
+  }
+  /* lâminas acendem na telegrafia da própria cor */
+  var redGlow = mv && atkPhase === 'windup' && (mv.blade === 'red' || mv.blade === 'both')
+    ? 0.55 + wp * 1.5 : 0.55;
+  var blueGlow = mv && atkPhase === 'windup' && (mv.blade === 'blue' || mv.blade === 'both')
+    ? 0.55 + wp * 1.5 : 0.55;
+  yk.redBladeMat.emissive.set(0xff3a12).multiplyScalar(redGlow);
+  yk.blueBladeMat.emissive.set(0x2e9bff).multiplyScalar(blueGlow);
+  yk.eyeMat.emissive.set(0xff2222).multiplyScalar(h.roarT > 0 ? 2.2 : 0.9);
+  pt.weaponGlow = (mv && mv.blade === 'blue')
+    ? yk.swordL.userData.tip : yk.swordR.userData.tip;
+  /* cabelo em chamas na fúria */
+  if (h.phase >= 3 && f.state !== 'dead'){
+    yk.hairMat.emissive.set(0xff4a12).multiplyScalar(0.34 + Math.sin(now / 130) * 0.12);
+    yk.flameAcc += rawDt;
+    if (yk.flameAcc > 95 && phase === 'fight'){
+      yk.flameAcc = 0;
+      sparks(f.x, 2.05, f.z, '#ff5a2e', 3, 0.7,
+        { size:0.2, life:560, grav:-0.25, color2:'#ffc94d' });
+    }
+  } else {
+    yk.hairMat.emissive.copy(yk.hairMat.userData.baseEmissive);
+  }
+  /* flash de dano */
+  var flash = f.hitFlash > 0 ? Math.min(1, f.hitFlash / 170) * 0.55 : 0;
+  for (var mi = 0; mi < pt.mats.length; mi++){
+    var mt = pt.mats[mi];
+    if (mt === yk.redBladeMat || mt === yk.blueBladeMat || mt === yk.eyeMat ||
+        mt === yk.hairMat) continue;
+    if (mt.userData.baseEmissive){
+      mt.emissive.copy(mt.userData.baseEmissive);
+      if (flash > 0) mt.emissive.r += flash, mt.emissive.g += flash * 0.85, mt.emissive.b += flash * 0.7;
+    }
+  }
+  /* sombra, aura e marcas de perigo */
+  pt.shadowBlob.position.set(f.x, 0.026 + groundY, f.z);
+  pt.shadowBlob.scale.set(1.25, 0.9, 1);
+  pt.aura.position.set(f.x, 0.038 + groundY, f.z);
+  pt.auraMat.color.set(h.phase >= 3 ? 0xff3a12 : h.phase === 2 ? 0xff7a2e : 0xff5a2e);
+  var teleOn = !!(mv && atkPhase === 'windup' &&
+    (mv.spin || mv.id === 'pisada' || mv.hazard || mv.wave || mv.guardBreak));
+  yk.teleRing.visible = teleOn; yk.teleDisc.visible = teleOn;
+  if (teleOn){
+    var tr = mv.reach + 0.55;
+    yk.teleRing.scale.set(tr, tr, 1);
+    yk.teleDisc.scale.set(tr, tr, 1);
+    var pulse = 0.16 + wp * 0.3 + Math.sin(now / 90) * 0.05;
+    yk.teleMat.opacity = pulse + 0.14;
+    yk.teleDiscMat.opacity = pulse * 0.55;
+    var tc = mv.hazard === 'ice' ? 0x2e9bff : 0xff3a12;
+    yk.teleMat.color.set(tc); yk.teleDiscMat.color.set(tc);
+  }
+  var lineOn = !!(mv && mv.charge && atkPhase === 'windup');
+  yk.lineG.visible = lineOn;
+  if (lineOn) yk.lineG.rotation.y = Math.atan2(f.atkDirX, f.atkDirZ);
+}
+
+/* fogo e gelo no chão: círculos vivos, baratos e legíveis */
+var huntHazardMeshes = [];
+function syncHuntHazards(now){
+  if (!scene) return;
+  for (var i = huntHazardMeshes.length - 1; i >= 0; i--){
+    var rec = huntHazardMeshes[i];
+    if (huntHazards.indexOf(rec.hz) < 0){
+      scene.remove(rec.mesh);
+      disposeObjectTree(rec.mesh);
+      huntHazardMeshes.splice(i, 1);
+    }
+  }
+  for (var j = 0; j < huntHazards.length; j++){
+    var hz = huntHazards[j], found = null;
+    for (var k = 0; k < huntHazardMeshes.length; k++)
+      if (huntHazardMeshes[k].hz === hz) found = huntHazardMeshes[k];
+    if (!found){
+      var grp = new THREE.Group();
+      var isFire = hz.kind !== 'ice';
+      var discMat = new THREE.MeshBasicMaterial({
+        color:isFire ? 0xff5a12 : 0x7cc4ff, transparent:true,
+        opacity:isFire ? 0.34 : 0.4, depthWrite:false, side:THREE.DoubleSide,
+        blending:THREE.AdditiveBlending });
+      var disc = new THREE.Mesh(new THREE.CircleGeometry(hz.r, 20), discMat);
+      disc.rotation.x = -Math.PI / 2; disc.renderOrder = 4; grp.add(disc);
+      var ringMat = new THREE.MeshBasicMaterial({
+        color:isFire ? 0xffc94d : 0xd6f0ff, transparent:true,
+        opacity:0.65, depthWrite:false, side:THREE.DoubleSide,
+        blending:THREE.AdditiveBlending });
+      var ring = new THREE.Mesh(new THREE.RingGeometry(hz.r * 0.82, hz.r, 24), ringMat);
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.012; ring.renderOrder = 5; grp.add(ring);
+      grp.position.set(hz.x, 0.045, hz.z);
+      scene.add(grp);
+      found = { hz:hz, mesh:grp, discMat:discMat, ringMat:ringMat, seed:Math.random() * 6.28 };
+      huntHazardMeshes.push(found);
+    }
+    var remain = Math.max(0, 1 - hz.t / hz.dur);
+    var fade = Math.min(1, remain * 4);
+    found.mesh.position.set(hz.x, 0.045, hz.z); /* a onda viaja */
+    if (hz.kind !== 'ice'){
+      var fl = 1 + Math.sin(now / 72 + found.seed) * 0.09;
+      found.mesh.scale.set(fl, 1, fl);
+      found.discMat.opacity = (hz.kind === 'wave' ? 0.55 : 0.34) * fade;
+      found.ringMat.opacity = (hz.kind === 'wave' ? 0.9 : 0.65) * fade;
+      if (phase === 'fight' && Math.random() < 0.16)
+        sparks(hz.x, 0.16, hz.z, '#ff7a2e', 1, 0.55,
+          { size:0.19, life:520, grav:-0.3, color2:'#ffc94d' });
+    } else {
+      found.discMat.opacity = 0.4 * fade;
+      found.ringMat.opacity = 0.6 * fade;
+    }
+  }
+}
+
 function syncFighter(f, now, rawDt){
   var pt = f.parts; if (!pt) return;
+  if (f.isBoss){ syncYokai(f, now, rawDt); return; } /* v69 */
   var g = pt.g;
   var target = swordPose(f);
   /* Pose interpolada: nenhuma troca de estado (guarda, cambalear) dá tranco */
@@ -11575,6 +13440,7 @@ function render3D(rawDt){
     syncFighter(E, now, rawDt);
     updateParryGlint(now); /* v60: janela de aparo acende na lâmina */
   }
+  syncHuntHazards(now); /* v69: fogo/gelo no chão (limpa sozinho fora da caçada) */
   updateCamera(rawDt);
   if (inLobby){
     updateAltar(now, rawDt); /* v64: chama, névoa e pétalas do altar respirando */
@@ -14412,7 +16278,53 @@ function setText(id, txt){
   if (hudCache[id] === txt) return; hudCache[id] = txt;
   document.getElementById(id).textContent = txt;
 }
+function updateHuntHud(){
+  var hud = document.getElementById('huntHud');
+  if (!hud) return;
+  var on = !!(huntMode && hunt && phase !== 'attract' && phase !== 'matchEnd');
+  hud.classList.toggle('hidden', !on);
+  if (!on) return;
+  var brokenL = hunt.maxLayers - hunt.layers;
+  var sealAt = [2, hunt.maxLayers - 2, hunt.maxLayers];
+  var st = sealAt.map(function(at){
+    return brokenL >= at ? 2 : (brokenL >= at - 1 ? 1 : 0);
+  });
+  for (var i = 0; i < 3; i++){
+    var el = document.getElementById('seal' + (i + 1));
+    if (el) el.className = 'seal' + (st[i] === 1 ? ' cracked' : st[i] === 2 ? ' broken' : '');
+  }
+  var pl = document.getElementById('huntPhaseLbl');
+  if (pl) pl.textContent = YK_PHASES[hunt.phase].name + ' · ' + huntDiff().label +
+    (bossOpen() && !hunt.over ? ' · ABERTURA!'
+      : hunt.posture >= huntDiff().postureMax - 1 ? ' · postura cedendo' : '');
+  var fo = document.getElementById('huntFolego');
+  if (fo){
+    fo.textContent = hunt.folego ? '✦ Fôlego do Altar' : '✦ Fôlego do Altar usado';
+    fo.classList.toggle('used', !hunt.folego);
+  }
+}
 function syncHUD(force){
+  if (huntMode && hunt){
+    setText('roundLbl', 'CAÇADA');
+    var mm = Math.floor(hunt.elapsed / 60000), ss = Math.floor(hunt.elapsed / 1000) % 60;
+    setText('timerLbl', mm + ':' + (ss < 10 ? '0' : '') + ss);
+    setChip('armP', P.dropped ? 'Sem arma!' : (P.armCrip ? 'Braço ✕' : ''), (P.armCrip || P.dropped) ? 'hurt' : 'ok');
+    setChip('legP', P.legCrip ? 'Perna ✕' : '', P.legCrip ? 'hurt' : 'ok');
+    setChip('dirtP', '◍×' + P.dirt, '');
+    if (hudCache.dirtBtn !== P.dirt){
+      hudCache.dirtBtn = P.dirt;
+      var db = document.getElementById('btnDirt');
+      if (db){ db.setAttribute('data-count', String(Math.max(0, Math.min(3, P.dirt))));
+               db.setAttribute('aria-label', 'Terra nos olhos — restam ' + P.dirt); }
+    }
+    setChip('armE', 'Fase ' + ['I','II','III'][hunt.phase - 1], hunt.phase === 3 ? 'hurt' : 'ok');
+    setChip('legE', hunt.phase === 1 ? 'Armadura' : hunt.phase === 2 ? 'Sem armadura' : 'Fúria', hunt.phase === 3 ? 'hurt' : 'ok');
+    setChip('dirtE', hunt.phase === 3 ? '🔥' : '⚔', '');
+    updateHuntHud();
+    syncCooldowns();
+    return;
+  }
+  updateHuntHud();
   setText('roundLbl', 'ROUND ' + roundNum);
   setText('timerLbl', String(Math.max(0, Math.ceil(timeLeft))));
   function fill(f, pre){
@@ -14572,6 +16484,7 @@ document.getElementById('weaponCards').addEventListener('click', function(ev){
   var card = ev.target.closest('.weapon-card'); if (!card) return;
   if (window.Net && Net.active){ Net.pickChar(card.getAttribute('data-char')); return; }
   selChar = card.getAttribute('data-char');
+  huntMode = false; hunt = null; huntHazards.length = 0; /* v69 */
   enemyChar = pickEnemyChar(); /* rival sorteado entre os outros 3: arma nunca repete */
   document.querySelectorAll('.weapon-card').forEach(function(c){ c.classList.toggle('sel', c === card); });
   updateMatchupUI();
@@ -14593,6 +16506,7 @@ document.getElementById('diffSeg').addEventListener('click', function(ev){
   document.querySelectorAll('#diffSeg button').forEach(function(x){ x.classList.toggle('sel', x === b); });
   ensureAudio(); localSfx('confirm:' + selChar + ':' + selDiff);
 });
+/* v71: sem seletor de dificuldade da Caçada — Pesadelo é o nível único */
 /* A partida começa e o modo vertical entra no mesmo toque: é só
    layout da página, sem transição de navegador pra travar o duelo */
 var iconHintShown = false;
@@ -14605,6 +16519,30 @@ function showIconHint(){
   el.classList.add('show');
   setTimeout(function(){ el.classList.remove('show'); }, 4600);
 }
+function beginHunt(){
+  ensureAudio();
+  if (window.GnarkillAuth && GnarkillAuth.clearResultReward)
+    GnarkillAuth.clearResultReward();
+  autoPaused = false;
+  document.getElementById('setupPanel').classList.add('hidden');
+  document.getElementById('resultPanel').classList.add('hidden');
+  document.getElementById('touchControls').classList.add('on');
+  drawRandomMap(); /* v69: mapa sorteado, igual ao duelo */
+  startHunt();
+  showIconHint();
+  if (typeof kickFrameLoop === 'function') kickFrameLoop();
+  try { enterImmersive(); } catch(e){ /* segue no layout da página */ }
+}
+document.getElementById('btnHunt').addEventListener('click', function(){
+  ensureAudio();
+  if (window.Net && Net.active){
+    Net.statusFlash('A Caçada é solo por enquanto — saia da sala para caçar.');
+    localSfx('denied:' + selChar);
+    return;
+  }
+  localSfx('confirm:' + selChar + ':start');
+  beginHunt();
+});
 function beginMatch(){
   ensureAudio();
   if (window.GnarkillAuth && GnarkillAuth.clearResultReward)
@@ -14633,6 +16571,7 @@ document.getElementById('btnRematch').addEventListener('click', function(){
   ensureAudio();
   if (window.Net && Net.active){ Net.rematch(); return; }
   localSfx('confirm:' + selChar + ':rematch');
+  if (huntMode){ beginHunt(); return; } /* v69: caçar de novo, mapa sorteado */
   beginMatch();
 });
 document.getElementById('btnChange').addEventListener('click', function(){
@@ -14643,6 +16582,20 @@ document.getElementById('btnChange').addEventListener('click', function(){
   document.getElementById('touchControls').classList.remove('on');
   document.getElementById('resultPanel').classList.add('hidden');
   document.getElementById('setupPanel').classList.remove('hidden');
+  if (huntMode){ /* v69: sai da caçada e devolve o lobby do duelo */
+    huntMode = false; hunt = null; huntHazards.length = 0;
+    document.getElementById('btnRematch').textContent = 'Revanche';
+    document.getElementById('btnChange').textContent = 'Trocar de personagem';
+    var rw2 = document.getElementById('resultReward');
+    if (rw2) rw2.classList.add('hidden');
+    enemyChar = pickEnemyChar();
+    var oldE2 = E;
+    E = makeFighter(false, enemyChar, 2.4, -0.4);
+    E.ai = { thinkT:0, plan:'approach', guardUntil:0, atkCd:900, dirtCd:3500, parryArm:false, strafeDir:1, strafeT:0, smx:0, smz:0, strafeAmt:1, dashCd:1200, specialCd:1800, holdCrouchT:0, evadeT:0, evadeX:0, evadeZ:0, blindT:0, blindGuard:false };
+    if (typeof rebuildFighterMesh === 'function' && scene) rebuildFighterMesh(E, oldE2);
+    updateMatchupUI();
+    syncHUD(true);
+  }
   phase = 'attract';
   lobbyMusicStart(); /* v63: de volta ao lobby, trilha do lobby */
 });
@@ -15730,7 +17683,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v68 · 16/12/2026'; /* v68: ranking por pontos com pódio top 3 (ouro/prata/bronze); coreografia v67 e resto intactos */
+  var BUILD_ID = 'v71 · 17/12/2026'; /* v71: Caçada ao Yokai só no Pesadelo (nível único, 7 camadas, sem seletor no lobby); duelo, online e ranking intactos */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
