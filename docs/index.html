@@ -2158,8 +2158,8 @@ function endRound(winner, reason){
     /* v60: quem venceu volta à pose mala e faz o gesto-assinatura
        ampliado — chiburi preguiçoso, desdém, síncope ou furikaeshi */
     winner._gestKind = null;
-    winner._gestNext = performance.now() + 420;
-    winner._gestAmp = 1.35;
+    winner._gestNext = performance.now() + 300;
+    winner._gestAmp = 1.6; /* v67: gesto de vitória ampliado, depois do zanshin */
   }
   var title, sub;
   if (!winner){ title = 'EMPATE'; sub = reason; }
@@ -5704,6 +5704,109 @@ var IDLE_POSES = {
 /* Ashi sabaki: o passo de cada escola (a distância final é a mesma,
    muda o caminho — recolhe, desliza, carimba ou sai de lado) */
 var STEP_BY_CHAR = { gnarkill:'iai', momo:'suri', rei:'fumikomi', yuki:'taisabaki' };
+/* ============================================================
+   COREOGRAFIA DO GOLPE (v67, builds C/D/E do relatório) —
+   swing rítmico por escola redistribuindo o MESMO tempo:
+   nenhum windup/active/rec/cooldown muda, o contato e o
+   glint de aparo (235ms) acontecem no mesmo instante de
+   sempre; muda só COMO o corpo atravessa esse tempo.
+   - Gnarkill (iaijutsu/kama-jutsu): arma até ~55% da
+     preparação, segura quase imóvel com tensão (só tecido
+     e olhar), explode; zanshin curto e volta relaxando
+     pro ombro (nōtō preguiçoso). Passo iai: recolhe pouco,
+     segura até o fim.
+   - Rei (Jigen-ryū): sobe devagar e pesado até ~85% com
+     tremor de peso crescente, desaba num golpe só;
+     zanshin longo e presença, recuperação arrastada.
+     Fumikomi fundo, carimba no corte.
+   - Yuki (kusarigamajutsu): síncope em dois tempos — gira
+     a corrente, pausa curta fora do ritmo (a pose até
+     recua um fio), solta; tai sabaki sai da linha.
+   - Momo (naginatajutsu): dança contínua furikaeshi/
+     mochikae, sem ponto morto — a naginata desenha o
+     círculo inteiro na preparação e na volta; suri-ashi
+     desliza sem recolher.
+   A pausa varia um fio por golpe (f._choreoVar, sorteado
+   no startAttack, ±4,5% da preparação) pra não virar
+   metrônomo — variação só de curva visual: a altura do
+   golpe lê cedo em todos (pose >= ~60% armada bem antes
+   do contato) e o relógio do combate não sabe dela.
+   Online: protocolo intacto; cada tela desenha a curva
+   do seu lutador, contato/glint seguem o stateT de sempre.
+   ============================================================ */
+var CHOREO = {
+  gnarkill:{ armAt:0.55, zanshin:0.24, hip:1.15, whip:0.17, recoil:-0.07,
+             stepHold:0.88, cloth:1.15, chiburi:0.75, phrase:2 },
+  rei:     { armAt:0.85, zanshin:0.48, hip:1.30, whip:0.10, recoil:-0.31,
+             stepHold:0.80, cloth:0.80, chiburi:0.45, phrase:2 },
+  yuki:    { armAt:0.68, zanshin:0.34, hip:1.05, whip:0.23, recoil:-0.17,
+             stepHold:0.74, cloth:1.10, chiburi:0.35, phrase:2 },
+  momo:    { armAt:0.92, zanshin:0.38, hip:1.10, whip:0.14, recoil:0,
+             stepHold:0,    cloth:1.20, chiburi:1.15, phrase:3 }
+};
+function choreoOf(f){ return CHOREO[f.charId] || CHOREO.gnarkill; }
+function choreoSmooth(q){ q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); }
+/* Curva da preparação: pw 0..1 -> ew (quanto da pose armada),
+   hold (quanto da pausa tensa) e tension (envelope da pausa). */
+function choreoWind(f, pw){
+  var c = choreoOf(f), v = f._choreoVar || 0;
+  var armAt = c.armAt + v * 0.045;
+  if (f.atkType === 'S')
+    armAt = { gnarkill:0.50, rei:0.72, yuki:0.56, momo:0.74 }[f.charId] + v * 0.03;
+  armAt = Math.max(0.42, Math.min(0.94, armAt));
+  var ew, hold = 0, tension = 0;
+  if (f.charId === 'yuki' && f.atkType !== 'S'){
+    /* síncope: sobe, segura fora do ritmo recuando um fio, solta */
+    var dipT = 0.52 + v * 0.04;
+    var keys = [[0,0],[0.34,0.68],[dipT,0.60],[0.72,0.88],[1,1]];
+    ew = 1;
+    for (var i=1;i<keys.length;i++){
+      if (pw <= keys[i][0]){
+        var q = (pw - keys[i-1][0]) / Math.max(0.001, keys[i][0] - keys[i-1][0]);
+        ew = keys[i-1][1] + (keys[i][1] - keys[i-1][1]) * choreoSmooth(q);
+        break;
+      }
+    }
+    hold = Math.max(0, Math.min(1, (pw - 0.34) / 0.38));
+    tension = Math.sin(Math.max(0, Math.min(1, (pw - 0.34) / 0.38)) * Math.PI);
+  } else if (f.charId === 'momo' && f.atkType !== 'S'){
+    /* dança contínua: nunca para, o círculo se desenha inteiro */
+    ew = 0.15 * pw + 0.85 * choreoSmooth(pw);
+    tension = Math.sin(pw * Math.PI) * 0.5;
+  } else if (f.charId === 'rei'){
+    /* peso: sobe devagar, cada vez mais lento e tremendo, desaba */
+    ew = Math.pow(choreoSmooth(pw / armAt), 1.2);
+    hold = Math.max(0, Math.min(1, (pw - armAt) / Math.max(0.01, 1 - armAt)));
+    tension = Math.sin(hold * Math.PI) * 0.7 + Math.pow(pw, 3) * 0.5;
+    ew += Math.sin(hold * Math.PI) * 0.02;
+  } else {
+    /* iai: arma rápido, pausa tensa quase imóvel, explode */
+    ew = choreoSmooth(pw / armAt);
+    hold = Math.max(0, Math.min(1, (pw - armAt) / Math.max(0.01, 1 - armAt)));
+    tension = Math.sin(hold * Math.PI);
+    ew += tension * 0.03; /* enrola um fio além da forma, sem sair dela */
+  }
+  return { ew:Math.max(0, Math.min(1.03, ew)), hold:hold,
+           tension:Math.max(0, Math.min(1, tension)), armAt:armAt };
+}
+/* Curva da recuperação: zanshin segurado por escola, depois
+   chiburi/nōtō de volta à pose mala. Debana/oji seguram mais. */
+function choreoRec(f, pr){
+  var c = choreoOf(f), v = f._choreoVar || 0;
+  var hold = c.zanshin + v * 0.04;
+  if (f.atkType === 'S') hold = Math.max(hold, 0.44);
+  if (f._zanshinBoostUntil && simTime <= f._zanshinBoostUntil) hold += 0.12;
+  hold = Math.max(0.14, Math.min(0.62, hold));
+  var qr = Math.max(0, Math.min(1, (pr - hold) / (1 - hold)));
+  var er;
+  if (f.charId === 'gnarkill') er = 1 - Math.pow(1 - qr, 2); /* relaxa pro ombro */
+  else if (f.charId === 'rei') er = Math.pow(choreoSmooth(qr), 1.3); /* presença arrastada */
+  else if (f.charId === 'yuki') er = choreoSmooth(qr) + Math.sin(qr * Math.PI * 2) * 0.04 * (1 - qr);
+  else er = choreoSmooth(qr); /* Momo: o círculo continua na volta */
+  er -= 0.1 * Math.sin(Math.min(1, pr / hold) * Math.PI) * (1 - qr);
+  return { er:Math.max(-0.06, Math.min(1, er)), hold:hold, qr:qr,
+           settle:Math.sin(qr * Math.PI) };
+}
 var CHAR_MOVES = {};
 CHAR_KEYS.forEach(function(ck){
   CHAR_MOVES[ck] = {};
@@ -5862,6 +5965,11 @@ function startAttack(f, type, fromCombo, low){
   f.atkWhoosh = false; f.atkWhiffFx = false;
   f.atkKey = spec.key; f.atkHeight = spec.height; f.atkZone = spec.zone; f.atkLow = spec.low;
   f.atkMove = mv; f.atkStep = 0;
+  /* v67: pausa do swing varia um fio por golpe (só curva visual,
+     tempo total intacto); contra-ataque logo após aparar é oji */
+  f._choreoVar = Math.random() * 2 - 1;
+  f._ojiAtk = !!(f._ojiUntil && simTime <= f._ojiUntil);
+  f._ojiUntil = 0;
   f.bufferedAtk = null; f.comboTried = false;
   delete f.buf[type === 'V' ? 'atkV' : (type === 'S' ? 'atkS' : 'atkH')];
   f.vx *= 0.42; f.vz *= 0.42; /* entra no golpe deslizando, com o embalo do passo */
@@ -5899,14 +6007,17 @@ function atkStepTarget(f, tm){
     var p = t / tm.windup;
     var style = f.atkMove ? f.atkMove.step : '';
     if (style === 'suri'){
-      /* Suri-ashi da naginata: desliza contínuo, sem recolher */
-      return lunge * 0.88 * (p * p * (3 - 2 * p));
+      /* Suri-ashi da naginata (v67): desliza contínuo sem recolher,
+         acelerando no fim do círculo — dança, não arranque */
+      return lunge * 0.88 * (0.3 * (p * p * (3 - 2 * p)) + 0.7 * p * p * p);
     }
-    /* v35: recolhe mais fundo e segura enrolado por mais tempo —
-       o avanço explode só no fim da preparação, junto do corte */
-    var recoil = style === 'fumikomi' ? -0.27 : style === 'thrust' ? -0.25
-               : style === 'iai' ? -0.09 : -0.19;
-    var hold = style === 'iai' ? 0.86 : style === 'fumikomi' ? 0.84 : 0.8;
+    /* v67: recolhimento e pausa do passo por escola (distância
+       final idêntica): fumikomi fundo do Rei, iai quase imóvel do
+       Gnarkill, tai sabaki da Yuki soltando mais cedo na síncope,
+       tsuki da Momo puxando o cabo e deslizando */
+    var chStep = choreoOf(f);
+    var recoil = style === 'thrust' ? -0.14 : chStep.recoil;
+    var hold = style === 'thrust' ? 0.82 : chStep.stepHold;
     if (p < hold){
       var rp = p / hold;
       return recoil * (rp * rp * (3 - 2 * rp));
@@ -5916,12 +6027,17 @@ function atkStepTarget(f, tm){
   }
   if (t < tm.windup + tm.active){
     var p2 = (t - tm.windup) / tm.active;
-    return lunge * 0.88 + lunge * 0.12 * p2;
+    /* fumikomi carimba: o pé planta quase todo no começo do corte;
+       os outros atravessam o resto do passo com o arco */
+    var plant = f.charId === 'rei' ? Math.min(1, p2 * 1.7)
+              : f.charId === 'gnarkill' ? Math.min(1, p2 * 1.35) : p2;
+    return lunge * 0.88 + lunge * 0.12 * plant;
   }
   /* Zanshin: o passo fica cravado no fim do corte e só recua
-     na segunda metade da recuperação, de volta ao kamae */
+     depois da pausa da escola (v67: Rei segura, Gnarkill solta) */
   var p3 = Math.min(1, (t - tm.windup - tm.active) / Math.max(1, tm.rec));
-  var q3 = Math.max(0, (p3 - 0.38) / 0.62); /* zanshin segurado (v41) */
+  var zHold = choreoOf(f).zanshin;
+  var q3 = Math.max(0, (p3 - zHold) / (1 - zHold));
   return lunge - lunge * 0.48 * (q3 * q3 * (3 - 2 * q3));
 }
 var ZONE_H = { head:1.38, torso:0.92, arm:0.98, leg:0.32 };
@@ -6038,6 +6154,7 @@ function resolveHit(att, def){
     var isParry = sincePress <= PARRY_WINDOW + (def._parryBonusMs || 0);
     if (!def.isPlayer && def.ai && def.ai.parryArm){ isParry = true; def.ai.parryArm = false; }
     if (isParry){
+      def._ojiUntil = simTime + 1150; /* v67: contra-ataque imediato vira oji-waza */
       hitstop(); att.combo = 0; att.bufferedAtk = null;
       sfx('parry:' + def.charId + ':' + att.charId); sparks(def.x, hy, def.z, '#ffe9a8', 24, 3.4, { size:0.2, life:560 });
       if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffd166', 0.95, -pd.x, -pd.z);
@@ -6091,6 +6208,20 @@ function resolveHit(att, def){
   }
 
   /* Golpe limpo */
+  /* v67 debana/oji: cortar o rival DURANTE a preparação dele é
+     debana-waza; conectar logo depois de aparar é oji-waza.
+     Reconhecimento de leitura, não golpe novo: mesmo dano, mesma
+     zona — só hitstop um fio maior, banner e zanshin mais longo. */
+  var defWind = (def.state === 'atk' && def.atkMove)
+    ? atkTimings(def, def.atkType).windup : 0;
+  var isDebana = defWind > 0 && def.stateT < defWind && def.stateT > 40;
+  var isOji = !!att._ojiAtk;
+  if (isDebana || isOji){
+    att._zanshinBoostUntil = simTime + 1600;
+    slowmoTarget = 0.3; slowmoT = Math.max(slowmoT, 150);
+    impactFrame(0.85, 'gold');
+  }
+  att._ojiAtk = false;
   var thirdChain = att.charId === 'gnarkill' && att.atkType === 'V' && att.combo >= 3;
   if (att.atkSpecial){
     soulPuff(def.x, hy, def.z, 1.45);
@@ -6105,7 +6236,9 @@ function resolveHit(att, def){
   }
   if (zone === 'head' || zone === 'torso'){
     knock(def, pd.x, pd.z, att.charId === 'rei' ? 4.2 : 2.2); /* super forte: o corpo voa */
-    killFighter(def, zone === 'head' ? 'Golpe fatal na cabeça' : 'Golpe fatal no tronco');
+    killFighter(def, (zone === 'head' ? 'Golpe fatal na cabeça' : 'Golpe fatal no tronco') +
+      (isDebana ? ' · DEBANA — cortou a preparação dele' :
+       isOji ? ' · OJI — resposta do aparo' : ''));
     return true;
   }
   hitstop(); def.combo = 0; def.bufferedAtk = null;
@@ -6123,7 +6256,7 @@ function resolveHit(att, def){
       banner = { title:'ARMA NO CHÃO!', sub:(def.isPlayer?'Seu braço cedeu — a arma caiu!':def.name + ' perdeu a arma!'), t:0, dur:1100 };
     } else {
       def.armCrip = true;
-      banner = { title:'BRAÇO FERIDO!', sub:(def.isPlayer?'Seu braço da arma foi atingido':'O braço de ' + def.name + ' foi atingido'), t:0, dur:1100 };
+      banner = { title:(isDebana?'DEBANA! ':isOji?'OJI! ':'') + 'BRAÇO FERIDO!', sub:(def.isPlayer?'Seu braço da arma foi atingido':'O braço de ' + def.name + ' foi atingido') + (isDebana?' — no meio da preparação':isOji?' — na resposta do aparo':''), t:0, dur:1100 };
     }
   } else { /* leg */
     if (def.legCrip){
@@ -6134,7 +6267,7 @@ function resolveHit(att, def){
       return true;
     }
     def.legCrip = true;
-    banner = { title:'PERNA FERIDA!', sub:(def.isPlayer?'Sua perna foi atingida — sem shunpo, sem pulo':'A perna de ' + def.name + ' foi atingida'), t:0, dur:1100 };
+    banner = { title:(isDebana?'DEBANA! ':isOji?'OJI! ':'') + 'PERNA FERIDA!', sub:(def.isPlayer?'Sua perna foi atingida — sem shunpo, sem pulo':'A perna de ' + def.name + ' foi atingida') + (isDebana?' — no meio da preparação':isOji?' — na resposta do aparo':''), t:0, dur:1100 };
   }
   if (armored){
     banner = { title:'ELE NÃO PARA!', sub:(zone === 'arm' ? 'Braço ferido' : 'Perna ferida') + ', mas o Rei completa o golpe!', t:0, dur:1100 };
@@ -6181,6 +6314,7 @@ function resolveChainHit(p, def){
     var isParry = (simTime - def.guardPressT) <= PARRY_WINDOW + (def._parryBonusMs || 0);
     if (!def.isPlayer && def.ai && def.ai.parryArm){ isParry = true; def.ai.parryArm = false; }
     if (isParry){
+      def._ojiUntil = simTime + 1150; /* v67: contra-ataque imediato vira oji-waza */
       hitstop(); sfx('parry:' + def.charId + ':yuki');
       sparks(def.x, hy, def.z, '#ffe9a8', 22, 3.2, { size:0.2, life:560 });
       if (typeof impactBurst === 'function') impactBurst(def.x, hy, def.z, '#ffd166', 0.9, -pd.x, -pd.z);
@@ -6271,6 +6405,7 @@ function resolveSpecialHit(p, def){
     var isParry = (simTime - def.guardPressT) <= PARRY_WINDOW + (def._parryBonusMs || 0);
     if (!def.isPlayer && def.ai && def.ai.parryArm){ isParry = true; def.ai.parryArm = false; }
     if (isParry){
+      def._ojiUntil = simTime + 1150; /* v67: contra-ataque imediato vira oji-waza */
       /* Aparo perfeito: a onda parte, a chama apaga, as pétalas caem —
          e quem conjurou fica aberto um instante */
       hitstop(); sfx('parry:' + def.charId + ':' + att.charId);
@@ -6472,6 +6607,22 @@ function updateProjectiles(dt){
 /* ---------------- IA do Rei Esqueleto ---------------- */
 function aiInput(dt){
   var ai = E.ai, D = DIFFS[selDiff];
+  /* v67 IA em frases: intenções encadeadas por personagem com
+     respiro variável entre frases (tensão -> troca -> silêncio),
+     em vez de pressão constante sorteada a cada pensamento.
+     Defesa/reação/aparo NÃO respiram: só a iniciativa pausa. */
+  if (ai.phraseN == null){ ai.phraseN = 0; ai.breathT = 0; ai.phraseStep = 0; }
+  if (ai.breathT > 0) ai.breathT -= dt;
+  var aiBreathing = ai.breathT > 0;
+  function aiPhraseHit(){
+    ai.phraseN++;
+    if (ai.phraseN >= choreoOf(E).phrase){
+      ai.phraseN = 0; ai.phraseStep++;
+      var breathBase = selDiff === 'facil' ? 950 : selDiff === 'normal' ? 700 : 460;
+      ai.breathT = breathBase * (0.6 + Math.random() * 0.9); /* 0,28–1,43s conforme dificuldade */
+      ai.atkCd = Math.max(ai.atkCd, ai.breathT);
+    }
+  }
   var cm = E.char.ai || {}; /* personalidade do personagem rival */
   var inp = aiInput._inp ||
     (aiInput._inp = { mx:0, mz:0, crouch:false, guard:false, jump:false,
@@ -6598,7 +6749,16 @@ function aiInput(dt){
     if (d > myReach * (cm.range || 1) + 1.2) ai.plan = 'approach';
     else if (d < myReach * 0.55) ai.plan = r < 0.45 ? 'attack' : (r < 0.65 ? 'retreat' : 'hold');
     else ai.plan = r < aggro ? 'attack' : (r < aggro + 0.2 ? 'hold' : 'approach');
-    if (E.dirt > 0 && ai.dirtCd <= 0 && d > 2.8 && d < 7.5 && !rockBlocksSegment(E.x, E.z, P.x, P.z, 0.05) && Math.random() < D.dirt * (cm.dirt || 1)){ inp.dirt = true; ai.dirtCd = 4800; }
+    /* frase da escola: Rei encara (hold) antes de desabar, Yuki
+       orbita na borda do alcance, Momo circula, Gnarkill entra —
+       a intenção alterna com phraseStep, sem virar roteiro fixo */
+    if (aiBreathing && d <= myReach * (cm.range || 1) + 1.2)
+      ai.plan = (ai.phraseStep % 2 === 0) ? 'hold' : 'retreat';
+    else if (ai.plan === 'attack' && r < 0.3){
+      if (E.charId === 'rei' || E.charId === 'yuki') ai.plan = 'hold';
+      else if (E.charId === 'gnarkill' && d > myReach * 0.8) ai.plan = 'approach';
+    }
+    if (!aiBreathing && E.dirt > 0 && ai.dirtCd <= 0 && d > 2.8 && d < 7.5 && !rockBlocksSegment(E.x, E.z, P.x, P.z, 0.05) && Math.random() < D.dirt * (cm.dirt || 1)){ inp.dirt = true; ai.dirtCd = 4800; }
   }
 
   /* Escolha do golpe pela zona: perna ferida pede varredura baixa,
@@ -6629,7 +6789,13 @@ function aiInput(dt){
       }
     }
     else if (ai.plan === 'retreat'){ wantX = -toP.x + perp.x * ai.strafeAmt * 0.4; wantZ = -toP.z + perp.z * ai.strafeAmt * 0.4; }
-    else if (ai.plan === 'hold'){ wantX = perp.x * ai.strafeAmt * 0.55; wantZ = perp.z * ai.strafeAmt * 0.55; }
+    else if (ai.plan === 'hold'){
+      /* respirando, circula na borda do maai (seme) sem comprometer */
+      var holdAmt = aiBreathing ? 0.62 : 0.55;
+      var maaiPull = aiBreathing ? Math.max(-0.35, Math.min(0.35, (d - myReach * 1.05) * 0.5)) : 0;
+      wantX = perp.x * ai.strafeAmt * holdAmt + toP.x * maaiPull;
+      wantZ = perp.z * ai.strafeAmt * holdAmt + toP.z * maaiPull;
+    }
     /* v58: contorna a pedra em vez de empurrá-la — tangente pro
        lado que já conversa com a direção desejada */
     if (activeMap === 'pedras'){
@@ -6657,21 +6823,21 @@ function aiInput(dt){
     var spRangeOk = eSp.kind === 'souls'
       ? (d <= myReach + 0.9)
       : (d > myReach * 0.7 && d < 7.6 && !rockBlocksSegment(E.x, E.z, P.x, P.z, 0.12));
-    if (ai.atkCd <= 0 && ai.specialCd <= 0 && ai.evadeT <= 0 && canAttack(E, 'S') &&
+    if (!aiBreathing && ai.atkCd <= 0 && ai.specialCd <= 0 && ai.evadeT <= 0 && canAttack(E, 'S') &&
         spRangeOk && (ai.plan === 'attack' || ai.plan === 'hold') &&
         Math.random() < dt * 0.0006 * (selDiff === 'dificil' ? 1.5 : selDiff === 'normal' ? 1 : 0.55)){
       /* Poder especial é ocasião, não rotina: a IA conjura de vez em
          quando, com a mesma telegrafia longa que o jogador tem */
-      inp.atkS = true; ai.atkCd = 950 + Math.random()*600;
+      inp.atkS = true; aiPhraseHit(); ai.atkCd = Math.max(ai.atkCd, 950 + Math.random()*600);
       ai.specialCd = 2900 + Math.random()*2300; wantX = 0; wantZ = 0;
     }
-    else if (E.charId === 'yuki' && ai.atkCd <= 0 && ai.evadeT <= 0 && canAttack(E, 'H') &&
+    else if (!aiBreathing && E.charId === 'yuki' && ai.atkCd <= 0 && ai.evadeT <= 0 && canAttack(E, 'H') &&
         d > myReach + 0.2 && d < 6.6 && !rockBlocksSegment(E.x, E.z, P.x, P.z, 0.1) &&
         (ai.plan === 'attack' || ai.plan === 'hold')){
       /* Yuki rival atira a corrente de longe em vez de só correr pra cima */
-      inp.atkH = true; ai.atkCd = 780 + Math.random()*680; wantX = 0; wantZ = 0;
+      inp.atkH = true; aiPhraseHit(); ai.atkCd = Math.max(ai.atkCd, 780 + Math.random()*680); wantX = 0; wantZ = 0;
     }
-    else if (ai.plan === 'attack' && ai.atkCd <= 0 && d <= myReach + 0.35 && ai.evadeT <= 0){
+    else if (!aiBreathing && ai.plan === 'attack' && ai.atkCd <= 0 && d <= myReach + 0.35 && ai.evadeT <= 0){
       var pick = pickAtk(), want = pick.type; /* comum é o recurso de batalha; o ✦ é ocasião */
       if (!canAttack(E, want) && canAttack(E, want === 'V' ? 'H' : 'V')) want = want === 'V' ? 'H' : 'V';
       if (!canAttack(E, want)){
@@ -6682,16 +6848,18 @@ function aiInput(dt){
         else {
           if (want === 'V') inp.atkV = true; else inp.atkH = true;
           inp.crouch = pick.low; /* agachado + ataque = varredura nas pernas */
-          ai.atkCd = 180 + Math.random()*420;
+          aiPhraseHit();
+          ai.atkCd = Math.max(ai.atkCd, 180 + Math.random()*420);
         }
       }
     }
-    else if (ai.plan === 'hold' && d <= myReach && ai.atkCd <= 0 && Math.random() < dt * 0.00058){
+    else if (!aiBreathing && ai.plan === 'hold' && d <= myReach && ai.atkCd <= 0 && Math.random() < dt * 0.00058){
       var pick2 = pickAtk();
       if (canAttack(E, pick2.type)){
         if (pick2.type === 'V') inp.atkV = true; else inp.atkH = true;
         inp.crouch = pick2.low;
-        ai.atkCd = 240 + Math.random()*420;
+        aiPhraseHit();
+        ai.atkCd = Math.max(ai.atkCd, 240 + Math.random()*420);
       }
     }
   }
@@ -9577,6 +9745,15 @@ function syncMeshyFighter(f, pt, pose, atkPhase, now, rawDt){
        torção do tronco repartida pela cadeia da coluna */
     meshyAddDelta(bones.Hips,
       pt.hips.rotation.x, pt.hips.rotation.y, pt.hips.rotation.z, gQ, proc);
+    /* v67: ombros do modelo participam (hikite/abertura da pose)
+       e o quadril lidera um fio a mais na preparação — ossos
+       procedurais sobre o rest, levitação/deslize intactos */
+    meshyAddDelta(bones.LeftShoulder, 0, (pose.twist || 0) * 0.12,
+      (pose.armZ || 0) * 0.35, gQ, proc);
+    meshyAddDelta(bones.RightShoulder, 0, -(pose.twist || 0) * 0.1,
+      (pose.armBZ || 0) * 0.35, gQ, proc);
+    if (atkPhase === 'windup')
+      meshyAddDelta(bones.Hips, 0, (pose.twist || 0) * 0.14, 0, gQ, proc);
     var tx = pt.torsoG.rotation.x, ty = pt.torsoG.rotation.y, tz = pt.torsoG.rotation.z;
     meshyAddDelta(bones.Spine02, tx*0.25, ty*0.25, tz*0.25, gQ, proc);
     meshyAddDelta(bones.Spine01, tx*0.35, ty*0.35, tz*0.35, gQ, proc);
@@ -9884,8 +10061,37 @@ function swordPose(f){
     f._gestNext = performance.now() + 1600 + Math.random() * 1400;
   }
   if (f.state === 'dead') return poseFrom(POSE_DEAD, out);
-  if (f.state === 'stagger') return poseFrom(POSE_STAGGER, out);
-  if (f.state === 'guard') return poseFrom(form.guard, out);
+  if (f.state === 'stagger'){
+    /* cambaleio com corpo: balança e assenta, marra quebrada */
+    var stg = poseFrom(POSE_STAGGER, out);
+    var stDecay = Math.max(0, 1 - f.stateT / (f.staggerDur || 400));
+    var stNow = performance.now();
+    stg.roll += Math.sin(stNow/95) * 0.09 * stDecay;
+    stg.lean -= 0.1 * stDecay;
+    stg.armB += Math.sin(stNow/80 + 2) * 0.22 * stDecay;
+    stg.headPitch += 0.16 * stDecay; /* olhar cai */
+    stg.drop += 0.035 * stDecay;
+    return stg;
+  }
+  if (f.state === 'guard'){
+    /* guarda viva (v67): tensão respirando na kamae da escola,
+       olhar no rival — andar->guarda->ataque sem pose congelada */
+    var grd = poseFrom(form.guard, out);
+    var gNow = performance.now(), gPh = f.isPlayer ? 0 : 2.1;
+    var gBreath = Math.sin(gNow/540 + gPh) * 0.6 + Math.sin(gNow/347 + gPh) * 0.4;
+    grd.drop += 0.012 + Math.max(0, gBreath) * 0.014;
+    grd.twist += gBreath * 0.02;
+    grd.headYaw = (grd.headYaw || 0) - (grd.twist || 0) * 0.3;
+    grd.headPitch = (grd.headPitch || 0) - 0.04;
+    if (f.charId === 'rei') grd.pitch += Math.sin(gNow/26) * 0.012; /* peso treme */
+    else if (f.charId === 'yuki'){ /* corrente orbitando na guarda */
+      grd.armB += Math.sin(gNow/430 + gPh) * 0.3;
+      grd.armBZ += Math.sin(gNow/215 + gPh) * 0.16;
+    } else if (f.charId === 'momo') grd.wroll += Math.sin(gNow/620 + gPh) * 0.3;
+    else grd.pitch += Math.sin(gNow/700 + gPh) * 0.05; /* foice flutua */
+    if (f.armCrip || f.legCrip || f.dropped){ grd.lean += 0.06; grd.headPitch += 0.1; }
+    return grd;
+  }
   if (f.state === 'thrown') return poseFrom(POSE_THROWN, out);
   if (f.state === 'atk' && f.atkMove){
     var mv = f.atkMove, tm = atkTimings(f, f.atkType), t = f.stateT;
@@ -9901,14 +10107,33 @@ function swordPose(f){
          é essa pausa que deixa técnica, direção e altura claras pra
          quem defende, antes de o corte explodir */
       var pw = t / tm.windup;
-      /* No ✦ a pausa no ponto máximo é ainda mais longa: respiração
-         segurada de filme antes de o poder sair */
-      var qw = Math.min(1, pw / (f.atkType === 'S' ? 0.58 : 0.7));
-      var ew = qw * qw * (3 - 2 * qw);
-      var holdStart = f.atkType === 'S' ? 0.58 : 0.7;
-      var holdW = pw > holdStart ? (pw - holdStart) / (1 - holdStart) : 0;
-      var pull = holdW > 0 ? Math.sin(holdW * Math.PI) * 0.09 : 0;
-      var wp = mixPose(rest, mv.pose.w, ew + pull, spinTotal * 0.45 * ew, out);
+      /* v67 swing por escola no mesmo relógio: choreoWind decide
+         como atravessar a preparação (pausa tensa do iai, peso do
+         Jigen, síncope da corrente, círculo contínuo da naginata) */
+      var chw = choreoWind(f, pw);
+      var ew = chw.ew, holdW = chw.hold;
+      var wp = mixPose(rest, mv.pose.w, ew, spinTotal * 0.45 * Math.min(1, ew), out);
+      /* Corpo inteiro (v67): o quadril enrola ANTES do braço, o
+         ombro abre, a cabeça contra-gira mantendo o olhar no rival
+         e a arma atrasa um fio (chicote nasce no corte) */
+      var lead = Math.sin(Math.PI * Math.min(1, pw / Math.max(0.2, chw.armAt)));
+      if (f.charId === 'momo') lead = Math.sin(pw * Math.PI);
+      if (f.charId === 'yuki') lead = Math.sin(Math.min(1, pw / 0.72) * Math.PI);
+      var hipLead = lead * choreoOf(f).hip;
+      wp.twist += (mv.pose.w.twist || 0) * 0.24 * hipLead * (1 - Math.min(1, ew) * 0.45);
+      wp.drop += lead * 0.028 + chw.tension * 0.032;
+      wp.lean -= lead * 0.045; /* peso atrás antes de explodir */
+      wp.armZ += lead * 0.13;
+      wp.armBZ -= lead * 0.2; /* hikite: mão livre puxa ao quadril */
+      wp.headYaw = (wp.headYaw || 0) - (wp.twist || 0) * 0.3;
+      wp.headPitch = (wp.headPitch || 0) - chw.tension * 0.06;
+      var lagW = lead * (1 - Math.min(1, ew)) * choreoOf(f).whip;
+      wp.pitch -= lagW * (((mv.pose.w.pitch || 0) - (rest.pitch || 0)) >= 0 ? 1 : -1);
+      wp.yaw -= lagW * 0.7 * (((mv.pose.w.yaw || 0) - (rest.yaw || 0)) >= 0 ? 1 : -1);
+      if (f.charId === 'rei') wp.kneeR += lead * 0.14; /* fumikomi carrega */
+      else if (f.charId === 'momo') wp.kneeR += Math.sin(pw * Math.PI * 2) * 0.05;
+      else if (f.charId === 'yuki') wp.side = (wp.side || 0) + Math.sin(pw * Math.PI) * 0.07;
+      else wp.hop = (wp.hop || 0) + chw.tension * 0.012; /* levita tenso */
       /* Leitura da pré-animação (v40): braço de apoio abre pra fora,
          perna de base planta larga e o quadril enrola um palmo além
          da forma — silhueta armada inconfundível com idle e andar */
@@ -9918,28 +10143,40 @@ function swordPose(f){
       wp.legR *= 1 + ew * 0.2;
       wp.twist *= 1 + ew * 0.14;
       wp.drop += ew * 0.02;
-      if (holdW > 0){
-        /* Durante a pausa o corpo afunda e torce um pouco mais:
-           tensão acumulada, não pose congelada */
-        var coil = Math.sin(holdW * Math.PI);
+      if (chw.tension > 0){
+        /* Na pausa o corpo afunda e torce um pouco mais: tensão
+           acumulada, não pose congelada (✦ tensiona o dobro) */
+        var coil = chw.tension;
         var coilAmp = f.atkType === 'S' ? 1.9 : 1;
-        wp.drop += coil * 0.035 * coilAmp;
-        wp.twist += (mv.pose.w.twist || 0) * coil * 0.14 * coilAmp;
-        wp.lean -= coil * 0.03 * coilAmp;
-        wp.headPitch = (wp.headPitch || 0) - coil * 0.05; /* olhar cravado no rival */
+        wp.drop += coil * 0.03 * coilAmp;
+        wp.twist += (mv.pose.w.twist || 0) * coil * 0.13 * coilAmp;
+        wp.lean -= coil * 0.028 * coilAmp;
+        wp.headPitch = (wp.headPitch || 0) - coil * 0.045;
       }
       /* Detalhes vivos de cada escola durante a preparação */
       if (f.charId === 'yuki' && f.atkType === 'H'){
-        /* Furimawashi: a mão da corrente gira em círculo antes de soltar */
-        wp.armB += Math.sin(pw * Math.PI * 4) * 0.38 * ew;
-        wp.armBZ += Math.cos(pw * Math.PI * 4) * 0.34 * ew;
+        /* Furimawashi em síncope: a corrente desenha o arco, segura
+           fora do ritmo e acelera pra soltar (ângulo com respiro) */
+        var chainAng = pw * Math.PI * 4 + Math.sin(pw * Math.PI * 2) * 0.9;
+        wp.armB += Math.sin(chainAng) * 0.42 * Math.min(1, ew + 0.15);
+        wp.armBZ += Math.cos(chainAng) * 0.36 * Math.min(1, ew + 0.15);
+        wp.wroll += Math.sin(chainAng * 0.5) * 0.3 * ew;
       } else if (f.charId === 'momo' && f.atkType === 'H'){
-        wp.wroll += Math.sin(pw * Math.PI) * 1.35 * ew; /* furikaeshi: vira a lâmina */
+        /* furikaeshi completo: a lâmina vira por cima da cabeça
+           desenhando o círculo inteiro, sem ponto morto */
+        wp.wroll += pw * Math.PI * 1.7 * ew;
+        wp.yaw += Math.sin(pw * Math.PI) * 0.22 * ew;
+      } else if (f.charId === 'momo'){
+        wp.wroll += Math.sin(pw * Math.PI * 2) * 0.35 * ew; /* mochikae no tsuki */
       } else if (f.atkSpecial){
         wp.wroll += pw * 1.5 * ew; /* a arma gira devagar conjurando o poder */
         wp.armB += Math.sin(pw * Math.PI * 2) * 0.3 * ew; /* mão livre desenha o selo */
       } else if (f.charId === 'rei'){
-        wp.pitch += Math.sin(t / 26) * 0.022 * pw; /* a ōdachi treme de peso */
+        /* a ōdachi treme de peso, mais quanto mais perto de desabar */
+        wp.pitch += Math.sin(t / 24) * (0.012 + 0.04 * chw.tension) * pw;
+        wp.arm += Math.sin(t / 31) * 0.014 * chw.tension;
+      } else if (f.charId === 'gnarkill' && holdW > 0){
+        wp.pitch += Math.sin(t / 95) * 0.007; /* quase imóvel: só o tecido respira */
       }
       return finish(wp);
     }
@@ -9947,43 +10184,80 @@ function swordPose(f){
       /* Kiri: o corte chega quase todo no primeiro terço e atravessa */
       var pa = (t - tm.windup) / tm.active;
       var ea = 1 - Math.pow(1 - pa, 4);
-      var pose = pa < 0.5
-        ? mixPose(mv.pose.w, mv.pose.m, 1 - Math.pow(1 - pa*2, 5), 0, out)
-        : mixPose(mv.pose.m, mv.pose.s, 1 - Math.pow(1 - (pa*2 - 1), 3), 0, out);
+      /* v67: o corte atravessa no ritmo da escola — Gnarkill
+         explode, Rei desaba com peso pelo arco inteiro, Momo
+         dança o círculo, Yuki solta na síncope. Mesmo ativo. */
+      var paC = f.charId === 'gnarkill' ? Math.pow(pa, 0.78)
+              : f.charId === 'rei' ? pa * 0.72 + choreoSmooth(pa) * 0.28
+              : f.charId === 'momo' ? choreoSmooth(pa) * 0.45 + pa * 0.55
+              : Math.pow(pa, 0.88);
+      var pose = paC < 0.5
+        ? mixPose(mv.pose.w, mv.pose.m, 1 - Math.pow(1 - paC*2, 5), 0, out)
+        : mixPose(mv.pose.m, mv.pose.s, 1 - Math.pow(1 - (paC*2 - 1), 3), 0, out);
       pose.spin = spinTotal * (0.45 + 0.55 * ea);
-      /* Overshoot de filme: o tronco atravessa um palmo além do corte
-         e o tecido acompanha — sem mudar tempo nem alcance */
-      pose.lean += Math.sin(pa * Math.PI) * (f.atkType === 'S' ? 0.1 : 0.05);
-      pose.twist += Math.sin(pa * Math.PI) * (f.atkType === 'S' ? 0.12 : 0.05) *
-        ((mv.pose.s.twist || 0) >= 0 ? 1 : -1);
+      /* Overshoot de filme + chicote da arma (v67): quadril gira
+         através, tronco atravessa um palmo além, a arma atrasa na
+         entrada e chicoteia desenhando o arco — tempo intacto */
+      var whipA = Math.sin(pa * Math.PI) * choreoOf(f).whip;
+      pose.pitch += whipA * (((mv.pose.s.pitch || 0) - (mv.pose.w.pitch || 0)) >= 0 ? 1 : -1);
+      pose.yaw += whipA * 0.8 * (((mv.pose.s.yaw || 0) - (mv.pose.w.yaw || 0)) >= 0 ? 1 : -1);
+      pose.lean += Math.sin(pa * Math.PI) * (f.atkType === 'S' ? 0.1 : 0.055) * choreoOf(f).hip;
+      pose.twist += Math.sin(pa * Math.PI) * (f.atkType === 'S' ? 0.12 : 0.06) *
+        choreoOf(f).hip * ((mv.pose.s.twist || 0) >= 0 ? 1 : -1);
+      pose.drop += Math.sin(pa * Math.PI) *
+        (f.charId === 'rei' ? 0.045 : f.charId === 'gnarkill' ? 0.012 : 0.028);
+      pose.headYaw = (pose.headYaw || 0) - (pose.twist || 0) * 0.3; /* olhar no rival */
+      if (f.charId === 'yuki') pose.side = (pose.side || 0) + Math.sin(pa * Math.PI) * 0.05;
+      if (f.charId === 'momo') pose.wroll += Math.sin(pa * Math.PI) * 0.5;
       /* 3ª ceifada encadeada sobe como kiri-age, com saltinho */
       if (f.charId === 'gnarkill' && f.atkType === 'V' && f.combo >= 3)
         pose.hop += Math.sin(pa * Math.PI) * 0.13;
       return finish(pose);
     }
     var pr = Math.min(1, (t - tm.windup - tm.active) / Math.max(1, tm.rec));
-    /* Zanshin segurado (v35): o fim do corte fica cravado no primeiro
-       terço da recuperação — olhar no rival, perna esticada — e só
-       depois o corpo assenta de volta ao kamae, com respiro */
-    var zanshinHold = f.atkType === 'S' ? 0.44 : 0.3; /* ✦ segura o zanshin mais tempo */
-    var qr = Math.max(0, (pr - zanshinHold) / (1 - zanshinHold));
-    var er = qr * qr * (3 - 2 * qr)
-             - 0.12 * Math.sin(Math.min(1, pr / zanshinHold) * Math.PI) * (1 - qr);
+    /* Zanshin por escola (v67): Rei crava e fica, Gnarkill já
+       relaxa pro ombro (nōtō), Yuki recolhe em síncope, Momo
+       continua o círculo — mesma recuperação, presença própria */
+    var chr = choreoRec(f, pr);
+    var qr = chr.qr, er = chr.er;
     var rp = mixPose(mv.pose.s, rest, er, spinTotal, out);
-    /* Chiburi lento: sacode a lâmina no caminho de volta à guarda */
-    if (f.atkType === 'S')
-      rp.wroll += Math.sin(qr * Math.PI) * 0.95;
-    else if ((f.charId === 'gnarkill' || f.charId === 'rei') && f.atkType === 'V')
-      rp.wroll += Math.sin(qr * Math.PI) * 0.6;
-    else if (f.charId === 'momo' && f.atkType === 'H')
-      rp.wroll += Math.sin(qr * Math.PI) * 0.9; /* furikaeshi de volta */
+    if (pr < chr.hold){
+      /* zanshin vivo: afunda um fio, olhar cravado, arma firme */
+      var zEnv = Math.sin(Math.min(1, pr / chr.hold) * Math.PI);
+      rp.drop += zEnv * 0.02;
+      rp.headPitch = (rp.headPitch || 0) - zEnv * 0.05;
+      rp.twist += (mv.pose.s.twist || 0) * zEnv * 0.08;
+    }
+    /* Chiburi de cada escola no caminho de volta à pose mala */
+    rp.wroll += chr.settle * choreoOf(f).chiburi * (f.atkType === 'S' ? 1.35 : 1);
+    if (f.charId === 'momo') rp.yaw += chr.settle * 0.35; /* mochikae troca de lado */
     else if (f.charId === 'yuki' && f.atkType === 'H')
-      rp.armB += Math.sin(qr * Math.PI * 3) * 0.3 * (1 - qr); /* recolhe a corrente */
+      rp.armB += Math.sin(qr * Math.PI * 3) * 0.34 * (1 - qr); /* recolhe a corrente */
+    else if (f.charId === 'gnarkill')
+      rp.headYaw = (rp.headYaw || 0) + chr.settle * 0.18; /* desdém no nōtō */
+    rp.headYaw = (rp.headYaw || 0) - (rp.twist || 0) * 0.22 * (1 - qr);
     return finish(rp);
   }
   var idle = poseFrom(rest, out);
   var nowI = performance.now(), phI = f.isPlayer ? 0 : 2.1;
   var still = !f.moving && !f.airborne && !f.crouch;
+  /* v67 seme: na faixa de um passo do alcance (issoku-itto-no-
+     maai), parado ou andando devagar, a pose mala ganha ameaça
+     da escola — a leitura do golpe rápido começa ANTES dele.
+     Só pose: sem bônus, sem mudar alcance nem tempo. */
+  var semeTarget = 0;
+  if ((phase === 'fight' || phase === 'intro') && !f.airborne && !f.crouch &&
+      foe(f).state !== 'dead'){
+    var semeD = dist(), semeReach = f.weapon.reach + MIN_SEP;
+    if (semeD > semeReach * 0.68 && semeD < semeReach + 1.3 &&
+        (!f.moving || f.moveAmt < 0.45))
+      semeTarget = (f.armCrip || f.legCrip || f.dropped) ? 0.35 : 1;
+  }
+  var semeDt = Math.min(80, Math.max(0, nowI - (f._semeT || nowI)));
+  f._semeT = nowI;
+  f._semeAmt = (f._semeAmt || 0) + (semeTarget - (f._semeAmt || 0)) *
+    (semeDt > 0 ? 1 - Math.exp(-(semeTarget > (f._semeAmt || 0) ? 3.2 : 5) * semeDt/1000) : 0);
+  var seme = f._semeAmt;
   var hurtIdle = f.armCrip || f.legCrip || f.dropped;
   var gest = idleGestureState(f, nowI, still);
   /* v60: respiração visível de verdade parado (Rei quase não se mexe:
@@ -10038,16 +10312,16 @@ function swordPose(f){
          (ichimonji/jumonji), foice baixa oferecendo abertura falsa */
       var orbA = nowI/520 + phI + (f._orbitAcc || 0) +
                  (gest ? gest.orbitExtra : 0);
-      idle.armB += Math.sin(orbA) * 0.37;
-      idle.armBZ += Math.sin(orbA * 2) * 0.21;
-      idle.wroll += Math.cos(orbA) * 0.29;
+      idle.armB += Math.sin(orbA) * 0.37 * (1 + seme * 0.55);
+      idle.armBZ += Math.sin(orbA * 2) * 0.21 * (1 + seme * 0.4);
+      idle.wroll += Math.cos(orbA) * 0.29 * (1 + seme * 0.4);
       idle.pitch += sway2 * 0.13;
       idle.headYaw += Math.sin(orbA * 0.5) * 0.09; /* olhar segue o peso */
       idle.drop += Math.abs(Math.sin(nowI/690 + phI)) * 0.028; /* agachadinha elástica */
     } else if (f.charId === 'momo'){
       /* Dança devagar: peso trocando de perna no ritmo, naginata
          desenhando círculo, ponta do pé marcando o tempo */
-      idle.wroll += sway * 0.44;
+      idle.wroll += sway * 0.44 * (1 + seme * 0.5); /* ponta ameaça no seme */
       idle.yaw += sway2 * 0.085;
       idle.armB += sway2 * 0.24;
       idle.roll += sway * 0.06;
@@ -10056,6 +10330,25 @@ function swordPose(f){
       idle.drop += Math.abs(Math.sin(nowI/580 + phI)) * 0.024;
       idle.headPitch += sway2 * 0.045;
     }
+  }
+  if (seme > 0.01){
+    /* ameaça da escola: mistura a pose mala com a kamae de
+       ameaça (Rei rumo ao tonbo, Momo chūdan apontando, Gnarkill
+       foice descendo do ombro, Yuki foice baixa oferecendo) */
+    var threat = f.charId === 'rei' ? form.rest[2] : form.rest[1];
+    var semeK = seme * 0.38;
+    for (var ski=0; ski<POSE_CH.length; ski++){
+      var sk = POSE_CH[ski];
+      if (sk === 'headYaw' || sk === 'headPitch' || sk === 'wroll' ||
+          sk === 'side' || sk === 'hop' || sk === 'split') continue;
+      if (threat[sk] !== undefined) idle[sk] += (threat[sk] - idle[sk]) * semeK;
+    }
+    idle.headYaw = (idle.headYaw || 0) * (1 - seme * 0.6); /* olhar crava no rival */
+    idle.headPitch = (idle.headPitch || 0) - seme * 0.07;
+    if (f.charId === 'gnarkill') idle.pitch -= seme * 0.14;
+    else if (f.charId === 'rei'){ idle.pitch += seme * 0.5; idle.drop += seme * 0.03; }
+    else if (f.charId === 'momo') idle.arm -= seme * 0.18;
+    else if (f.charId === 'yuki') idle.drop += seme * 0.025;
   }
   if (gest) applyIdleGesture(idle, gest);
   return idle;
@@ -10242,8 +10535,12 @@ function syncFighter(f, now, rawDt){
   /* v35: preparação e recuperação com peso (interpolação mais lenta),
      corte continua explosivo. v41: ainda mais massa em tudo que não
      é o corte — o corpo chega na pose como quem tem peso de verdade */
-  var rate = atkPhase === 'active' ? 50 : atkPhase === 'windup' ? 15
-           : atkPhase === 'rec' ? 11 : (f.state === 'guard' ? 19 : 10);
+  /* v67: massa por escola na interpolação — Rei chega pesado,
+     Gnarkill responde seco; corte explosivo igual pra todos */
+  var rate = atkPhase === 'active' ? 50
+           : atkPhase === 'windup' ? ({ gnarkill:17, rei:11, yuki:15, momo:13 }[f.charId] || 15)
+           : atkPhase === 'rec' ? ({ gnarkill:13, rei:8.5, yuki:11, momo:10.5 }[f.charId] || 11)
+           : (f.state === 'guard' ? 19 : 10);
   var pk = rawDt > 0 ? 1 - Math.exp(-rate * rawDt/1000) : 0;
   var pc = f.poseCur;
   for (var pci=0; pci<POSE_CH.length; pci++){
@@ -10326,16 +10623,19 @@ function syncFighter(f, now, rawDt){
   if (f.moveTwistCur == null) f.moveTwistCur = 0;
   f.moveTwistCur += (moveTwist - f.moveTwistCur) * (rawDt > 0 ? 1 - Math.exp(-7 * rawDt/1000) : 0);
   var twistAmp = f.state === 'atk' ? (f.atkType === 'S' ? 1.34 : 1.18) : 1;
+  /* v67: quadril lidera na preparação e já atravessou no corte;
+     o tronco alcança depois — cadeia cinética legível */
+  var hipShare = atkPhase === 'windup' ? 0.5 : atkPhase === 'active' ? 0.3 : 0.38;
   if (pt.hips){
-    pt.hips.rotation.y = (pose.twist || 0) * 0.38 * twistAmp + f.moveTwistCur;
+    pt.hips.rotation.y = (pose.twist || 0) * hipShare * twistAmp * choreoOf(f).hip + f.moveTwistCur;
     pt.hips.rotation.z = ((f.moving && !f.airborne && f.state === 'idle')
       ? Math.sin(f.walkPhase) * 0.12 * f.moveAmt * (1 - hover) : 0)
       - f.rollCur * 0.45 * hover; /* quadril pende junto no deslize */
     pt.hips.rotation.x = (f.state === 'atk' ? (pose.lean || 0) * 0.3 : f.leanCur * 0.4 * hover);
   }
   if (pt.torsoG){
-    pt.torsoG.rotation.y = (pose.twist || 0) * 0.85 * twistAmp + f.moveTwistCur * 0.35
-      - ((f.moving && f.state === 'idle') ? Math.sin(f.walkPhase) * 0.16 * f.moveAmt * (1 - hover) : 0);
+    pt.torsoG.rotation.y = (pose.twist || 0) * (atkPhase === 'windup' ? 0.72 : 0.92) * twistAmp + f.moveTwistCur * 0.35
+      - ((f.moving && f.state === 'idle') ? Math.sin(f.walkPhase) * 0.16 * choreoOf(f).hip * f.moveAmt * (1 - hover) : 0);
   }
   var pitch = 0;
   if (f.state === 'dead'){ var fp = Math.min(1, f.deadT/550); pitch = -(1-Math.pow(1-fp,2)) * 1.5; }
@@ -10450,7 +10750,10 @@ function syncFighter(f, now, rawDt){
      a reaparição sem perder o lutador de vista. */
   f.shunpoAmt += ((f.dashT > 0 ? 1 : 0) - f.shunpoAmt) * (rawDt > 0 ? 1 - Math.exp(-18 * rawDt/1000) : 0);
   /* Squash & stretch: comprime armando, estica cortando, assenta depois */
-  var squashT = atkPhase === 'windup' ? -0.055 : atkPhase === 'active' ? 0.06
+  var squashT = atkPhase === 'windup'
+              ? ({ gnarkill:-0.04, rei:-0.085, yuki:-0.05, momo:-0.045 }[f.charId] || -0.055)
+              : atkPhase === 'active'
+              ? ({ gnarkill:0.075, rei:0.045, yuki:0.06, momo:0.055 }[f.charId] || 0.06)
               : atkPhase === 'rec' ? -0.02
               : (f.state === 'guard' ? -0.03 : Math.sin(now/460 + (f.isPlayer?0:2)) * 0.012);
   if (f.squashCur == null) f.squashCur = 0;
@@ -10566,12 +10869,16 @@ function syncFighter(f, now, rawDt){
   if (pt.cloths && pt.cloths.length){
     var clothDt = Math.min(0.05, Math.max(0.001, rawDt/1000));
     var conjuring = (f.atkSpecial && atkPhase === 'windup') ? 1 : 0;
-    var windX = velF*0.24 + f.moveAmt*0.48 + (f.airborne ? 0.5 : 0) /* v41: tecido voa atrás do passo */
+    /* v67: tecido/caudas/cabelo seguem com mola e atraso por
+       escola (Momo/Gnarkill voam, Rei pesa) — a ponta chicoteia
+       depois do corte e assenta no zanshin */
+    var clothK = choreoOf(f).cloth;
+    var windX = (velF*0.24 + f.moveAmt*0.48 + (f.airborne ? 0.5 : 0)
       + (f.dashT > 0 ? 1.6 : 0) + f.shunpoAmt*0.85
       + (atkPhase === 'windup' ? -0.32 : atkPhase === 'active' ? 1.1
-       : atkPhase === 'rec' ? 0.38 : 0);
-    var windZ = -velS*0.15 - f.rollCur*1.7
-      + (pose.twist || 0) * (atkPhase === 'active' ? 0.75 : 0.25);
+       : atkPhase === 'rec' ? 0.38 : 0)) * clothK;
+    var windZ = (-velS*0.15 - f.rollCur*1.7
+      + (pose.twist || 0) * (atkPhase === 'active' ? 0.85 : 0.3)) * clothK;
     for (var cli=0; cli<pt.cloths.length; cli++){
       var cl = pt.cloths[cli], cn = cl.segs.length;
       for (var csi=0; csi<cn; csi++){
@@ -10596,14 +10903,17 @@ function syncFighter(f, now, rawDt){
     }
   }
   if (pt.petals){
-    var petalOn = (f.state === 'idle' && !f.moving && !f.airborne && !f.crouch) ? 1 : 0;
+    /* v67: pétalas orbitam no idle e abrem no golpe, seguindo a dança */
+    var petalOn = ((f.state === 'idle' && !f.moving && !f.airborne && !f.crouch) ||
+                   f.state === 'atk') ? 1 : 0;
     f._petalAmt = (f._petalAmt || 0) + (petalOn - (f._petalAmt || 0)) *
       (rawDt > 0 ? 1 - Math.exp(-5 * rawDt/1000) : 0);
     pt.petals.visible = f._petalAmt > 0.03;
     if (pt.petals.visible){
       for (var pti2=0; pti2<pt.petals.children.length; pti2++){
-        var pa3 = now/900 + pti2 * (Math.PI*2/5) + detailPhase;
-        var pr3 = 0.6 * f._petalAmt;
+        var petalSpin = atkPhase === 'active' ? 340 : atkPhase === 'windup' ? 620 : 900;
+        var pa3 = now/petalSpin + pti2 * (Math.PI*2/5) + detailPhase;
+        var pr3 = (atkPhase === 'active' ? 1.05 : atkPhase === 'windup' ? 0.78 : 0.6) * f._petalAmt;
         var pm = pt.petals.children[pti2];
         pm.position.set(Math.cos(pa3)*pr3, Math.sin(now/640 + pti2*1.7)*0.16, Math.sin(pa3)*pr3);
         pm.rotation.set(now/700 + pti2, pa3, 0.6);
@@ -10616,7 +10926,7 @@ function syncFighter(f, now, rawDt){
     pt.headG.rotation.z = -f.rollCur * 0.55 + Math.sin(now/520 + detailPhase)*0.018;
     pt.headG.rotation.x = (f.state === 'atk' ? (pose.lean || 0)*0.28 : f.leanCur*0.35) + (pose.headPitch || 0);
     /* Metsuke: o olhar fica no rival mesmo com o quadril enrolado */
-    pt.headG.rotation.y = -(pose.twist || 0) * 0.55 - f.moveTwistCur * 0.5 + (pose.headYaw || 0)
+    pt.headG.rotation.y = -(pose.twist || 0) * (f.state === 'atk' ? 0.72 : 0.55) - f.moveTwistCur * 0.5 + (pose.headYaw || 0)
       + (atkPhase === 'windup' ? 0.14 : atkPhase === 'active' ? -0.1 : 0);
   }
   if (pt.shadowBlob){
@@ -10648,7 +10958,7 @@ function syncFighter(f, now, rawDt){
     }
     var glintFlash = f._glintFlashT
       ? Math.max(0, 1 - (now - f._glintFlashT) / 250) : 0; /* v60 */
-    var glowPulse = 0.34 + Math.sin(now/260)*0.045
+    var glowPulse = 0.34 + Math.sin(now/260)*0.045 + (f._semeAmt || 0) * 0.22
       + windProg * (f.atkSpecial ? 0.75 : 0.5)
       + (atkPhase === 'active' ? 0.38 : 0) + glintFlash * 0.95;
     pt.weaponGlow.scale.set(glowPulse, glowPulse, 1);
@@ -15254,7 +15564,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v66 · 16/12/2026'; /* v66: anti-crash de memória — música em streaming, descarte de meshes, texturas/DPR menores no celular */
+  var BUILD_ID = 'v67 · 16/12/2026'; /* v67: coreografia do golpe — swing por escola, corpo inteiro, seme/debana/oji, IA em frases (tempos totais e aparo 235ms intactos) */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
