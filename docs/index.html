@@ -1911,7 +1911,7 @@
           <button class="cta" id="btnJoinGo" type="button">Entrar</button>
         </div>
         <div class="hint">Teclado: <b>WASD</b> mover · <b>J</b> vertical · <b>K</b> horizontal · <b>C + J/K</b> varredura nas pernas · <b>F</b> especial ✦ · <b>L</b> defender/aparar · <b>Espaço</b> pular · <b>Shift</b> shunpo · <b>H</b> terra</div>
-        <div class="sfx-credit">Sons CC0: Kenney · StarNinjas · rubberduck · <span id="reiTripoMark">v86 · arena dobrada · câmera de luta: pronta · elenco FF7: pronto · coleta da arma: pronta · ōdachi Tripo: aguardando · foice Tripo: aguardando · naginata Tripo: aguardando</span></div>
+        <div class="sfx-credit">Sons CC0: Kenney · StarNinjas · rubberduck · <span id="reiTripoMark">v87 · delay online mínimo: pronto · arena dobrada · câmera de luta: pronta · elenco FF7: pronto · coleta da arma: pronta · ōdachi Tripo: aguardando · foice Tripo: aguardando · naginata Tripo: aguardando</span></div>
       </div>
 
       <div class="panel hidden" id="onlinePanel" aria-live="polite">
@@ -10963,13 +10963,13 @@ function startAttack(f, type, fromCombo, low){
      mas sem apagar a telegrafia — o rival ainda lê o golpe */
   f.atkWindMult = (f.charId === 'gnarkill' && type === 'V' && simTime - f.lastShunpoT <= 500) ? 0.75 : 1;
   f.state = 'atk'; f.stateT = 0;
-  /* online: o atraso de ida do comando do convidado (teto 50ms)
+  /* online: o atraso de ida do comando do convidado (teto 60ms)
      vira graça na janela de contato, NÃO adianta o relógio da
      animação — a coreografia lenta e legível é identidade do
      jogo e a telegrafia não encurta em nenhuma tela */
   f._atkGraceMs = (f._atkCompMs && simTime <= (f._atkCompUntil || 0))
-    ? Math.min(f._atkCompMs, 50) : 0;
-  f._atkCompMs = 0;
+    ? Math.min(f._atkCompMs, 60) : 0;
+  f._atkCompMs = 0; f._netHitHoldUsed = false; f._netHitHoldUntil = 0; f._netHitHoldMs = 0;
   f.atkType = type; f.atkSpecial = isSpecialAtk(f, type); f.atkThrows = isThrowAtk(f, type); f.fxAcc = 0; f.chargeRingT = 0; f.atkHitDone = false;
   if (f.atkSpecial) sfx('special:' + f.charId + ':windup'); /* o poder se anuncia já na preparação: som próprio = telegrafia */
   f.atkWhoosh = false; f.atkWhiffFx = false;
@@ -11294,7 +11294,7 @@ function resolveHit(att, def){
   if (def.guardHeld && !def.dropped && def.state !== 'atk'){
     var sincePress = simTime - def.guardPressT;
     /* online: o convidado reage a um snapshot atrasado; o anfitrião
-       credita min(RTT/2, 80ms) na janela de aparo dele (campo só
+       credita RTT/2+jitter/2 (teto 90ms) na janela de aparo dele (campo só
        existe no online — no solo vale a janela de sempre) */
     var isParry = sincePress <= PARRY_WINDOW + (def._parryBonusMs || 0);
     if (!def.isPlayer && def.ai && def.ai.parryArm){ isParry = true; def.ai.parryArm = false; }
@@ -11352,6 +11352,22 @@ function resolveHit(att, def){
     return true;
   }
 
+  /* v87 julgamento justo: contato limpo do anfitriao contra o
+     convidado segura ate 36ms pra guarda/aparo que ja esta em voo
+     chegar; se chegar, o ramo de defesa acima resolve na hora.
+     Troca explicita: so nesse caso o feedback do anfitriao atrasa
+     esse fio; sem guarda a caminho, o golpe limpo cai igual. */
+  if (window.Net && Net.active && Net.role === 'host' && att === P && def === E){
+    if (att._netHitHoldUntil && simTime < att._netHitHoldUntil) return false;
+    if (!att._netHitHoldUsed){
+      var holdMs = Math.min(36, Math.max(0, (Net.compParryMs || 0) - 12));
+      if (holdMs >= 8){
+        att._netHitHoldUsed = true; att._netHitHoldMs = holdMs;
+        att._netHitHoldUntil = simTime + holdMs;
+        return false;
+      }
+    }
+  }
   /* Golpe limpo */
   /* v67 debana/oji: cortar o rival DURANTE a preparação dele é
      debana-waza; conectar logo depois de aparar é oji-waza.
@@ -13623,7 +13639,7 @@ function updateFighter(f, inp, dt){
       }
     }
     /* Contato durante todo o arco ativo: entrar no alcance no meio do corte conecta */
-    if (!f.atkThrows && !f.atkHitDone && f.stateT >= tm.windup && f.stateT <= tm.windup + tm.active + 30 + (f._atkGraceMs || 0)){
+    if (!f.atkThrows && !f.atkHitDone && f.stateT >= tm.windup && f.stateT <= tm.windup + tm.active + 30 + (f._atkGraceMs || 0) + (f._netHitHoldMs || 0)){
       if (resolveHit(f, foe(f))) f.atkHitDone = true;
     }
     if (f.state !== 'atk') return; /* aparo/golpe interrompeu */
@@ -13818,7 +13834,7 @@ function frame(ts){
     if (shake > 0) shake = Math.max(0, shake - rawDt * 0.022);
     if (flashRed > 0) flashRed = Math.max(0, flashRed - rawDt * 0.001);
     if (window.Net && Net.guestInMatch()){
-      Net.guestFrame(rawDt); maybeRender(rawDt);
+      Net.guestFrame(rawDt); if (Net.frameSync) Net.frameSync(); maybeRender(rawDt);
       var gWork = performance.now() - workStart;
       if (gWork > 0 && gWork < 100) workEma += (gWork - workEma) * 0.06;
       if (rawDt > 0 && rawDt < 50){
@@ -13882,6 +13898,7 @@ function frame(ts){
       if (P.hitFlash > 0) P.hitFlash -= rawDt;
       if (E.hitFlash > 0) E.hitFlash -= rawDt;
     }
+    if (window.Net && Net.frameSync) Net.frameSync(); /* v87: snapshot sai logo apos simular, antes do render */
     maybeRender(rawDt);
     for (var k in pressed) delete pressed[k];
 
@@ -17734,7 +17751,7 @@ function reiMarkerUpdate(){
   function fmt(o){ return o.status === 'fallback' ?
     'fallback (' + o.etapa + ')' : o.status; }
   var tri = (window.ElencoFF7 && window.ElencoFF7.triangles) || {};
-  el.textContent = 'v86 · arena dobrada · câmera de luta: pronta · elenco FF7: pronto' +
+  el.textContent = 'v87 · delay online mínimo: pronto · arena dobrada · câmera de luta: pronta · elenco FF7: pronto' +
     (tri.gnarkill ? ' (G ' + tri.gnarkill + ' · R ' + (tri.rei || '?') +
       ' · M ' + (tri.momo || '?') + ' · Y ' + (tri.yuki || '?') + ' tri)' : '') +
     ' · coleta da arma: pronta' +
@@ -25647,7 +25664,7 @@ window.Net = (function(){
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar
      o mesmo; vai na tela, no diagnóstico e nas mensagens de sinalização */
-  var BUILD_ID = 'v86 · 18/12/2026'; /* v85: coleta da arma caída com exposição e contrajogo (pedido de Umbra) — desarme deixa de ser permanente: arma cai como entidade no ponto do desarme (malha deitada + anel no chão pros dois), dono recupera parando ou agachando sobre ela por 800ms dentro de raio 1,0, ajoelhado e vulnerável; sair do raio, correr através, pular/shunpo/terra ou tomar golpe zera o progresso; golpe limpo no braço desarmado segue matando, inclusive coletando; braço ferido fica depois de recuperar e novo golpe no braço desarma de novo; IA busca ou foge ponderando risco e guarda a arma do jogador orbitando e punindo com atraso por dificuldade; online sincroniza dropX/dropZ/dropYaw/pickupT no snapshot; Caçada igual pro jogador, yokai não coleta e Fôlego do Altar segue devolvendo; alcance/dano/tempos de golpe, contas, ranking e protocolo além do snapshot intactos. v84: elenco inteiro refeito nativo em blocos de campo FF7 (pedido de Umbra: simples, ajudando a animacao/coreografia, melhor desempenho de grafico e luta) — padrao unico: cabeca grande assentada, tronco baixo e largo em caixa, bracos/pernas articulados em blocos separados com vao de fundo, mao grande com palma no centro da origem da arma, tecido em planos de 2 triangulos com a mesma mola, cor chapada sem textura importada e sem casca de tinta nos corpos; Rei roxo/dourado com ombreiras enormes, capa longa e guarda alta, Momo rosa/branco com rabo lateral, flor e laco magenta, Yuki azul/branco com orelhas de ponta azul e UMA cauda grande branca de ponta azul, Gnarkill v83 mantido; armas Tripo nas maos de bloco com pegada e alcance iguais, odachi rigida sem exigir corpo Tripo; corpos Meshy/Tripo em reserva na fonte sem carregar; gameplay/alcance/tempos/rede/contas/ranking intactos. v83: refinamento do Gnarkill FF7 rumo a referencia gerada (print de Umbra: magro/alto, pernas de osso dominando, capuz pequeno, foice atravessando o tronco) — capuz enorme e baixo dominando a silhueta com beiral em V, corpo largo e baixo, saia do manto em prisma ate perto do chao cobrindo as pernas com so os pes de osso aparecendo, bracos de osso curtos e grossos, fecho de caveira e corrente grandes no peito, penas de corvo azul-marinho em leque atras do capuz e nos ombros, olhos vermelhos em fenda maiores, idle novo com mao baixa e foice em pe ao lado do corpo sem atravessar o tronco, altar mais de frente; mesmo rig de poses, gameplay/alcance/tempos/rede/contas/ranking intactos, Rei/Momo/Yuki intactos. v82: Gnarkill nativo em código no estilo de campo do FF7 original (blocos articulados, cor chapada, capuz angular, olhos vermelhos em fenda, penas de corvo simplificadas, fecho de caveira, corrente em caixas, braços/mãos/pés de osso em bloco, sem casca de tinta, algumas centenas de triângulos contados no build) no lugar do modelo Meshy de 13 mil triângulos — mesmo rig de poses (levitação baixa, deslize, shunpo, Comum encadeado, Talento, Colheita de Almas, aparo, dano por zona, queda, vitória), foice Tripo na palma de bloco com alcance visual igual, Meshy mantido embutido só como reserva de rollback sem carregar; gameplay/alcance/tempos/rede/contas/ranking intactos, Rei/Momo/Yuki intactos. v81: Momo low poly do Tripo (11.999 triângulos, rig 19 juntas, quantizada+gzip ~257 KB embutidos) no lugar da Momo procedural — pose do jogo dirigindo os ossos, pétalas orbitais intactas, fallback procedural com etapa no marcador do lobby; naginata do Tripo (2.500 triângulos, ~40 KB embutidos) na mão dela nos dois caminhos, largada no chão incluída, brilho de telegrafia no aro, fallback naginata por código; reajuste fino das âncoras do Rei (0,015;-0,028;0,090)->(0,028;-0,034;0,090) e do Gnarkill (0,027;0,144;-0,007)->(0,027;0,128;-0,004) pela régua da Momo procedural (origem da arma no centro da palma), desvio medido no comentário de cada sync; gameplay/alcance/tempos/rede/contas/ranking intactos, Yuki intacta. v80: foice do Tripo (2.499 triângulos, quantizada+gzip ~40 KB embutidos) na mão do Gnarkill — altar, luta e Caçada, largada no chão incluída, brilho de telegrafia na base da lâmina, fallback foice por código com etapa no marcador do lobby; âncora da arma no centro medido da palma no caminho Meshy e fallback procedural compensando tronco+ombro+cotovelo como o Rei na v78; gameplay/tempos/rede intactos. v77–v79: encaixe da ōdachi do Rei em três passadas (proporções remapeadas, idle em guarda alta com lâmina para cima, âncora no centro medido da palma). v76: ōdachi do Tripo (2.500 triângulos, quantizada+gzip ~41 KB embutidos) na mão do Rei Tripo — altar, luta e Caçada, largada no chão incluída, brilho de telegrafia na base da lâmina, fallback ōdachi por código com etapa no marcador do lobby; gameplay/tempos/rede intactos. v75: correção do Rei Tripo que não aparecia (IBM do GLB apontava acessor inexistente + nomes de osso sanitizados pelo GLTFLoader), loader com inflate próprio de reserva, erro por etapa e marcador no lobby; v74: Rei Esqueleto low poly do Tripo (12 mil, rig 19 juntas) no lugar do Rei procedural, pose do jogo dirigindo os ossos, fallback procedural; v73: game feel — hitstop visual proporcional (toque/aparo/guarda/ferimento/fatal), vibração casada com o SFX CC0, câmera respirando no fatal/especial, rastro por escola, reação por zona, arma caindo com peso, zanshin reforçado; simulação, tempos, aparo 235ms e protocolo online intactos */
+  var BUILD_ID = 'v87 · 19/12/2026'; /* v87 delay online minimo (pedido de Umbra): input do convidado e snapshot do anfitriao alinhados ao frame da simulacao/render (sem espera media de meio ciclo dos timers de 16ms; timer vira so reserva se o frame travar), fila do DataChannel sem bufferbloat (descarta snapshot/input velho acima de 4KB em vez de 16KB), interpolacao mais colada (proprio tau 24->12ms, rival 16+jitter*0,9 teto52 -> 12+jitter*0,65 teto42), predicao de movimento mais pronta (suavizacao 14->18/s, derretimento ao soltar 90->70ms), compensacao de aparo/golpe credita jitter com tetos 90/60ms e contato limpo contra o convidado segura ate 36ms pra guarda em voo chegar (troca documentada: feedback do anfitriao atrasa so nesse caso), snapshot sem stringify repetido no poda-eventos. Tempos/telegrafia/alcance/dano/contas/ranking intactos; delay zero de rede nao existe, prova final e dois aparelhos. */ /* v85: coleta da arma caída com exposição e contrajogo (pedido de Umbra) — desarme deixa de ser permanente: arma cai como entidade no ponto do desarme (malha deitada + anel no chão pros dois), dono recupera parando ou agachando sobre ela por 800ms dentro de raio 1,0, ajoelhado e vulnerável; sair do raio, correr através, pular/shunpo/terra ou tomar golpe zera o progresso; golpe limpo no braço desarmado segue matando, inclusive coletando; braço ferido fica depois de recuperar e novo golpe no braço desarma de novo; IA busca ou foge ponderando risco e guarda a arma do jogador orbitando e punindo com atraso por dificuldade; online sincroniza dropX/dropZ/dropYaw/pickupT no snapshot; Caçada igual pro jogador, yokai não coleta e Fôlego do Altar segue devolvendo; alcance/dano/tempos de golpe, contas, ranking e protocolo além do snapshot intactos. v84: elenco inteiro refeito nativo em blocos de campo FF7 (pedido de Umbra: simples, ajudando a animacao/coreografia, melhor desempenho de grafico e luta) — padrao unico: cabeca grande assentada, tronco baixo e largo em caixa, bracos/pernas articulados em blocos separados com vao de fundo, mao grande com palma no centro da origem da arma, tecido em planos de 2 triangulos com a mesma mola, cor chapada sem textura importada e sem casca de tinta nos corpos; Rei roxo/dourado com ombreiras enormes, capa longa e guarda alta, Momo rosa/branco com rabo lateral, flor e laco magenta, Yuki azul/branco com orelhas de ponta azul e UMA cauda grande branca de ponta azul, Gnarkill v83 mantido; armas Tripo nas maos de bloco com pegada e alcance iguais, odachi rigida sem exigir corpo Tripo; corpos Meshy/Tripo em reserva na fonte sem carregar; gameplay/alcance/tempos/rede/contas/ranking intactos. v83: refinamento do Gnarkill FF7 rumo a referencia gerada (print de Umbra: magro/alto, pernas de osso dominando, capuz pequeno, foice atravessando o tronco) — capuz enorme e baixo dominando a silhueta com beiral em V, corpo largo e baixo, saia do manto em prisma ate perto do chao cobrindo as pernas com so os pes de osso aparecendo, bracos de osso curtos e grossos, fecho de caveira e corrente grandes no peito, penas de corvo azul-marinho em leque atras do capuz e nos ombros, olhos vermelhos em fenda maiores, idle novo com mao baixa e foice em pe ao lado do corpo sem atravessar o tronco, altar mais de frente; mesmo rig de poses, gameplay/alcance/tempos/rede/contas/ranking intactos, Rei/Momo/Yuki intactos. v82: Gnarkill nativo em código no estilo de campo do FF7 original (blocos articulados, cor chapada, capuz angular, olhos vermelhos em fenda, penas de corvo simplificadas, fecho de caveira, corrente em caixas, braços/mãos/pés de osso em bloco, sem casca de tinta, algumas centenas de triângulos contados no build) no lugar do modelo Meshy de 13 mil triângulos — mesmo rig de poses (levitação baixa, deslize, shunpo, Comum encadeado, Talento, Colheita de Almas, aparo, dano por zona, queda, vitória), foice Tripo na palma de bloco com alcance visual igual, Meshy mantido embutido só como reserva de rollback sem carregar; gameplay/alcance/tempos/rede/contas/ranking intactos, Rei/Momo/Yuki intactos. v81: Momo low poly do Tripo (11.999 triângulos, rig 19 juntas, quantizada+gzip ~257 KB embutidos) no lugar da Momo procedural — pose do jogo dirigindo os ossos, pétalas orbitais intactas, fallback procedural com etapa no marcador do lobby; naginata do Tripo (2.500 triângulos, ~40 KB embutidos) na mão dela nos dois caminhos, largada no chão incluída, brilho de telegrafia no aro, fallback naginata por código; reajuste fino das âncoras do Rei (0,015;-0,028;0,090)->(0,028;-0,034;0,090) e do Gnarkill (0,027;0,144;-0,007)->(0,027;0,128;-0,004) pela régua da Momo procedural (origem da arma no centro da palma), desvio medido no comentário de cada sync; gameplay/alcance/tempos/rede/contas/ranking intactos, Yuki intacta. v80: foice do Tripo (2.499 triângulos, quantizada+gzip ~40 KB embutidos) na mão do Gnarkill — altar, luta e Caçada, largada no chão incluída, brilho de telegrafia na base da lâmina, fallback foice por código com etapa no marcador do lobby; âncora da arma no centro medido da palma no caminho Meshy e fallback procedural compensando tronco+ombro+cotovelo como o Rei na v78; gameplay/tempos/rede intactos. v77–v79: encaixe da ōdachi do Rei em três passadas (proporções remapeadas, idle em guarda alta com lâmina para cima, âncora no centro medido da palma). v76: ōdachi do Tripo (2.500 triângulos, quantizada+gzip ~41 KB embutidos) na mão do Rei Tripo — altar, luta e Caçada, largada no chão incluída, brilho de telegrafia na base da lâmina, fallback ōdachi por código com etapa no marcador do lobby; gameplay/tempos/rede intactos. v75: correção do Rei Tripo que não aparecia (IBM do GLB apontava acessor inexistente + nomes de osso sanitizados pelo GLTFLoader), loader com inflate próprio de reserva, erro por etapa e marcador no lobby; v74: Rei Esqueleto low poly do Tripo (12 mil, rig 19 juntas) no lugar do Rei procedural, pose do jogo dirigindo os ossos, fallback procedural; v73: game feel — hitstop visual proporcional (toque/aparo/guarda/ferimento/fatal), vibração casada com o SFX CC0, câmera respirando no fatal/especial, rastro por escola, reação por zona, arma caindo com peso, zanshin reforçado; simulação, tempos, aparo 235ms e protocolo online intactos */
   /* servidor próprio (Render Free — dorme após ~15 min parado
      e leva até ~1 min pra acordar; o cliente espera ~90 s
      mostrando "acordando o servidor" antes de anunciar erro) */
@@ -25681,7 +25698,7 @@ window.Net = (function(){
        depois vai só o número da troca (texto repetido a 60 Hz era
        ~80 bytes por snapshot durante todo o banner) */
     bannerSeq:0, bannerKey:null, bannerRepeat:0, guestBannerSeq:-1,
-    snapBytesLast:0, snapBytesAvg:null,
+    snapBytesLast:0, snapBytesAvg:null, lastSnapSentAt:0,
     createTries:0, joinTimer:null, openTimer:null, statusTimer:null,
     reconnecting:false, sig:null, via:null, ownSig:null, queueMode:false,
     fastConn:null, peerSid:null, peerBuild:null, peerBye:false, lastInSeq:0,
@@ -25702,7 +25719,7 @@ window.Net = (function(){
     /* latência medida (v34): RTT ida-e-volta amostrado, pipeline
        input->snapshot confirmado pelo ack, compensações aplicadas */
     rttSamples:[], rttAvg:null, rttP95:null, jitter:null, lastRtt:null, peerRtt:null,
-    pipeSamples:[], pipeAvg:null, compParryMs:0, compAtkMs:0, interpTau:30,
+    pipeSamples:[], pipeAvg:null, compParryMs:0, compAtkMs:0, interpTau:22,
     snapCount:0, snapWindowAt:0, snapPerSec:0, snapGapAvg:null, lastSnapAt:0,
     inputSent:0, inputWindowAt:0, inputPerSec:0, inputRecv:0, lastInputSentAt:0,
     inputSentAtBySeq:{},
@@ -25937,10 +25954,11 @@ window.Net = (function(){
       ? Net.fastConn : Net.conn;
     if (!conn || !conn.open) return false;
     var buf = connBuffered(conn);
-    /* fila >16KB já é snapshot/input velho demais: descarta este e
-       o próximo (16ms depois) sai fresco, sem acumular atraso */
-    if ((msg.t === 'snap' || msg.t === 'in') && buf > 16384) return false;
-    if (FAST_TYPES[msg.t] && buf > 65536) return false;
+    /* v87 bufferbloat: fila >4KB ja e snapshot/input velho demais
+       (snapshot tipica ~350B = 10+ pacotes parados); descarta este
+       e o proximo sai fresco, sem transformar fila em delay */
+    if ((msg.t === 'snap' || msg.t === 'in') && buf > 4096) return false;
+    if (FAST_TYPES[msg.t] && buf > 16384) return false;
     try { conn.send(msg); return true; } catch(e){ return false; }
   }
   /* ----- medição de latência (v34) -----
@@ -25954,17 +25972,18 @@ window.Net = (function(){
     if (Net.pipeAvg != null && Net.role === 'guest')
       return Net.pipeAvg + Net.interpTau * 0.55 + 8; /* + interpolação + frame */
     if (Net.rttAvg == null) return null;
-    return Net.rttAvg + SNAP_MS / 2 + Net.interpTau * 0.55 + 8;
+    return Net.rttAvg + Net.interpTau * 0.55 + 8; /* v87 frame-aligned: sem meio ciclo de timer */
   }
   function updateCompensation(rtt){
     if (!(rtt > 0)) return;
     /* tetos justos e documentados no diagnóstico: aparo do
-       convidado ganha min(RTT/2, 80ms); a janela de contato do
-       golpe dele ganha min(RTT/2, 50ms). Animação, telegrafia,
+       convidado ganha RTT/2+jitter/2 (teto 90ms); a janela de contato do
+       golpe dele ganha RTT/2+jitter*0,35 (teto 60ms). Animação, telegrafia,
        regras e balanceamento não mudam — a lentidão coreografada
        é identidade do jogo; só o julgamento compensa o atraso. */
-    Net.compParryMs = Math.round(Math.min(rtt / 2, 80));
-    Net.compAtkMs = Math.round(Math.min(rtt / 2, 50));
+    var jit = Math.min(Net.jitter || 0, 60);
+    Net.compParryMs = Math.round(Math.min(rtt / 2 + jit * 0.5, 90));
+    Net.compAtkMs = Math.round(Math.min(rtt / 2 + jit * 0.35, 60));
     if (Net.role === 'host' && typeof E !== 'undefined' && E)
       E._parryBonusMs = Net.compParryMs;
   }
@@ -25987,8 +26006,8 @@ window.Net = (function(){
     Net.lastRtt = ms;
     Net.ping = Net.rttAvg;
     /* buffer de interpolação adaptativo: rede estável interpola
-       colado (16ms), jitter alto abre o buffer até 52ms */
-    Net.interpTau = Math.max(16, Math.min(52, 16 + (Net.jitter || 0) * 0.9));
+       colado (12ms), jitter alto abre o buffer até 42ms */
+    Net.interpTau = Math.max(12, Math.min(42, 12 + (Net.jitter || 0) * 0.65));
     updateCompensation(Net.peerRtt || Net.rttAvg);
   }
   function recordPipe(ms){
@@ -26509,7 +26528,7 @@ window.Net = (function(){
     Net.rttSamples = []; Net.rttAvg = null; Net.rttP95 = null;
     Net.jitter = null; Net.lastRtt = null; Net.peerRtt = null;
     Net.pipeSamples = []; Net.pipeAvg = null;
-    Net.compParryMs = 0; Net.compAtkMs = 0; Net.interpTau = 30;
+    Net.compParryMs = 0; Net.compAtkMs = 0; Net.interpTau = 22;
     Net.ping = null;
     Net.seq = 0; Net.inSeq = 0; Net.lastInSeq = 0;
     Net.snap = null; Net.snapAt = 0; Net.events = []; Net.prevEv = [];
@@ -27481,7 +27500,7 @@ window.Net = (function(){
         if (k === 'atkV' || k === 'atkH' || k === 'atkS') newAtk = true;
       }
       /* golpe do convidado: credita o atraso de ida no início
-         (teto 50ms) se ele começar agora na simulação — só no
+         (teto 60ms) se ele começar agora na simulação — só no
          primeiro recebimento, repetição não renova a compensação */
       if (newAtk && typeof E !== 'undefined' && E){
         E._atkCompMs = Net.compAtkMs;
@@ -27551,7 +27570,7 @@ window.Net = (function(){
     var now = performance.now();
     /* toque manda na hora (force), sem esperar o ciclo de 16ms;
        coalescência só evita rajada de pacotes redundantes */
-    if (!force && now - Net.lastInputSentAt < 10) return;
+    if (!force && now - Net.lastInputSentAt < 7) return;
     /* toque velho demais (queda/reconexão) não dispara atrasado */
     Net.pressQueue = Net.pressQueue.filter(function(ev){
       return ev.sends < 3 && now - ev.at < 1000;
@@ -27944,14 +27963,15 @@ window.Net = (function(){
           for (var j = msg.ev.length - 1; j >= 0; j--)
             if (msg.ev[j]._repeat){ drop = j; break; }
         if (drop < 0) break;
+        size -= JSON.stringify(msg.ev[drop]).length + 1; /* v87: poda sem re-stringify do pacote inteiro */
         msg.ev.splice(drop, 1);
-        size = JSON.stringify(msg).length;
       }
       msg.ev.forEach(function(enc){ delete enc._repeat; });
       if (!msg.ev.length) delete msg.ev;
     }
     var ok = send(msg);
     if (ok){
+      Net.lastSnapSentAt = performance.now();
       Net.seq++;
       if (Array.isArray(msg.b)) Net.bannerRepeat++;
       noteSnapBytes(JSON.stringify(msg).length);
@@ -27961,7 +27981,23 @@ window.Net = (function(){
     }
     /* se a fila estava cheia, eventos ficam pra próxima tentativa
        com os mesmos ids — nada se perde nem duplica no convidado */
+    return ok;
   }
+  /* v87: sincronizacao alinhada ao frame. O convidado manda o input
+     de movimento no fim do proprio frame (toque ja ia na hora) e o
+     anfitriao manda a snapshot logo apos simular, antes do render:
+     some a espera media de meio ciclo (8ms) de cada timer de 16ms
+     fora de fase. Teto de ~125Hz pra tela de 120Hz nao dobrar o
+     trafego; o timer abaixo vira so reserva se o frame travar. */
+  Net.frameSync = function(){
+    if (!Net.active || !Net.connected || !Net.inMatch) return;
+    var now = performance.now();
+    if (Net.role === 'guest'){
+      if (now - Net.lastInputSentAt >= 7) sendGuestInput();
+    } else if (Net.role === 'host'){
+      if (now - (Net.lastSnapSentAt || 0) >= 8) sendSnapshot();
+    }
+  };
   /* Decode devolve o objeto que acceptSnapshot sempre consumiu */
   function decodeSnapshot(m){
     var d = {
@@ -28228,7 +28264,7 @@ window.Net = (function(){
       var dashCap = 2.05, dmag = Math.sqrt(pred.ox*pred.ox + pred.oz*pred.oz);
       if (dmag > dashCap){ pred.ox *= dashCap / dmag; pred.oz *= dashCap / dmag; }
     } else if (phase === 'fight' && freeState){
-      var kv = 1 - Math.exp(-14 * rawDt / 1000);
+      var kv = 1 - Math.exp(-18 * rawDt / 1000);
       pred.vx += (desX - pred.vx) * kv;
       pred.vz += (desZ - pred.vz) * kv;
       pred.ox += (pred.vx - (P._vxAuth || 0)) * rawDt / 1000;
@@ -28238,7 +28274,7 @@ window.Net = (function(){
       var omag = Math.sqrt(pred.ox*pred.ox + pred.oz*pred.oz);
       if (omag > cap){ pred.ox *= cap / omag; pred.oz *= cap / omag; }
       if (wmag <= 0.01){
-        var decay = Math.exp(-rawDt / 90);
+        var decay = Math.exp(-rawDt / 70);
         pred.ox *= decay; pred.oz *= decay;
       }
     } else {
@@ -28274,7 +28310,7 @@ window.Net = (function(){
     [P, E].forEach(function(f){
       if (f._tx !== undefined){
         var isOwn = f === P;
-        var tau = f.dashT > 0 ? 14 : (isOwn ? 24 : Net.interpTau);
+        var tau = f.dashT > 0 ? 10 : (isOwn ? 12 : Net.interpTau);
         var kk = 1 - Math.exp(-rawDt / tau);
         var tx = f._tx, tz = f._tz, ty = f._ty;
         if (!isOwn && phase === 'fight'){
@@ -28403,9 +28439,11 @@ window.Net = (function(){
         Net.remote.shunpoCam = null; Net.remote.dashMove = null;
         Net.remote.guardTap = false; Net.remote.pressCrouch = false;
       }
-      sendSnapshot();
+      /* v87: frame manda; timer so cobre frame travado/aba oculta */
+      if (!Net.inMatch || performance.now() - (Net.lastSnapSentAt || 0) > 28)
+        sendSnapshot();
     } else if (Net.role === 'guest' && Net.inMatch){
-      sendGuestInput();
+      if (performance.now() - Net.lastInputSentAt > 28) sendGuestInput();
     }
     if (Net.inMatch && !Net.frozen && performance.now() - Net.lastMsgAt > WATCHDOG_MS)
       onConnClosed(true);
