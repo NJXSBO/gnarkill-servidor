@@ -35,9 +35,13 @@ function createSignalingServer(options = {}) {
     allowedOrigins: options.allowedOrigins ??
       (process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim()) : ['*']),
     maxPayloadBytes: options.maxPayloadBytes ?? 64 * 1024, // SDP cabe folgado
-    rateLimitMax: options.rateLimitMax ?? 240,             // msgs por janela
+    rateLimitMax: options.rateLimitMax ?? 1200,            // msgs por janela (v518: estado direcionado 5x12Hz+hunt+pong do anfitriao de 6 ~= 68/s; 600/10s matava em ~9s)
     rateLimitWindowMs: options.rateLimitWindowMs ?? 10_000,
     maxRooms: options.maxRooms ?? 500,
+    maxRooms6: options.maxRooms6 ?? 500,       // v440: sala de 6 tambem tem teto
+    maxQueue6: options.maxQueue6 ?? 600,       // v440: fila de 6 idem
+    um6FillMinMs: options.um6FillMinMs ?? 25_000, // v567: fechar com bots so depois da espera (cliente: 30s)
+    room6IdleTtlMs: options.room6IdleTtlMs ?? 30 * 60_000, // v440
     maxConnectionsPerIp: options.maxConnectionsPerIp ?? 20,
     roomIdleTtlMs: options.roomIdleTtlMs ?? 30 * 60_000,   // sala vazia/parada expira
     reconnectGraceMs: options.reconnectGraceMs ?? 90_000,  // segura o lugar ao cair
@@ -54,8 +58,33 @@ function createSignalingServer(options = {}) {
     ntfy: options.ntfy ?? null, // {base, topic, fetchImpl} | null=off
   };
 
+  // v440: o que este servidor sabe fazer, anunciado no welcome e
+  // no /health — o cliente mostra no diagnostico em vez de adivinhar
+  // se fila/roster/volta existem (servidor antigo nao anuncia nada).
+  const SERVER440 = 'v603';
+  function caps440() {
+    return { server: SERVER440,
+      um6: { lobby416: true, resume: true,
+        resumeReplace: true, // v473: token troca socket velho
+        fog518: true, // v518: estado por destinatario (nevoa no fio)
+        guard567: true, // v567: rele de convidado so p/ anfitriao, fila sem rebroadcast, fill com idade
+        guard602: true, // v602: fill so os 6 primeiros, rele de anfitriao dirigido obrigatorio, broadcast da fila coalescido
+        guard603: true, // v603: largada quando a fila vira 6 prontos por saida/resto do fill; fill limpa ponteiro de quem caiu
+        fillMinMs: cfg.um6FillMinMs,
+        relay: ['input', 'press', 'state', 'secret', 'end',
+          'hunt', 'ping', 'pong'],
+        graceMs: cfg.reconnectGraceMs,
+        ratePerWindow: cfg.rateLimitMax,
+        rateWindowMs: cfg.rateLimitWindowMs },
+      origins: cfg.allowedOrigins.includes('*') ? 'aberta' : 'lista' };
+  }
+
   const rooms = new Map();       // code -> room
   const queue = [];              // matchmaking: quem espera partida
+  // v384 — Ultimo Mestre: fila de 6 + rele de estado (anfitriao simula).
+  // Sem ponto de ranking aqui: o modo nao reporta resultado.
+  const queue6 = [];             // quem espera partida de 6
+  const rooms6 = new Map();      // id -> {slots:[client|null]}
   const ipConnections = new Map();
   const httpClients = new Map(); // token -> client (transporte HTTP)
   const ntfyClients = new Map(); // cid -> client (ponte ntfy v49)
@@ -139,6 +168,7 @@ function createSignalingServer(options = {}) {
     invalid_winner: [400, 'Vencedor inválido.'],
     match_mismatch: [409, 'Jogadores não batem com o registro da partida.'],
     guest_no_points: [400, 'Partida valendo exige duas contas. Convidado não pontua.'],
+    invalid_settings: [400, 'Configuração inválida.'],
   };
 
   async function handleHttp(req, res) {
@@ -149,7 +179,8 @@ function createSignalingServer(options = {}) {
     }
     if (path === '/health' || path === '/') {
       const out = { ok: true, service: 'duelo-sinalizacao',
-        rooms: rooms.size, queue: queue.length, accounts: !!accounts, httpClients: httpClients.size, ntfyClients: ntfyClients.size,
+        ...caps440(), // v440
+        rooms: rooms.size, queue: queue.length, queue6: queue6.length, rooms6: rooms6.size, away6: [...rooms6.values()].reduce((n, r) => n + r.away.filter(a => a).length, 0), accounts: !!accounts, httpClients: httpClients.size, ntfyClients: ntfyClients.size,
         ntfyBridge: !!cfg.ntfy };
       if (url.searchParams.get('db') === '1' && accountsStore && accountsStore.ping) {
         try { out.db = (await accountsStore.ping()) ? 'ok' : 'sem-resposta'; }
@@ -180,7 +211,7 @@ function createSignalingServer(options = {}) {
       return handleHttpTransport(req, res,
         path === '/http/get' ? '/http/message' : '/http/poll', body);
     }
-    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result';
+    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result' || path === '/profile/achievements';
     if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
     if (!accounts) {
       return json(res, 503, { ok: false, error: 'accounts_unavailable',
@@ -269,6 +300,17 @@ function createSignalingServer(options = {}) {
           ? (match.rewards[profile.id] || null) : null;
         return json(res, 200, { ok: true, status: match.status, appliedNow,
           reward, profile: fresh }, req);
+      }
+      if (req.method === 'POST' && path === '/profile/achievements') {
+        // v93: insígnias/título da conta (união, sem pontos/XP/Elo)
+        const profile = await accounts.authenticate(bearer(req));
+        if (!profile) return json(res, 401, { ok: false, error: 'invalid_session',
+          message: 'Sessão expirada. Entra de novo.' }, req);
+        const body = await readJsonBody(req);
+        const out = await accounts.syncAchievements(profile.id, {
+          ids: body.ids, title: body.title,
+        });
+        return json(res, 200, { ok: true, ...out }, req);
       }
       if (req.method === 'GET' && path === '/ranking') {
         const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
@@ -492,6 +534,285 @@ function createSignalingServer(options = {}) {
     send(client, { type: 'presence', from: s.slot.role, room: roomState(s.room) });
   }
 
+
+  // ---- Ultimo Mestre (6 jogadores) ----
+  const UM6_CHARS416 = ['gnarkill', 'momo', 'rei', 'yuki',
+    'kuro', 'aoi', 'ren', 'tetsu'];
+  function um6Roster416() {
+    return queue6.map(e => ({ name: e.name || null,
+      character: e.character || null, ready: !!e.ready }));
+  }
+  function um6BroadcastWait() {
+    // v416: roster p/ vagas/nomes/pronto; cliente antigo ignora
+    // os campos novos e segue lendo count
+    const players = um6Roster416();
+    queue6.forEach((e, i) => send(e.client,
+      { type: 'um6-wait', count: queue6.length, players, you: i }));
+  }
+  // v602: broadcast da fila coalescido (pick/ready alternados
+  // nao viram amplificacao; teto ~3,3 broadcasts/s da fila)
+  let um6WaitTimer602 = null;
+  function um6BroadcastWaitSoon602() {
+    if (um6WaitTimer602) return;
+    um6WaitTimer602 = setTimeout(() => {
+      um6WaitTimer602 = null; um6BroadcastWait(); }, 300);
+    if (um6WaitTimer602.unref) um6WaitTimer602.unref();
+  }
+  function um6MaybeStart416() {
+    if (queue6.length < 6) return false;
+    const six = queue6.slice(0, 6);
+    // cliente antigo nunca manda pronto: nao trava a fila dele
+    const legacy = six.some(e => !e.lobby416);
+    if (!legacy && !six.every(e => e.ready)) return false;
+    um6StartMatch(queue6.splice(0, 6));
+    return true;
+  }
+  function um6RemoveFromQueue(client) {
+    const i = queue6.findIndex(e => e.client === client);
+    if (i >= 0) { queue6.splice(i, 1);
+      um6MaybeStart416(); // v603: 6 prontos largam na saida
+      um6BroadcastWaitSoon602(); }
+    client.queue6Entry = null;
+  }
+  function um6StartMatch(entries) {
+    const id = 'um6_' + randomToken();
+    // v416: sem repetir heroi — primeiro fica, duplicado troca
+    // pelo primeiro livre (mesma regra deterministica do cliente)
+    const used416 = new Set();
+    const players = entries.map(e => {
+      let ch = UM6_CHARS416.includes(e.character) &&
+        !used416.has(e.character) ? e.character : null;
+      if (!ch) ch = UM6_CHARS416.find(c => !used416.has(c));
+      used416.add(ch);
+      return { name: e.name || null, character: ch };
+    });
+    // v410: token por lugar p/ retomar apos queda (graca);
+    // away[slot] = quando caiu (null = presente)
+    const room = { id, slots: entries.map(e => e.client),
+      tokens: entries.map(() => randomToken()),
+      away: entries.map(() => null), players, createdAt: now(),
+      lastActivityAt: now() }; // v440
+    rooms6.set(id, room);
+    entries.forEach((e, slot) => {
+      e.client.queue6Entry = null;
+      e.client.um6 = { room, slot };
+      send(e.client, { type: 'um6-match', room: id, slot,
+        host: slot === 0, players, token: room.tokens[slot] });
+    });
+  }
+  function um6Broadcast(room, exceptSlot, msg) {
+    room.slots.forEach((c, i) => { if (c && i !== exceptSlot) send(c, msg); });
+  }
+  // v410: retomar o lugar com token dentro da graca
+  function handleUm6Resume(client, msg) {
+    const room = rooms6.get(msg.room);
+    const slot = msg.slot;
+    if (!room || !Number.isInteger(slot) || slot < 0 ||
+        slot >= room.slots.length || !room.tokens[slot] ||
+        msg.token !== room.tokens[slot]) {
+      return fail(client, 'bad_resume', 'Lugar nao retomavel.');
+    }
+    if (client.um6) return fail(client, 'already_in_room', 'Você já está numa partida de 6.');
+    // v473: token valido retoma mesmo com o socket velho
+    // meio-aberto (queda sem close): o velho perde o lugar
+    // ANTES de fechar, p/ o fechamento dele nao emitir
+    // peer-away depois do peer-back. Token errado ja foi
+    // recusado acima e nao derruba quem esta jogando.
+    const stale473 = room.slots[slot];
+    if (stale473 && stale473 !== client) {
+      stale473.um6 = null;
+      room.slots[slot] = null;
+      if (stale473.kind === 'ws') {
+        try { stale473.ws.close(1000, 'resumed'); } catch {}
+      }
+    }
+    um6RemoveFromQueue(client);
+    room.lastActivityAt = now(); // v440
+    room.slots[slot] = client;
+    room.away[slot] = null;
+    client.um6 = { room, slot };
+    send(client, { type: 'um6-resumed', room: room.id, slot,
+      host: slot === 0, players: room.players });
+    um6Broadcast(room, slot, { type: 'um6-peer-back', slot });
+  }
+  function handleUm6Queue(client, msg) {
+    if (client.um6) return fail(client, 'already_in_room', 'Você já está numa partida de 6.');
+    // v440: fila/salas com teto — recusa clara, nunca fila infinita
+    if (!client.queue6Entry && (queue6.length >= cfg.maxQueue6 ||
+        rooms6.size >= cfg.maxRooms6)) {
+      return fail(client, 'server_full', 'Servidor lotado, tenta de novo já já.');
+    }
+    if (client.queue6Entry) return send(client, { type: 'um6-wait', count: queue6.length });
+    const entry = { client,
+      character: UM6_CHARS416.includes(msg.character) ?
+        msg.character : null, // v416: heroi so do elenco
+      name: msg.name ? String(msg.name).slice(0, 40) : null,
+      ready: !!msg.ready, lobby416: !!msg.lobby416, since: now() };
+    queue6.push(entry);
+    client.queue6Entry = entry;
+    // limpa quem caiu enquanto esperava
+    for (let i = queue6.length - 1; i >= 0; i--) {
+      if (!clientConnected(queue6[i].client)) {
+        queue6[i].client.queue6Entry = null; queue6.splice(i, 1);
+      }
+    }
+    if (!um6MaybeStart416()) { // v416 + v602: quem entrou
+      // recebe a verdade na hora; a fila, coalescida
+      send(client, { type: 'um6-wait', count: queue6.length,
+        players: um6Roster416(), you: queue6.indexOf(entry) });
+      um6BroadcastWaitSoon602();
+    }
+  }
+  function handleUm6Pick416(client, msg) {
+    const e = client.queue6Entry;
+    if (!e) return;
+    // heroi ja escolhido por outro da fila: recusa e remanda a
+    // verdade (o cliente volta o picker p/ o heroi que tem)
+    let changed567 = false;
+    if (UM6_CHARS416.includes(msg.character) &&
+        e.character !== msg.character &&
+        !queue6.some(o => o !== e &&
+          o.character === msg.character)) {
+      e.character = msg.character;
+      changed567 = true;
+    }
+    // v567: pick repetido/recusado nao rebroadcast a fila
+    // (amplificacao gratis p/ quem spamma pick); v568: a
+    // recusa ainda corrige quem pediu, so p/ ele
+    if (changed567) um6BroadcastWaitSoon602(); // v602
+    else send(client, { type: 'um6-wait', count: queue6.length,
+      players: um6Roster416(), you: queue6.indexOf(e) });
+  }
+  function handleUm6Ready416(client, msg) {
+    const e = client.queue6Entry;
+    if (!e) return;
+    // v567: ready repetido nao rebroadcast a fila inteira
+    const changed567 = e.ready !== !!msg.ready || !e.lobby416;
+    e.ready = !!msg.ready;
+    e.lobby416 = true;
+    if (!um6MaybeStart416() && changed567) um6BroadcastWaitSoon602();
+  }
+  function handleUm6Fill(client) {
+    // 30s de espera no cliente: fecha com quem esta na fila (bots completam la)
+    if (!client.queue6Entry) return;
+    const total568 = queue6.length;
+    const entries = queue6.splice(0, queue6.length)
+      .filter(e => { // v603: descartado perde o ponteiro
+        if (clientConnected(e.client)) return true;
+        e.client.queue6Entry = null; return false; });
+    // v567: fill forjado nao fecha a partida antes da espera
+    // (quem entrou ha pouco nao e jogado p/ bots por outro);
+    // fila jovem volta inteira, na ordem, sem perder lugar
+    const oldest567 = entries.length
+      ? Math.min(...entries.map(e => e.since || 0)) : 0;
+    if (entries.length >= 2 &&
+        now() - oldest567 >= cfg.um6FillMinMs) {
+      um6StartMatch(entries.slice(0, 6)); // v602: sala e de 6
+      if (entries.length > 6) {
+        queue6.push(...entries.slice(6));
+        um6MaybeStart416(); // v603: resto pronto larga
+        um6BroadcastWaitSoon602();
+      }
+    } else if (entries.length >= 1) {
+      queue6.push(...entries);
+      // v568: fill jovem repetido nao rebroadcast a fila
+      if (entries.length < total568) um6BroadcastWait();
+      else send(client, { type: 'um6-wait',
+        count: queue6.length, players: um6Roster416(),
+        you: queue6.indexOf(client.queue6Entry) });
+    }
+  }
+  // v440: teto por tipo — o pacote legitimo maior (state ~443B,
+  // hunt com rastros) cabe folgado em 8KiB; input/press/ping sao
+  // dezenas de bytes. Sem teto, 64KiB x 60/s x 5 destinos era
+  // amplificacao gratis. Recusa sem derrubar a conexao.
+  const RELAY_MAX440 = { state: 8192, hunt: 8192, end: 8192,
+    input: 1024, press: 1024, secret: 1024, ping: 1024, pong: 1024 };
+  function handleUm6Relay(client, msg) {
+    const s = client.um6;
+    if (!s) return fail(client, 'not_in_room', 'Entra numa partida de 6 antes.');
+    if (!Object.prototype.hasOwnProperty.call(RELAY_MAX440, msg.kind)) {
+      return fail(client, 'bad_relay', 'Tipo de rele inválido.');
+    }
+    // v518: origem por tipo — state/secret/hunt/end/pong so
+    // do anfitriao (slot 0); input/press/ping so de
+    // convidado. Convidado forjando estado/fim p/ par (ou
+    // amplificando 8KiB x destinos) e recusado sem derrubar.
+    const HOST_KINDS518 = ['state', 'secret', 'hunt', 'end', 'pong'];
+    if (HOST_KINDS518.includes(msg.kind) !== (s.slot === 0)) {
+      return fail(client, 'bad_relay', 'Origem de rele inválida.');
+    }
+    const payload = msg.payload ?? null;
+    let size = 0;
+    try { size = Buffer.byteLength(JSON.stringify(payload) || ''); } catch { size = Infinity; } // v602: bytes
+    if (size > RELAY_MAX440[msg.kind]) {
+      return fail(client, 'relay_too_large', 'Pacote de rele grande demais.');
+    }
+    s.room.lastActivityAt = now(); // v440
+    const out = { type: 'um6-relay', from: s.slot, kind: msg.kind, payload };
+    // v567: input/press/ping de convidado so p/ o anfitriao
+    // (slot 0), mesmo se vier broadcast ou destino torto —
+    // cliente antigo manda sem destino e segue funcionando
+    if (s.slot !== 0) {
+      const host567 = s.room.slots[0];
+      if (host567 && host567 !== client) send(host567, out);
+      return;
+    }
+    if (msg.to != null) {
+      // v440: destino so inteiro dentro da sala (antes qualquer
+      // chave indexava o array de lugares)
+      if (!Number.isInteger(msg.to) || msg.to < 0 ||
+          msg.to >= s.room.slots.length) {
+        return fail(client, 'bad_relay', 'Destino de rele inválido.');
+      }
+      const target = s.room.slots[msg.to];
+      if (target && target !== client) send(target, out);
+    } else if (msg.kind === 'end') {
+      // v602: so o fim e publico; state/secret/hunt/pong sem
+      // destino vazavam segredo/estado sem mascara p/ a sala
+      s.room.slots.forEach(c => { if (c && c !== client) send(c, out); });
+    } else {
+      return fail(client, 'bad_relay', 'Rele de anfitriao exige destino.');
+    }
+  }
+  // v410: saida explicita e definitiva (peer-left, token morre);
+  // queda de conexao guarda o lugar pela graca (peer-away) e so
+  // vira peer-left quando a graca vence (limpeza periodica).
+  function um6Leave(client, permanent) {
+    um6RemoveFromQueue(client);
+    const s = client.um6;
+    if (!s) return;
+    client.um6 = null;
+    if (s.room.slots[s.slot] === client) s.room.slots[s.slot] = null;
+    if (permanent) {
+      s.room.tokens[s.slot] = null;
+      s.room.away[s.slot] = null;
+      um6Broadcast(s.room, s.slot, { type: 'um6-peer-left', slot: s.slot });
+    } else {
+      s.room.away[s.slot] = now();
+      um6Broadcast(s.room, s.slot, { type: 'um6-peer-away', slot: s.slot });
+    }
+    um6MaybeDeleteRoom(s.room);
+  }
+  function um6MaybeDeleteRoom(room) {
+    const alive = room.slots.some(c => c) ||
+      room.away.some((a, i) => a && room.tokens[i]);
+    if (!alive) rooms6.delete(room.id);
+  }
+  function um6ExpireAway() {
+    const t = now();
+    for (const room of [...rooms6.values()]) {
+      room.away.forEach((a, slot) => {
+        if (a && room.tokens[slot] && t - a > cfg.reconnectGraceMs) {
+          room.tokens[slot] = null;
+          room.away[slot] = null;
+          um6Broadcast(room, slot, { type: 'um6-peer-left', slot });
+        }
+      });
+      um6MaybeDeleteRoom(room);
+    }
+  }
+
   function processMessage(client, msg) {
     if (!msg || typeof msg.type !== 'string') return fail(client, 'bad_message', 'Mensagem sem tipo.');
     switch (msg.type) {
@@ -502,6 +823,14 @@ function createSignalingServer(options = {}) {
       case 'ready': return handleReady(client, msg);
       case 'presence': return handlePresence(client, msg);
       case 'queue-join': return handleQueueJoin(client, msg);
+      case 'um6-queue': return handleUm6Queue(client, msg);
+      case 'um6-cancel': um6RemoveFromQueue(client); return send(client, { type: 'um6-cancelled' });
+      case 'um6-fill': return handleUm6Fill(client);
+      case 'um6-pick': return handleUm6Pick416(client, msg); // v416
+      case 'um6-ready': return handleUm6Ready416(client, msg); // v416
+      case 'um6-relay': return handleUm6Relay(client, msg);
+      case 'um6-leave': return um6Leave(client, true);
+      case 'um6-resume': return handleUm6Resume(client, msg);
       case 'queue-cancel': return handleQueueCancel(client);
       case 'ping': return send(client, { type: 'pong', ts: msg.ts ?? null, serverTs: now() });
       case 'leave': {
@@ -530,7 +859,7 @@ function createSignalingServer(options = {}) {
       lastSeen: now(), session: null, queueEntry: null,
       rate: { windowStart: now(), count: 0 } };
     httpClients.set(token, client);
-    send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'http' });
+    send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'http', ...caps440() }); // v440
     return client;
   }
   function drainInbox(client) {
@@ -640,7 +969,7 @@ function createSignalingServer(options = {}) {
         lastSeen: now(), session: null, queueEntry: null,
         rate: { windowStart: now(), count: 0 } };
       ntfyClients.set(cid, client);
-      send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'ntfy' });
+      send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'ntfy', ...caps440() }); // v440
     }
     client.lastSeen = now();
     if (rateLimited(client)) return;
@@ -709,16 +1038,18 @@ function createSignalingServer(options = {}) {
     ws.on('close', () => {
       ipConnections.set(ip, Math.max(0, (ipConnections.get(ip) || 1) - 1));
       removeFromQueue(client);
+      um6Leave(client);
       detach(client); // segura o lugar pelo grace period para reconexão
     });
     ws.on('error', () => { /* close trata a limpeza */ });
 
-    send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'ws' });
+    send(client, { type: 'welcome', service: 'duelo-sinalizacao', version: 1, transport: 'ws', ...caps440() }); // v440
   });
 
   // Limpeza: salas paradas e lugares de quem caiu e não voltou.
   const cleanup = setInterval(() => {
     const t = now();
+    um6ExpireAway(); // v410
     // Clientes HTTP que pararam de fazer poll: saem da fila e o lugar na
     // sala entra no grace period de reconexão, igual a um WS que caiu.
     for (const [token, client] of httpClients) {
@@ -726,6 +1057,7 @@ function createSignalingServer(options = {}) {
         httpClients.delete(token);
         for (const wake of [...client.waiters]) wake();
         removeFromQueue(client);
+        um6Leave(client);
         detach(client);
       }
     }
@@ -733,8 +1065,26 @@ function createSignalingServer(options = {}) {
       if (t - client.lastSeen > 60_000) {
         ntfyClients.delete(cid);
         removeFromQueue(client);
+        um6Leave(client); // v440: faltava — lugar de 6 ficava preso
         detach(client);
       }
+    }
+    // v440: sala de 6 parada (ninguem releia ha 30 min) expira
+    // como a do duelo; partida viva releia estado a 12Hz.
+    for (const room of [...rooms6.values()]) {
+      if (t - (room.lastActivityAt || room.createdAt) > cfg.room6IdleTtlMs) {
+        room.slots.forEach(c => {
+          if (c && c.um6 && c.um6.room === room) {
+            c.um6 = null;
+            fail(c, 'room_expired', 'Partida de 6 expirada por inatividade.');
+          }
+        });
+        rooms6.delete(room.id);
+      }
+    }
+    // v440: tentativas de login velhas nao acumulam p/ sempre
+    for (const [k, v] of authAttempts) {
+      if (t - v.windowStart >= 5 * 60_000) authAttempts.delete(k);
     }
     for (const [code, room] of rooms) {
       for (const role of ['host', 'guest']) {
@@ -773,6 +1123,8 @@ function createSignalingServer(options = {}) {
     config: cfg,
     rooms,
     queue,
+    queue6,
+    rooms6,
     httpServer,
     wss,
     listen: () => new Promise(resolve => httpServer.listen(cfg.port, cfg.host, () => resolve(httpServer.address()))),

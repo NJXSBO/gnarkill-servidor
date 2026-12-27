@@ -122,7 +122,7 @@ class AccountsService {
   async grantItem(userId, itemId, source = 'reward') {
     const user = await this.store.getUserById(userId);
     if (!user) throw fail('user_not_found', 'Conta não encontrada.');
-    if (!/^(char|skin|title):[a-z0-9-]+$/.test(String(itemId))) {
+    if (!/^(char|skin|title|ach):[a-z0-9-]+$/.test(String(itemId))) {
       throw fail('invalid_item', 'Item inválido.');
     }
     return this.store.grantItem(userId, { itemId, source, grantedAt: now() });
@@ -140,6 +140,13 @@ class AccountsService {
     }
     for (const key of ['vibracao', 'mostrarPing']) {
       if (patch[key] !== undefined) next[key] = !!patch[key];
+    }
+    if (patch.titulo !== undefined) {
+      // v93: título de insígnia exibido junto do nome (id da conquista ou null)
+      if (patch.titulo !== null && !/^[a-z0-9-]{2,40}$/.test(String(patch.titulo))) {
+        throw fail('invalid_settings', 'Título inválido.');
+      }
+      next.titulo = patch.titulo;
     }
     if (patch.qualidade !== undefined) {
       if (!['auto', 'alta', 'media', 'baixa'].includes(patch.qualidade)) {
@@ -241,6 +248,30 @@ class AccountsService {
     return { factor, eloDelta,
       [a.id]: { ...ra, elo: eloDelta, ...lvl(a, ra) },
       [b.id]: { ...rb, elo: -eloDelta, ...lvl(b, rb) } };
+  }
+
+  /**
+   * v93: insígnias e título por feito. União aparelho+conta:
+   * concede os ids que faltam (inventário ach:<id>, idempotente)
+   * e guarda o título escolhido nas configurações. Não dá
+   * pontos, XP nem Elo — feito de habilidade, não moeda.
+   */
+  async syncAchievements(userId, { ids = [], title = undefined } = {}) {
+    const user = await this.store.getUserById(userId);
+    if (!user) throw fail('user_not_found', 'Conta não encontrada.');
+    const clean = [...new Set((Array.isArray(ids) ? ids : [])
+      .map((x) => String(x || '').trim())
+      .filter((x) => /^[a-z0-9-]{2,40}$/.test(x)))].slice(0, 128);
+    for (const achId of clean) {
+      await this.store.grantItem(userId,
+        { itemId: `ach:${achId}`, source: 'insignia', grantedAt: now() });
+    }
+    let settings = await this.getSettings(userId);
+    if (title !== undefined) {
+      settings = await this.saveSettings(userId, { titulo: title || null });
+    }
+    const inventory = await this.store.listInventory(userId);
+    return { inventory, settings };
   }
 
   async ranking(limit = 50) {
