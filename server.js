@@ -538,16 +538,26 @@ function createSignalingServer(options = {}) {
   // ---- Ultimo Mestre (6 jogadores) ----
   const UM6_CHARS416 = ['gnarkill', 'momo', 'rei', 'yuki',
     'kuro', 'aoi', 'ren', 'tetsu'];
-  function um6Roster416() {
-    return queue6.map(e => ({ name: e.name || null,
+  // v750: fila de 6 travada por versao do mapa — build antiga
+  // (sem o campo) cai no grupo 'legacy' e nunca casa com mapa novo
+  function um6Map750(msg) {
+    const m = msg && typeof msg.map === 'string' ? msg.map : '';
+    return /^[a-z0-9-]{1,40}$/.test(m) ? m : 'legacy';
+  }
+  function um6Group750(map) { return queue6.filter(e => e.map === map); }
+  function um6Roster416(map) {
+    return um6Group750(map).map(e => ({ name: e.name || null,
       character: e.character || null, ready: !!e.ready }));
+  }
+  function um6WaitMsg750(entry) {
+    const g = um6Group750(entry.map);
+    return { type: 'um6-wait', count: g.length, map: entry.map,
+      players: um6Roster416(entry.map), you: g.indexOf(entry) };
   }
   function um6BroadcastWait() {
     // v416: roster p/ vagas/nomes/pronto; cliente antigo ignora
-    // os campos novos e segue lendo count
-    const players = um6Roster416();
-    queue6.forEach((e, i) => send(e.client,
-      { type: 'um6-wait', count: queue6.length, players, you: i }));
+    // os campos novos e segue lendo count (do seu grupo, v750)
+    queue6.forEach(e => send(e.client, um6WaitMsg750(e)));
   }
   // v602: broadcast da fila coalescido (pick/ready alternados
   // nao viram amplificacao; teto ~3,3 broadcasts/s da fila)
@@ -559,13 +569,19 @@ function createSignalingServer(options = {}) {
     if (um6WaitTimer602.unref) um6WaitTimer602.unref();
   }
   function um6MaybeStart416() {
-    if (queue6.length < 6) return false;
-    const six = queue6.slice(0, 6);
-    // cliente antigo nunca manda pronto: nao trava a fila dele
-    const legacy = six.some(e => !e.lobby416);
-    if (!legacy && !six.every(e => e.ready)) return false;
-    um6StartMatch(queue6.splice(0, 6));
-    return true;
+    // v750: so larga grupo de 6 do MESMO mapa
+    const maps = [...new Set(queue6.map(e => e.map))];
+    for (const map of maps) {
+      const six = um6Group750(map).slice(0, 6);
+      if (six.length < 6) continue;
+      // cliente antigo nunca manda pronto: nao trava a fila dele
+      const legacy = six.some(e => !e.lobby416);
+      if (!legacy && !six.every(e => e.ready)) continue;
+      six.forEach(e => queue6.splice(queue6.indexOf(e), 1));
+      um6StartMatch(six);
+      return true;
+    }
+    return false;
   }
   function um6RemoveFromQueue(client) {
     const i = queue6.findIndex(e => e.client === client);
@@ -642,12 +658,13 @@ function createSignalingServer(options = {}) {
         rooms6.size >= cfg.maxRooms6)) {
       return fail(client, 'server_full', 'Servidor lotado, tenta de novo já já.');
     }
-    if (client.queue6Entry) return send(client, { type: 'um6-wait', count: queue6.length });
+    if (client.queue6Entry) return send(client, um6WaitMsg750(client.queue6Entry));
     const entry = { client,
       character: UM6_CHARS416.includes(msg.character) ?
         msg.character : null, // v416: heroi so do elenco
       name: msg.name ? String(msg.name).slice(0, 40) : null,
-      ready: !!msg.ready, lobby416: !!msg.lobby416, since: now() };
+      ready: !!msg.ready, lobby416: !!msg.lobby416,
+      map: um6Map750(msg), since: now() }; // v750
     queue6.push(entry);
     client.queue6Entry = entry;
     // limpa quem caiu enquanto esperava
@@ -658,8 +675,7 @@ function createSignalingServer(options = {}) {
     }
     if (!um6MaybeStart416()) { // v416 + v602: quem entrou
       // recebe a verdade na hora; a fila, coalescida
-      send(client, { type: 'um6-wait', count: queue6.length,
-        players: um6Roster416(), you: queue6.indexOf(entry) });
+      send(client, um6WaitMsg750(entry));
       um6BroadcastWaitSoon602();
     }
   }
@@ -671,8 +687,8 @@ function createSignalingServer(options = {}) {
     let changed567 = false;
     if (UM6_CHARS416.includes(msg.character) &&
         e.character !== msg.character &&
-        !queue6.some(o => o !== e &&
-          o.character === msg.character)) {
+        !queue6.some(o => o !== e && o.map === e.map &&
+          o.character === msg.character)) { // v750: unicidade no grupo
       e.character = msg.character;
       changed567 = true;
     }
@@ -680,8 +696,7 @@ function createSignalingServer(options = {}) {
     // (amplificacao gratis p/ quem spamma pick); v568: a
     // recusa ainda corrige quem pediu, so p/ ele
     if (changed567) um6BroadcastWaitSoon602(); // v602
-    else send(client, { type: 'um6-wait', count: queue6.length,
-      players: um6Roster416(), you: queue6.indexOf(e) });
+    else send(client, um6WaitMsg750(e));
   }
   function handleUm6Ready416(client, msg) {
     const e = client.queue6Entry;
@@ -695,8 +710,10 @@ function createSignalingServer(options = {}) {
   function handleUm6Fill(client) {
     // 30s de espera no cliente: fecha com quem esta na fila (bots completam la)
     if (!client.queue6Entry) return;
-    const total568 = queue6.length;
-    const entries = queue6.splice(0, queue6.length)
+    const map750 = client.queue6Entry.map; // v750
+    const total568 = um6Group750(map750).length;
+    const entries = um6Group750(map750)
+      .map(e => queue6.splice(queue6.indexOf(e), 1)[0])
       .filter(e => { // v603: descartado perde o ponteiro
         if (clientConnected(e.client)) return true;
         e.client.queue6Entry = null; return false; });
@@ -709,7 +726,7 @@ function createSignalingServer(options = {}) {
         now() - oldest567 >= cfg.um6FillMinMs) {
       um6StartMatch(entries.slice(0, 6)); // v602: sala e de 6
       if (entries.length > 6) {
-        queue6.push(...entries.slice(6));
+        queue6.push(...entries.slice(6)); // v750: resto do mesmo mapa
         um6MaybeStart416(); // v603: resto pronto larga
         um6BroadcastWaitSoon602();
       }
@@ -717,9 +734,7 @@ function createSignalingServer(options = {}) {
       queue6.push(...entries);
       // v568: fill jovem repetido nao rebroadcast a fila
       if (entries.length < total568) um6BroadcastWait();
-      else send(client, { type: 'um6-wait',
-        count: queue6.length, players: um6Roster416(),
-        you: queue6.indexOf(client.queue6Entry) });
+      else send(client, um6WaitMsg750(client.queue6Entry));
     }
   }
   // v440: teto por tipo — o pacote legitimo maior (state ~443B,
