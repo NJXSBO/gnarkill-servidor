@@ -3593,7 +3593,7 @@
           <button id="btnRanking" type="button" aria-label="Ver o ranking"><span class="dock-ico" aria-hidden="true">♛</span>Ranking</button>
           <button id="btnOpt" type="button" aria-label="Opções de controles e acessibilidade"><span class="dock-ico" aria-hidden="true">⚙</span>Opções</button>
         </div>
-        <div class="lobby-foot"><button class="credits-btn" id="btnCredits" type="button">créditos</button><span id="reiTripoMark">v750 · Luz leve</span></div>
+        <div class="lobby-foot"><button class="credits-btn" id="btnCredits" type="button">créditos</button><span id="reiTripoMark">v751 · Seleção sem erro</span></div>
       </div>
 
       <div class="panel hidden" id="onlinePanel" aria-live="polite">
@@ -3758,7 +3758,7 @@
       </div>
     </div>
 
-<script src="assets/three.min.js?v750"></script>
+<script src="assets/three.min.js?v751"></script>
 <script>/* publicacao Pages: splash embutido (binario nao sobe pelo conector); mapa le os cards ja embutidos no HTML, sem duplicar peso */
 window.SPLASH_DATA={};document.querySelectorAll('.weapon-card').forEach(function(c){var img=c.querySelector('.splash img');if(img)window.SPLASH_DATA[c.getAttribute('data-char')]=img.getAttribute('src');});</script>
 <script>
@@ -4417,13 +4417,19 @@ function geo(key, make){ if(!shared[key]) shared[key]=make();
 function attachFighter(f){
   if (!f || !f.parts || !f.parts.g || !f.parts.headG) return null;
   var root=f.parts.g;
-  if (root.userData.fx727) return root.userData.fx727;
+  if (root.userData.fx727){ /* v751: modelo reaproveitado troca o
+       objeto lutador (old.parts=null) — religa o estado ao dono
+       atual e a cabeca do modelo, senao o tick le parts null */
+    var stOld=root.userData.fx727;
+    stOld.f=f; stOld.head=f.parts.headG;
+    return stOld;
+  }
   var prof=profileFor(f,root), r=rng(prof.seed), cfg=TIER[tier];
   /* v740 clean: Gnarkill sem triangulos/discos ao redor da cabeca
      (ordem de Umbra no print v739); objetos criados mas nunca
      adicionados a cena, tick segue seguro. Sete voxel intactos. */
   var clean740 = true; /* v744: elenco clean, sem triangulos/discos de FX no corpo */
-  var st={ f:f, prof:prof, root:root, clean:clean740,
+  var st={ f:f, head:f.parts.headG, prof:prof, root:root, clean:clean740,
     sway:new THREE.Vector2(),
     swayV:new THREE.Vector2(), lastHead:new THREE.Euler(),
     muscle:[], bounce:0, lod:2, terms:TERMS.slice() };
@@ -4764,8 +4770,9 @@ function tick(scene, camera, kind){
       o.getWorldPosition(new THREE.Vector3()));
     var lodScale=kind==='lobby'?1:(dist<8?1:(dist<15?0.55:0.18));
     st.lod=lodScale;
-    /* mola do cabelo a partir do giro da cabeca */
-    var head=st.f.parts.headG;
+    /* mola do cabelo a partir do giro da cabeca (v751: cabeca
+       guardada no attach, nunca via objeto lutador substituido) */
+    var head=st.head;
     var dYaw=head.rotation.y-st.lastHead.y,
         dPitch=head.rotation.x-st.lastHead.x;
     st.lastHead.copy(head.rotation);
@@ -24868,6 +24875,13 @@ function rebuildFighterMesh(f, old){
   if (old && old !== f && old.parts && old.charId === f.charId &&
       !!old.isPlayer === !!f.isPlayer && !!old.isBoss === !!f.isBoss){
     f.parts = old.parts; old.parts = null;
+    /* v751: religa as camadas FX ao lutador novo — o estado
+       guardado apontava p/ o objeto antigo (parts null) e o tick
+       quebrava lendo headG, congelando o altar do lobby */
+    if (f.charId !== 'gnarkill'){
+      if (window.FX727) FX727.attachFighter(f);
+      if (window.FX734) FX734.attachFighter(f);
+    }
     var rp = f.parts;
     if (rp.g) rp.g.visible = true;
     if (rp.dropGroup) rp.dropGroup.visible = false;
@@ -39831,7 +39845,7 @@ window.Net = (function(){
   /* v34 latência: snapshot/input a ~60Hz (antes 33ms cada somavam */
   var SNAP_MS = 16, INPUT_MS = 16, PING_MS = 500, WATCHDOG_MS = 4500;
   /* marcador de build do online: os dois aparelhos precisam mostrar */
-  var BUILD_ID = 'v750 · 29/12/2026'; /* v350: Ren setimo lutador; build diferente trava como sempre */
+  var BUILD_ID = 'v751 · 29/12/2026'; /* v350: Ren setimo lutador; build diferente trava como sempre */
   var SIGNALING_URL = 'wss://duelo-gnarkill-sinalizacao.onrender.com/ws';
 
   var Net = {
@@ -43632,7 +43646,7 @@ window.Net = (function(){
 </script>
 
 <!--UM-INICIO-->
-<script src="dados-tripo750.js?v750"></script>
+<script src="dados-tripo750.js?v751"></script>
 <script>
 /* v381+ — MODO ULTIMO MESTRE (6 jogadores) — modulo isolado. */
 /*UM-CORE-START*/
