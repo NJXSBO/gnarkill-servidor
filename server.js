@@ -14,6 +14,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 const { AccountsService } = require('./accounts');
+const { createKartServer } = require('./kart-server'); // Drift Selvagem: /kart autoritativo
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I/L
 const SIGNAL_KINDS = new Set(['offer', 'answer', 'ice', 'renegotiate']);
@@ -181,6 +182,7 @@ function createSignalingServer(options = {}) {
       const out = { ok: true, service: 'duelo-sinalizacao',
         ...caps440(), // v440
         rooms: rooms.size, queue: queue.length, queue6: queue6.length, rooms6: rooms6.size, away6: [...rooms6.values()].reduce((n, r) => n + r.away.filter(a => a).length, 0), accounts: !!accounts, httpClients: httpClients.size, ntfyClients: ntfyClients.size,
+        kart: kart.stats(),
         ntfyBridge: !!cfg.ntfy };
       if (url.searchParams.get('db') === '1' && accountsStore && accountsStore.ping) {
         try { out.db = (await accountsStore.ping()) ? 'ok' : 'sem-resposta'; }
@@ -336,7 +338,7 @@ function createSignalingServer(options = {}) {
   });
 
   const wss = new WebSocketServer({
-    server: httpServer,
+    noServer: true, // upgrade roteado abaixo: /ws duelo, /kart kart
     path: '/ws',
     maxPayload: cfg.maxPayloadBytes,
     verifyClient: ({ origin, req }, cb) => {
@@ -346,6 +348,22 @@ function createSignalingServer(options = {}) {
       // Clientes sem Origin (testes, curl) só passam se '*' estiver liberado.
       cb(false, 403, 'origin_not_allowed');
     },
+  });
+
+  // Drift Selvagem: servidor autoritativo isolado na rota /kart.
+  const kart = createKartServer({
+    allowedOrigins: cfg.allowedOrigins,
+    ...(options.kart || {}),
+  });
+  httpServer.on('upgrade', (req, socket, head) => {
+    const pathname = new URL(req.url, 'http://localhost').pathname;
+    if (pathname === '/ws') {
+      wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+    } else if (pathname === '/kart') {
+      kart.handleUpgrade(req, socket, head);
+    } else {
+      socket.destroy();
+    }
   });
 
   // Um "client" é um jogador num transporte: WebSocket (principal) ou
@@ -1142,13 +1160,15 @@ function createSignalingServer(options = {}) {
     rooms6,
     httpServer,
     wss,
+    kart,
     listen: () => new Promise(resolve => httpServer.listen(cfg.port, cfg.host, () => resolve(httpServer.address()))),
     close: () => new Promise(resolve => {
       clearInterval(cleanup); clearInterval(heartbeat);
       if (ntfyAbort) ntfyAbort.abort();
       for (const client of httpClients.values()) for (const wake of [...client.waiters]) wake();
       for (const ws of wss.clients) { try { ws.terminate(); } catch {} }
-      wss.close(() => httpServer.close(() => resolve()));
+      kart.close().then(() =>
+        wss.close(() => httpServer.close(() => resolve())));
     }),
   };
 }
