@@ -36,3 +36,27 @@ test('v760 onboarding sem sessao 401 e nome invalido 400',async()=>{
  const j=await (await post('/auth/register',{username:'Valida760',password:'senha-bem-forte'})).json();
  const bad=await post('/profile/onboarding',{username:'x!'}, {authorization:`Bearer ${j.token}`});assert.equal(bad.status,400);
 });
+test('v761 GM antigo: primeiro acesso uma vez, oito e pontos intactos',async()=>{
+ const crypto=require('crypto');const salt=crypto.randomBytes(16).toString('base64url');
+ const hash=`scrypt$${salt}$${crypto.scryptSync('segredo-gm',salt,64).toString('base64url')}`;
+ await store.createUser({id:'usr_gm_teste',username:'GM',usernameLower:'gm',displayName:'GM',passwordHash:hash,xp:337,elo:1010,points:133,wins:5,losses:4,draws:0,createdAt:ACCOUNT_CONTROL_CUTOFF760-1000});
+ const j=await (await post('/auth/login',{username:'GM',password:'segredo-gm'})).json();
+ assert.equal(j.profile.access.gm,true);assert.equal(j.profile.access.grandfathered,true);
+ assert.deepEqual(j.profile.access.characters,ROSTER760);
+ assert.equal(j.profile.onboarding.gmPreview,true);assert.equal(j.profile.onboarding.required,true);
+ assert.equal(j.profile.points,133);assert.equal(j.profile.wins,5);
+ const auth={authorization:`Bearer ${j.token}`};
+ // manter o nome GM (2 letras) vale; nome novo curto nao
+ assert.equal((await post('/profile/onboarding',{username:'xy'},auth)).status,400);
+ const named=await post('/profile/onboarding',{username:'GM'},auth);assert.equal(named.status,200);
+ let p=(await named.json()).profile;assert.equal(p.username,'GM');
+ assert.equal(p.onboarding.usernameChosen,true);assert.equal(p.onboarding.tutorialDone,false);
+ assert.equal(p.onboarding.gmPreview,true);
+ const done=await post('/profile/onboarding',{tutorialDone:true},auth);p=(await done.json()).profile;
+ assert.equal(p.onboarding.required,false);assert.equal(p.onboarding.gmPreview,false);
+ const again=await (await post('/auth/login',{username:'gm',password:'segredo-gm'})).json();
+ assert.equal(again.profile.onboarding.required,false); // nao repete
+ assert.equal(again.profile.access.characters.length,8);assert.equal(again.profile.points,133);
+ const inv=await store.listInventory('usr_gm_teste');
+ assert.equal(inv.filter(x=>x.itemId.startsWith('char:')).length,8);
+});

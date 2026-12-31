@@ -5,6 +5,10 @@ const ROSTER760 = ['gnarkill','momo','rei','yuki','kuro','aoi','ren','tetsu'];
 const STARTER_ITEMS = ROSTER760.map((c) => `char:${c}`);
 // v760: ordem de Umbra 2026-12-31 17:33 America/Sao_Paulo.
 const ACCOUNT_CONTROL_CUTOFF760 = Date.UTC(2026, 11, 31, 20, 33, 0);
+// v761: conta GM de Umbra (ja existia, grandfather) ve o primeiro
+// acesso uma vez, sem perder personagens/pontos/ranking/passe.
+// Flag so marca a conta; nao da poder de gameplay nenhum.
+const GM_USERNAME761 = 'gm';
 const DEFAULT_SETTINGS = Object.freeze({
   som: 80, musica: 60, vibracao: true, qualidade: 'auto', mostrarPing: true,
 });
@@ -44,9 +48,11 @@ function publicProfile(u, control760) {
   };
   if (control760) {
     out.access = { characters:[...control760.characters],
-      grandfathered:!!control760.grandfathered, rosterVersion:760 };
+      grandfathered:!!control760.grandfathered, gm:!!control760.gm,
+      rosterVersion:760 };
     out.onboarding = { usernameChosen:!!control760.usernameChosen,
       tutorialDone:!!control760.tutorialDone,
+      gmPreview:control760.gmPreview === 'armed',
       required:!control760.usernameChosen || !control760.tutorialDone };
   }
   return out;
@@ -64,18 +70,32 @@ class AccountsService {
     const settings = await this.getSettings(user.id);
     let c = settings.controle760;
     const grandfathered = !forceNew && Number(user.createdAt || 0) <= ACCOUNT_CONTROL_CUTOFF760;
+    const isGm761 = String(user.usernameLower || '').toLowerCase() === GM_USERNAME761;
     if (!c || typeof c !== 'object') {
       c = { characters:[...ROSTER760], grandfathered,
         usernameChosen:grandfathered, tutorialDone:grandfathered,
         rosterVersion:760, migratedAt:now() };
     } else {
+      const previewArmed = c.gmPreview === 'armed';
       c = { characters:Array.isArray(c.characters) ? [...new Set(c.characters.filter(x=>ROSTER760.includes(x)))] : [],
         grandfathered:!!c.grandfathered || grandfathered,
-        usernameChosen:!!c.usernameChosen || grandfathered,
-        tutorialDone:!!c.tutorialDone || grandfathered,
+        // Previa do GM armada manda no onboarding: grandfather nao
+        // volta a marcar nome/tutorial como feitos por cima dela.
+        usernameChosen:previewArmed ? !!c.usernameChosen
+          : (!!c.usernameChosen || grandfathered),
+        tutorialDone:previewArmed ? !!c.tutorialDone
+          : (!!c.tutorialDone || grandfathered),
+        gm:!!c.gm || isGm761,
+        gmPreview:['armed','done'].includes(c.gmPreview) ? c.gmPreview : undefined,
         rosterVersion:760, migratedAt:c.migratedAt || now() };
       // Elenco vigente na v760 entra permanente; futuro usa esta lista.
       for (const ch of ROSTER760) if (!c.characters.includes(ch)) c.characters.push(ch);
+    }
+    if (isGm761 && c.gmPreview === undefined) {
+      // Primeira entrada do GM pos-v761: nome + tutorial uma vez.
+      // Personagens, pontos, ranking, insignias e passe intactos.
+      c.gm = true; c.gmPreview = 'armed';
+      c.usernameChosen = false; c.tutorialDone = false;
     }
     for (const ch of c.characters) {
       await this.store.grantItem(user.id, { itemId:`char:${ch}`,
@@ -95,7 +115,11 @@ class AccountsService {
     const c = await this._ensureControl760(user);
     if (username !== undefined && !c.usernameChosen) {
       const name = String(username || '').trim();
-      if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) {
+      // Manter o nome atual sempre vale (GM tem 2 letras, conta antiga);
+      // nome novo segue a regra de 3-20.
+      const keeping = name.toLowerCase() ===
+        String(user.usernameLower || '').toLowerCase();
+      if (!keeping && !/^[A-Za-z0-9_]{3,20}$/.test(name)) {
         throw fail('invalid_username', 'Usuário deve ter 3–20 letras, números ou _.');
       }
       if (name.toLowerCase() !== String(user.usernameLower || '').toLowerCase()) {
@@ -109,6 +133,23 @@ class AccountsService {
       c.usernameChosen = true;
     }
     if (tutorialDone) c.tutorialDone = true;
+    if (c.gmPreview === 'armed' && c.usernameChosen && c.tutorialDone) {
+      c.gmPreview = 'done'; // nao repete nos proximos logins
+    }
+    await this.saveSettings(user.id, { controle760:c });
+    return { profile:publicProfile(user, c) };
+  }
+  // v761: rearma a previa de primeiro acesso so do GM (reversivel,
+  // sem rota HTTP: uso interno/teste). Nao mexe em mais nada.
+  async armGmPreview761(userId) {
+    const user = await this.store.getUserById(userId);
+    if (!user) throw fail('user_not_found', 'Conta não encontrada.');
+    if (String(user.usernameLower || '').toLowerCase() !== GM_USERNAME761) {
+      throw fail('not_gm', 'Só a conta GM tem prévia de primeiro acesso.');
+    }
+    const c = await this._ensureControl760(user);
+    c.gm = true; c.gmPreview = 'armed';
+    c.usernameChosen = false; c.tutorialDone = false;
     await this.saveSettings(user.id, { controle760:c });
     return { profile:publicProfile(user, c) };
   }
@@ -408,4 +449,4 @@ class AccountsService {
   }
 }
 
-module.exports = { AccountsService, DEFAULT_SETTINGS, STARTER_ITEMS, ROSTER760, ACCOUNT_CONTROL_CUTOFF760, levelFromXp, xpForLevel };
+module.exports = { AccountsService, DEFAULT_SETTINGS, STARTER_ITEMS, ROSTER760, ACCOUNT_CONTROL_CUTOFF760, GM_USERNAME761, levelFromXp, xpForLevel };
