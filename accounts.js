@@ -148,6 +148,11 @@ class AccountsService {
       }
       next.titulo = patch.titulo;
     }
+    if (patch.passe754 !== undefined) {
+      const raw = JSON.stringify(patch.passe754 || {});
+      if (raw.length > 30000) throw fail('invalid_settings', 'Passe grande demais.');
+      next.passe754 = JSON.parse(raw);
+    }
     if (patch.qualidade !== undefined) {
       if (!['auto', 'alta', 'media', 'baixa'].includes(patch.qualidade)) {
         throw fail('invalid_settings', 'Qualidade inválida.');
@@ -272,6 +277,56 @@ class AccountsService {
     }
     const inventory = await this.store.listInventory(userId);
     return { inventory, settings };
+  }
+
+  // v754: passe/missoes cosmeticos na conta. Uniao monotona de
+  // moedas/fragmentos/cosmeticos/resgates; progresso de missao
+  // nunca regride. Nao concede pontos, XP de conta, Elo nem poder.
+  // premiumPreview e so previa visual, nao e direito comprado.
+  async syncPass754(userId, incoming = {}) {
+    const user = await this.store.getUserById(userId);
+    if (!user) throw fail('user_not_found', 'Conta não encontrada.');
+    const cleanState = (x) => {
+      x = (x && typeof x === 'object' && !Array.isArray(x)) ? x : {};
+      const num = (v) => Math.max(0, Math.min(1000000, Math.floor(Number(v) || 0)));
+      const arr = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
+      const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+      return { v:1, season:String(x.season || '').slice(0,7), week:String(x.week || '').slice(0,10),
+        day:String(x.day || '').slice(0,10), passXp:num(x.passXp), coins:num(x.coins), frag:num(x.frag),
+        claimedFree:arr(x.claimedFree,20).map(Number).filter(n=>n>=1&&n<=20),
+        claimedPremium:arr(x.claimedPremium,20).map(Number).filter(n=>n>=1&&n<=20),
+        premiumPreview:!!x.premiumPreview, owned:obj(x.owned), equipped:obj(x.equipped),
+        daily:arr(x.daily,9), weekly:arr(x.weekly,12), monthly:arr(x.monthly,12),
+        caps:obj(x.caps), oppDay:obj(x.oppDay), archive:arr(x.archive,6), updatedAt:num(x.updatedAt) };
+    };
+    const settings = await this.getSettings(userId);
+    const old = cleanState(settings.passe754);
+    const inc = cleanState(incoming);
+    const merged = { ...old, ...inc };
+    merged.coins = Math.max(old.coins, inc.coins);
+    merged.frag = Math.max(old.frag, inc.frag);
+    merged.owned = { ...old.owned, ...inc.owned };
+    merged.equipped = { ...old.equipped, ...inc.equipped };
+    if (old.season && old.season === inc.season) {
+      merged.passXp = Math.max(old.passXp, inc.passXp);
+      merged.claimedFree = [...new Set([...old.claimedFree, ...inc.claimedFree])];
+      merged.claimedPremium = [...new Set([...old.claimedPremium, ...inc.claimedPremium])];
+    }
+    for (const k of ['daily','weekly','monthly']) {
+      const byUid = new Map();
+      for (const m of [...(old[k] || []), ...(inc[k] || [])]) {
+        if (!m || typeof m !== 'object' || !m.uid) continue;
+        const prev = byUid.get(m.uid);
+        if (!prev) byUid.set(m.uid, m);
+        else byUid.set(m.uid, { ...prev, ...m,
+          progress:Math.max(Number(prev.progress)||0, Number(m.progress)||0),
+          claimed:!!prev.claimed || !!m.claimed,
+          set:{ ...(prev.set||{}), ...(m.set||{}) } });
+      }
+      merged[k] = [...byUid.values()].slice(0, 12);
+    }
+    const saved = await this.saveSettings(userId, { passe754: merged });
+    return { state: saved.passe754 };
   }
 
   async ranking(limit = 50) {

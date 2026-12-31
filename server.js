@@ -213,7 +213,7 @@ function createSignalingServer(options = {}) {
       return handleHttpTransport(req, res,
         path === '/http/get' ? '/http/message' : '/http/poll', body);
     }
-    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result' || path === '/profile/achievements';
+    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result' || path === '/profile/achievements' || path === '/profile/pass';
     if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
     if (!accounts) {
       return json(res, 503, { ok: false, error: 'accounts_unavailable',
@@ -312,6 +312,15 @@ function createSignalingServer(options = {}) {
         const out = await accounts.syncAchievements(profile.id, {
           ids: body.ids, title: body.title,
         });
+        return json(res, 200, { ok: true, ...out }, req);
+      }
+      if (req.method === 'POST' && path === '/profile/pass') {
+        // v754: passe/missoes cosmeticos; sem pontos/XP/Elo/poder
+        const profile = await accounts.authenticate(bearer(req));
+        if (!profile) return json(res, 401, { ok: false, error: 'invalid_session',
+          message: 'Sessão expirada. Entra de novo.' }, req);
+        const body = await readJsonBody(req);
+        const out = await accounts.syncPass754(profile.id, body.state || {});
         return json(res, 200, { ok: true, ...out }, req);
       }
       if (req.method === 'GET' && path === '/ranking') {

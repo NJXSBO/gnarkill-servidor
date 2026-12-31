@@ -57,6 +57,25 @@ const PHYS = {
   spinMs: 1200, fireCooldownMs: 800, fireRangeM: 35,
 };
 
+// Turbo devolve a velocidade máxima (regra do Umbra, 2026-12-31,
+// espelho do cliente): ao disparar impulso de velocidade — pad de
+// turbo, item de turbo, turbo de drift (e especial que acelera, se
+// um dia existir no servidor; hoje o TIRO/ESPECIAL é só tiro) — se
+// o kart estiver abaixo da máxima base (parado, girando, lento),
+// a velocidade sobe instantaneamente até pelo menos essa máxima no
+// mesmo passo. Bônus/teto/duração do impulso seguem por cima como
+// já eram; já na máxima ou acima, nada muda (sem salto extra).
+// Não encurta giro/parada: spinUntil fica intacto e a velocidade
+// volta a decair enquanto gira. Almas e vácuo NÃO usam isto —
+// seguem acumulativos. Vale igual para jogador e bot.
+// extendOnly=true preserva um boostUntil mais longo já ativo
+// (pad/drift); item de turbo sobrescreve a duração como antes.
+function applySpeedBoost(k, until, extendOnly = false) {
+  k.boostUntil = extendOnly ? Math.max(k.boostUntil, until) : until;
+  if (k.speed < PHYS.vmax) k.speed = PHYS.vmax;
+  return k.speed;
+}
+
 // Almas (espelho do cliente, virada 2026-12-31): cerca do dobro por
 // mapa (210–279), fileiras retas de 6 na mesma faixa lateral,
 // acelerada imediata e acumulativa ao coletar para quem vem atrás
@@ -623,7 +642,7 @@ function createKartServer(options = {}) {
     const item = k.item; k.item = null;
     const power = k.souls >= 5 ? 1.4 : 1; // almas fortalecem o item
     room.pendingEvents.push({ kind: 'item', slot: idx, item });
-    if (item === 'boost') k.boostUntil = now() + 1200 * power * TRACKS[room.mapId].boostMul;
+    if (item === 'boost') applySpeedBoost(k, now() + 1200 * power * TRACKS[room.mapId].boostMul);
     else if (item === 'shield') k.shieldUntil = now() + 6000;
     else if (item === 'shot') fireShot(room, idx, PHYS.spinMs * power, 48, lagTicks);
     else if (item === 'bomb') {
@@ -664,7 +683,9 @@ function createKartServer(options = {}) {
     }
     const steer = slot.bot ? botInput(room, idx) : k.steer;
     const spinning = t < k.spinUntil;
-    const boosting = t < k.boostUntil;
+    // let: turbo de drift disparado neste passo já vale neste passo
+    // (sem o scrub de curva puxar a velocidade devolvida de volta).
+    let boosting = t < k.boostUntil;
     decaySoulBoost(k, t, dt);
     // Vácuo: carga da melhor esteira (jogador e bot iguais).
     updateVacuum(k, room.slots.map(s2 => s2 && s2.kart), t, dt);
@@ -684,7 +705,8 @@ function createKartServer(options = {}) {
     if (k.drifting && (zone < 2 || spinning)) {
       if (k.driftCharge > 0.35 && !spinning) {
         const dur = (k.driftCharge < 1 ? 600 : k.driftCharge < 2 ? 1100 : 1700) * def.boostMul;
-        k.boostUntil = Math.max(k.boostUntil, t + dur);
+        applySpeedBoost(k, t + dur, true);
+        boosting = true;
         room.pendingEvents.push({ kind: 'drift-boost', slot: idx, charge: +k.driftCharge.toFixed(2) });
       }
       k.drifting = false; k.driftCharge = 0;
@@ -739,7 +761,7 @@ function createKartServer(options = {}) {
       const mark = lapIdx + ':' + pi;
       if (crossed(frac) && Math.abs(k.lat) < 3.4 && k.padMark !== mark) {
         k.padMark = mark;
-        k.boostUntil = Math.max(k.boostUntil, t + 900 * def.boostMul);
+        applySpeedBoost(k, t + 900 * def.boostMul, true);
         room.pendingEvents.push({ kind: 'pad', slot: idx });
       }
     });
@@ -1150,6 +1172,7 @@ function createKartServer(options = {}) {
 }
 
 module.exports = { createKartServer, TRACKS, TRACK_GEOM, MAP_IDS, CHARACTERS, PHYS, PROTOCOL, ROUTE_VERSION,
+  applySpeedBoost,
   SOULS, SOUL_LAYOUTS, buildSoulLayout, applySoulCollect, decaySoulBoost,
   soulReady, markSoulCollected,
   VACUUM, vacuumForce, updateVacuum, vacuumBoost, vacuumAccelMul };

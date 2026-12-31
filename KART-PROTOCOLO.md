@@ -96,6 +96,23 @@ servidor), `item` (0 nenhum, 1 turbo, 2 mega, 3 shield, 4 star,
 `fundo` (Maré). charIdx segue a mesma ordem do elenco:
 0 Nilo, 1 Bruma, 2 Teco, 3 Lume, 4 Coral, 5 Zéfir, 6 Petra, 7 Maré.
 
+## Turbo devolve a velocidade máxima
+Ao disparar impulso de velocidade — pad de turbo no chão, item de
+turbo ou turbo de drift (o servidor hoje não tem especial que
+acelera separado; TIRO/ESPECIAL é só tiro) — se o kart estiver
+abaixo da velocidade máxima base (38 m/s: parado, girando ou
+lento), a velocidade sobe instantaneamente até pelo menos essa
+máxima no mesmo passo da simulação. O bônus do impulso segue por
+cima como já era (teto de boost 48 m/s e durações atuais: pad
+900 ms, item 1200 ms × força das almas, drift 600/1100/1700 ms,
+tudo × boostMul do mapa); já na máxima ou acima, nada muda, sem
+salto extra além do bônus. Não encurta giro nem parada: quem está
+rodando continua rodando pelo tempo normal (e a velocidade volta a
+decair enquanto gira). Vale igual para jogador e bot, para a
+reconciliação do cliente não puxar a velocidade de volta. Almas e
+vácuo não usam esta regra: seguem acumulativos (abaixo).
+Protocolo inalterado: aparece em `sp`/`prog` e no bit de boost.
+
 ## Almas
 Cerca do dobro por mapa (210–279), em fileiras retas de 6 na mesma
 faixa lateral acompanhando o traçado. Coletar dá acelerada imediata

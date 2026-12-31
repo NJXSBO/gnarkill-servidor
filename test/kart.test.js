@@ -8,7 +8,8 @@ const WebSocket = require('ws');
 const { createSignalingServer } = require('../server');
 const { SOULS, SOUL_LAYOUTS, MAP_IDS, applySoulCollect, decaySoulBoost,
   soulReady, markSoulCollected, VACUUM, vacuumForce, updateVacuum,
-  vacuumBoost, vacuumAccelMul } = require('../kart-server');
+  vacuumBoost, vacuumAccelMul, PHYS, TRACKS,
+  applySpeedBoost } = require('../kart-server');
 
 let app, port;
 const clients = [];
@@ -439,4 +440,69 @@ test('vácuo: bot atrás alinhado também ganha carga e velocidade', async () =>
     `bot acumulou vácuo: ${follower.kart.vacuumCharge}`);
   assert.ok(follower.kart.speed > 30,
     `bot ganhou velocidade: ${follower.kart.speed}`);
+});
+
+// ---- turbo devolve a velocidade máxima (regra 2026-12-31) ----
+test('turbo: parado/lento volta à máxima base na hora; na máxima, sem salto extra', () => {
+  const stopped = { speed: 0, boostUntil: 0, spinUntil: 99_000 };
+  applySpeedBoost(stopped, 5_000);
+  assert.equal(stopped.speed, PHYS.vmax, 'parado volta à máxima base');
+  assert.equal(stopped.boostUntil, 5_000, 'duração do impulso preservada');
+  assert.equal(stopped.spinUntil, 99_000, 'giro não encurta');
+  const slow = { speed: 12, boostUntil: 9_000 };
+  applySpeedBoost(slow, 5_000, true);
+  assert.equal(slow.speed, PHYS.vmax, 'lento volta à máxima base');
+  assert.equal(slow.boostUntil, 9_000, 'pad/drift não encurtam boost ativo');
+  const atMax = { speed: PHYS.vmax, boostUntil: 0 };
+  applySpeedBoost(atMax, 5_000);
+  assert.equal(atMax.speed, PHYS.vmax, 'já na máxima: nenhum salto extra');
+  const above = { speed: 44, boostUntil: 0 };
+  applySpeedBoost(above, 5_000, true);
+  assert.equal(above.speed, 44, 'acima da máxima: bônus é só teto/duração');
+});
+
+test('turbo na sala: pad e item devolvem a máxima ao kart lento/parado', async () => {
+  const ws = await guest('TUR', 0);
+  queue(ws);
+  const start = await ws.waitFor(m => m.t === 'start');
+  const room = app.kart.rooms.get(start.roomId);
+  for (let i = 0; i < 40 && room.state !== 'racing'; i++) await sleep(100);
+  assert.equal(room.state, 'racing');
+  room.event = null;
+  room.nextEventAt = Date.now() + 60_000;
+  room.firstFinishAt = 0;
+  room.slots.forEach((slot, i) => Object.assign(slot.kart, {
+    s: -200 - i * 10, lat: 6, latVel: 0, speed: 0, finished: false,
+    place: null, boostUntil: 0, spinUntil: 0, item: null,
+    drifting: false, driftCharge: 0, soulBoost: 0, vacuumCharge: 0 }));
+  const mine = room.slots[start.localSlot].kart;
+  // Lento (3 m/s) cruzando o pad de 0,18 da volta: volta à máxima.
+  const padAt = 0.18 * TRACKS[room.mapId].lengthM;
+  Object.assign(mine, { s: padAt - 0.1, lat: 0, latVel: 0, speed: 3,
+    padMark: '', steer: 0, zone: 0, brake: false });
+  // A volta de teste é curta (chegada em ~41 m) e o pad fica depois
+  // dela: segura o finished até cruzar o pad, senão o passo seguinte
+  // nem avalia o pad.
+  for (let i = 0; i < 50 && mine.boostUntil <= Date.now(); i++) {
+    mine.finished = false; room.firstFinishAt = 0;
+    await sleep(10);
+  }
+  assert.ok(mine.boostUntil > Date.now(),
+    `pad disparou o turbo (state=${room.state} s=${mine.s} speed=${mine.speed} ` +
+    `finished=${mine.finished} padMark=${mine.padMark} boostUntil=${mine.boostUntil})`);
+  assert.ok(mine.speed >= PHYS.vmax - 1,
+    `pad devolveu a máxima: ${mine.speed} (sem a regra seria ~5)`);
+  // Parado usando item de turbo: idem, pelo input do cliente.
+  Object.assign(mine, { s: 10, lat: 0, latVel: 0, speed: 0,
+    finished: false, place: null, boostUntil: 0, item: 'boost' });
+  room.firstFinishAt = 0;
+  ws.sendJson({ t: 'input', v: 1, seq: mine.lastSeq + 1, tick: room.tick,
+    steerQ: 0, slideQ: 0, zone: 0, brake: false, events: 1,
+    baselineTick: 0, redundant: [] });
+  await sleep(120);
+  assert.equal(mine.item, null, 'item consumido');
+  assert.ok(mine.boostUntil > Date.now(), 'item disparou o turbo');
+  assert.ok(mine.speed >= PHYS.vmax,
+    `item devolveu a máxima: ${mine.speed} (sem a regra seria ~3)`);
+  ws.close();
 });
