@@ -213,7 +213,7 @@ function createSignalingServer(options = {}) {
       return handleHttpTransport(req, res,
         path === '/http/get' ? '/http/message' : '/http/poll', body);
     }
-    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result' || path === '/profile/achievements' || path === '/profile/pass';
+    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result' || path === '/profile/achievements' || path === '/profile/pass' || path === '/profile/onboarding';
     if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
     if (!accounts) {
       return json(res, 503, { ok: false, error: 'accounts_unavailable',
@@ -321,6 +321,16 @@ function createSignalingServer(options = {}) {
           message: 'Sessão expirada. Entra de novo.' }, req);
         const body = await readJsonBody(req);
         const out = await accounts.syncPass754(profile.id, body.state || {});
+        return json(res, 200, { ok: true, ...out }, req);
+      }
+      if (req.method === 'POST' && path === '/profile/onboarding') {
+        const profile = await accounts.authenticate(bearer(req));
+        if (!profile) return json(res, 401, { ok: false, error: 'invalid_session',
+          message: 'Sessão expirada. Entra de novo.' }, req);
+        const body = await readJsonBody(req);
+        const out = await accounts.completeOnboarding760(profile.id, {
+          username: body.username, tutorialDone: !!body.tutorialDone,
+        });
         return json(res, 200, { ok: true, ...out }, req);
       }
       if (req.method === 'GET' && path === '/ranking') {

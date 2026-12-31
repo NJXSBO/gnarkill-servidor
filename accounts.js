@@ -1,7 +1,10 @@
 'use strict';
 const crypto = require('crypto');
 
-const STARTER_ITEMS = ['char:gnarkill', 'char:momo', 'char:rei-esqueleto', 'char:yuki'];
+const ROSTER760 = ['gnarkill','momo','rei','yuki','kuro','aoi','ren','tetsu'];
+const STARTER_ITEMS = ROSTER760.map((c) => `char:${c}`);
+// v760: ordem de Umbra 2026-12-31 17:33 America/Sao_Paulo.
+const ACCOUNT_CONTROL_CUTOFF760 = Date.UTC(2026, 11, 31, 20, 33, 0);
 const DEFAULT_SETTINGS = Object.freeze({
   som: 80, musica: 60, vibracao: true, qualidade: 'auto', mostrarPing: true,
 });
@@ -30,15 +33,23 @@ function levelFromXp(xp) {
   while (xpForLevel(level + 1) <= xp) level++;
   return level;
 }
-function publicProfile(u) {
+function publicProfile(u, control760) {
   if (!u) return null;
   const level = levelFromXp(u.xp);
-  return {
+  const out = {
     id: u.id, username: u.username, displayName: u.displayName,
     level, xp: u.xp, xpNextLevel: xpForLevel(level + 1),
     elo: u.elo, points: u.points, wins: u.wins, losses: u.losses, draws: u.draws,
     guest: false, createdAt: u.createdAt,
   };
+  if (control760) {
+    out.access = { characters:[...control760.characters],
+      grandfathered:!!control760.grandfathered, rosterVersion:760 };
+    out.onboarding = { usernameChosen:!!control760.usernameChosen,
+      tutorialDone:!!control760.tutorialDone,
+      required:!control760.usernameChosen || !control760.tutorialDone };
+  }
+  return out;
 }
 function fail(code, message) { const e = new Error(message); e.code = code; return e; }
 
@@ -47,6 +58,59 @@ class AccountsService {
     this.store = store;
     this.sessionTtlMs = options.sessionTtlMs ?? SESSION_TTL_MS;
     this.antiFarmWindowMs = options.antiFarmWindowMs ?? 24 * 60 * 60 * 1000; // mesmo dia
+  }
+
+  async _ensureControl760(user, forceNew = false) {
+    const settings = await this.getSettings(user.id);
+    let c = settings.controle760;
+    const grandfathered = !forceNew && Number(user.createdAt || 0) <= ACCOUNT_CONTROL_CUTOFF760;
+    if (!c || typeof c !== 'object') {
+      c = { characters:[...ROSTER760], grandfathered,
+        usernameChosen:grandfathered, tutorialDone:grandfathered,
+        rosterVersion:760, migratedAt:now() };
+    } else {
+      c = { characters:Array.isArray(c.characters) ? [...new Set(c.characters.filter(x=>ROSTER760.includes(x)))] : [],
+        grandfathered:!!c.grandfathered || grandfathered,
+        usernameChosen:!!c.usernameChosen || grandfathered,
+        tutorialDone:!!c.tutorialDone || grandfathered,
+        rosterVersion:760, migratedAt:c.migratedAt || now() };
+      // Elenco vigente na v760 entra permanente; futuro usa esta lista.
+      for (const ch of ROSTER760) if (!c.characters.includes(ch)) c.characters.push(ch);
+    }
+    for (const ch of c.characters) {
+      await this.store.grantItem(user.id, { itemId:`char:${ch}`,
+        source:c.grandfathered ? 'grandfather760' : 'roster760', grantedAt:now() });
+    }
+    if (JSON.stringify(settings.controle760 || null) !== JSON.stringify(c)) {
+      await this.saveSettings(user.id, { controle760:c });
+    }
+    return c;
+  }
+  async _profile760(user, forceNew = false) {
+    return publicProfile(user, await this._ensureControl760(user, forceNew));
+  }
+  async completeOnboarding760(userId, { username, tutorialDone } = {}) {
+    let user = await this.store.getUserById(userId);
+    if (!user) throw fail('user_not_found', 'Conta não encontrada.');
+    const c = await this._ensureControl760(user);
+    if (username !== undefined && !c.usernameChosen) {
+      const name = String(username || '').trim();
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) {
+        throw fail('invalid_username', 'Usuário deve ter 3–20 letras, números ou _.');
+      }
+      if (name.toLowerCase() !== String(user.usernameLower || '').toLowerCase()) {
+        const taken = await this.store.getUserByUsername(name.toLowerCase());
+        if (taken && taken.id !== user.id) throw fail('username_taken', 'Esse usuário já existe.');
+        user = await this.store.updateUser(user.id, { username:name,
+          usernameLower:name.toLowerCase(), displayName:name });
+      } else if (name !== user.username) {
+        user = await this.store.updateUser(user.id, { username:name, displayName:name });
+      }
+      c.usernameChosen = true;
+    }
+    if (tutorialDone) c.tutorialDone = true;
+    await this.saveSettings(user.id, { controle760:c });
+    return { profile:publicProfile(user, c) };
   }
 
   async register({ username, password, displayName } = {}) {
@@ -65,12 +129,13 @@ class AccountsService {
       createdAt: now(),
     };
     await this.store.createUser(user); // lança username_taken
-    for (const itemId of STARTER_ITEMS) {
-      await this.store.grantItem(user.id, { itemId, source: 'starter', grantedAt: now() });
-    }
-    await this.store.saveSettings(user.id, { ...DEFAULT_SETTINGS });
+    await this.store.saveSettings(user.id, { ...DEFAULT_SETTINGS,
+      controle760:{ characters:[...ROSTER760], grandfathered:false,
+        usernameChosen:false, tutorialDone:false, rosterVersion:760,
+        migratedAt:now() } });
+    const profile = await this._profile760(user, true);
     const session = await this._createSession(user.id);
-    return { profile: publicProfile(user), token: session.token };
+    return { profile, token: session.token };
   }
 
   async login({ username, password } = {}) {
@@ -80,7 +145,7 @@ class AccountsService {
       throw fail('invalid_credentials', 'Usuário ou senha inválidos.');
     }
     const session = await this._createSession(user.id);
-    return { profile: publicProfile(user), token: session.token };
+    return { profile: await this._profile760(user), token: session.token };
   }
 
   async _createSession(userId) {
@@ -96,7 +161,7 @@ class AccountsService {
     const session = await this.store.getSession(sha256(token));
     if (!session || session.expiresAt <= now()) return null;
     const user = await this.store.getUserById(session.userId);
-    return user ? publicProfile(user) : null;
+    return user ? this._profile760(user) : null;
   }
 
   async logout(token) { if (token) await this.store.deleteSession(sha256(token)); }
@@ -147,6 +212,11 @@ class AccountsService {
         throw fail('invalid_settings', 'Título inválido.');
       }
       next.titulo = patch.titulo;
+    }
+    if (patch.controle760 !== undefined) {
+      const raw = JSON.stringify(patch.controle760 || {});
+      if (raw.length > 4000) throw fail('invalid_settings', 'Controle grande demais.');
+      next.controle760 = JSON.parse(raw);
     }
     if (patch.passe754 !== undefined) {
       const raw = JSON.stringify(patch.passe754 || {});
@@ -338,4 +408,4 @@ class AccountsService {
   }
 }
 
-module.exports = { AccountsService, DEFAULT_SETTINGS, STARTER_ITEMS, levelFromXp, xpForLevel };
+module.exports = { AccountsService, DEFAULT_SETTINGS, STARTER_ITEMS, ROSTER760, ACCOUNT_CONTROL_CUTOFF760, levelFromXp, xpForLevel };

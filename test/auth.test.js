@@ -64,7 +64,7 @@ test('me com Bearer devolve perfil+inventário; sem token dá 401; logout invali
   assert.equal(me.status, 200);
   const mj = await me.json();
   assert.equal(mj.profile.username, 'Testador');
-  assert.equal(mj.inventory.length, 4);
+  assert.equal(mj.inventory.length, 8);
   assert.equal((await fetch(base + '/auth/me')).status, 401);
   await post('/auth/logout', {}, { authorization: `Bearer ${login.token}` });
   const after = await fetch(base + '/auth/me', { headers: { authorization: `Bearer ${login.token}` } });

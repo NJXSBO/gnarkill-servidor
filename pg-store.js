@@ -89,12 +89,20 @@ class PgStore {
     const cur = await this.getUserById(id);
     if (!cur) return null;
     const next = { ...cur, ...patch };
-    const rows = await this.sql`
-      UPDATE users SET xp = ${next.xp}, elo = ${next.elo}, points = ${next.points},
-        wins = ${next.wins}, losses = ${next.losses}, draws = ${next.draws},
-        display_name = ${next.displayName}
-      WHERE id = ${id} RETURNING *`;
-    return rowToUser(rows[0]);
+    try {
+      const rows = await this.sql`
+        UPDATE users SET xp = ${next.xp}, elo = ${next.elo}, points = ${next.points},
+          wins = ${next.wins}, losses = ${next.losses}, draws = ${next.draws},
+          display_name = ${next.displayName}, username = ${next.username},
+          username_lower = ${next.usernameLower}
+        WHERE id = ${id} RETURNING *`;
+      return rowToUser(rows[0]);
+    } catch (e) {
+      if (e && (e.code === '23505' || /duplicate|unique/i.test(String(e.message)))) {
+        const err = new Error('username_taken'); err.code = 'username_taken'; throw err;
+      }
+      throw e;
+    }
   }
   async listUsers() {
     const rows = await this.sql`SELECT * FROM users ORDER BY elo DESC, points DESC, wins DESC LIMIT 200`;

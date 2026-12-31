@@ -29,6 +29,11 @@ class MemoryStore {
   }
   async updateUser(id, patch) {
     const u = this.users.get(id); if (!u) return null;
+    if (patch.usernameLower && patch.usernameLower !== u.usernameLower) {
+      const owner = this.byUsername.get(patch.usernameLower);
+      if (owner && owner !== id) { const e=new Error('username_taken'); e.code='username_taken'; throw e; }
+      this.byUsername.delete(u.usernameLower); this.byUsername.set(patch.usernameLower,id);
+    }
     Object.assign(u, patch); return structuredClone(u);
   }
   async listUsers() { return [...this.users.values()].map(u => structuredClone(u)); }
