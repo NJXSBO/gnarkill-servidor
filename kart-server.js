@@ -31,17 +31,20 @@ const CHARACTERS = ['nilo', 'bruma', 'teco', 'lume', 'coral', 'zefir', 'petra', 
 const BOT_NICKS = { nilo: 'NIL', bruma: 'BRU', teco: 'TEC', lume: 'LUM',
   coral: 'COR', zefir: 'ZEF', petra: 'PET', mare: 'MAR' };
 
-// Mapas: comprimento/identidade espelham o cliente (medidos lá).
-// grip < 1 desliza mais (gelo); boostMul = turbo rende mais (espaço).
+const ROUTE_VERSION = 'rotas-v2-2026-12-30';
+// Mesmos pontos de controle, largura e comprimento do cliente
+// (TRACK_DEFS em jogo-de-corrida-kart/index.html). Silhuetas v2:
+// rim, oval alongado, retângulo, triângulo, amendoim, serpentina,
+// chave e crescente — curvatura do servidor lê a rota real.
 const TRACKS = {
-  floresta: { lengthM: 1530, widthM: 14,   grip: 1.00, boostMul: 1.0, shape: [0.16, 3, 0.7, 0.08, 5] },
-  gelo:     { lengthM: 1690, widthM: 16,   grip: 0.72, boostMul: 1.0, shape: [0.12, 2, 0.2, 0.05, 4] },
-  deserto:  { lengthM: 1790, widthM: 16,   grip: 0.95, boostMul: 1.0, shape: [0.20, 2, 1.4, 0.04, 3] },
-  espaco:   { lengthM: 1550, widthM: 14,   grip: 0.90, boostMul: 1.3, shape: [0.14, 4, 0.0, 0.07, 6] },
-  praia:    { lengthM: 1540, widthM: 15,   grip: 0.97, boostMul: 1.0, shape: [0.15, 3, 2.1, 0.06, 5] },
-  ceu:      { lengthM: 1390, widthM: 11.5, grip: 0.95, boostMul: 1.0, shape: [0.18, 5, 0.9, 0.09, 7] },
-  vulcao:   { lengthM: 1390, widthM: 12,   grip: 1.00, boostMul: 1.0, shape: [0.13, 6, 0.4, 0.10, 8] },
-  fundo:    { lengthM: 1530, widthM: 14,   grip: 0.92, boostMul: 1.0, shape: [0.15, 3, 3.0, 0.06, 4] },
+  floresta: { lengthM: 1527, widthM: 14.5, grip: 1.00, boostMul: 1.0, pts: [[0,-220],[100,-215],[182,-163],[196,-67],[115,-33],[144,43],[91,100],[144,182],[62,234],[-43,206],[-53,120],[-139,91],[-100,14],[-182,-24],[-158,-120],[-72,-177]] },
+  gelo:     { lengthM: 1725, widthM: 18,   grip: 0.72, boostMul: 1.0, pts: [[-300,-92],[-138,-173],[92,-202],[282,-138],[346,-12],[265,109],[81,167],[-127,173],[-294,92],[-346,-6]] },
+  deserto:  { lengthM: 1845, widthM: 16,   grip: 0.95, boostMul: 1.0, pts: [[-338,-127],[-127,-143],[137,-137],[338,-111],[365,0],[317,111],[95,137],[-158,132],[-338,100],[-370,-11]] },
+  espaco:   { lengthM: 1510, widthM: 14,   grip: 0.90, boostMul: 1.3, pts: [[36,-155],[73,-111],[187,-115],[156,-11],[218,80],[92,95],[57,198],[-53,137],[-187,156],[-145,34],[-218,-53],[-92,-80],[0,-198]] },
+  praia:    { lengthM: 1566, widthM: 15,   grip: 0.97, boostMul: 1.0, pts: [[-44,-232],[94,-212],[183,-133],[143,-35],[202,54],[148,173],[35,232],[-35,148],[-148,188],[-212,74],[-143,-15],[-202,-123],[-133,-202]] },
+  ceu:      { lengthM: 1369, widthM: 11,   grip: 0.95, boostMul: 1.0, pts: [[0,-173],[77,-149],[36,-85],[109,-44],[56,12],[125,60],[60,117],[93,181],[0,153],[-69,189],[-56,109],[-125,69],[-60,4],[-129,-52],[-69,-109],[-101,-165]] },
+  vulcao:   { lengthM: 1305, widthM: 13,   grip: 1.00, boostMul: 1.0, pts: [[0,-182],[93,-155],[128,-66],[49,-40],[84,31],[31,80],[102,137],[40,204],[-66,168],[-49,84],[-133,58],[-93,-22],[-155,-84],[-84,-155]] },
+  fundo:    { lengthM: 1628, widthM: 15.5, grip: 0.92, boostMul: 1.0, pts: [[-222,-140],[-53,-197],[140,-178],[246,-72],[183,24],[250,130],[120,217],[-34,169],[-63,72],[-169,91],[-236,0],[-178,-91]] },
 };
 const MAP_IDS = Object.keys(TRACKS);
 
@@ -53,6 +56,85 @@ const PHYS = {
   driftEnter: 0.40, driftExit: 0.32, // zonas do analógico (cliente)
   spinMs: 1200, fireCooldownMs: 800, fireRangeM: 35,
 };
+
+// Almas (espelho do cliente, virada 2026-12-31): cerca do dobro por
+// mapa (210–279), fileiras retas de 6 na mesma faixa lateral,
+// acelerada imediata e acumulativa ao coletar para quem vem atrás
+// alcançar o líder, respawn imediato (alma nunca some; outro kart
+// coleta a mesma no passo seguinte) e cooldown de 1 s só para o
+// mesmo kart recoletar a mesma alma. Almas guardadas seguem
+// fortalecendo o item; Coral ganha em dobro e guarda até 12.
+const SOULS = {
+  perRow: 6, rowSpacingM: 5, lanes: [-3.4, 0, 3.4, 0],
+  collectLongM: 1.7, collectLatM: 1.9, recollectMs: 1000,
+  chainMax: 8, boostCap: 3.6, // teto abaixo do turbo de drift (+10)
+  incLeader: 0.75, incFar: 1.80, farGapM: 120,
+  pushLeader: 0.29, pushFar: 0.59,
+  chainDecay: 0.69, // cada alma da cadeia soma menos que a anterior
+  decayGraceMs: 250, decayMs: 800, chainWindowMs: 1100,
+  cap: 10, capCoral: 12, coralCharIdx: 4,
+};
+// Fileiras retas: 6 almas espaçadas ao longo da pista, todas na
+// mesma faixa lateral da fileira, acompanhando o traçado (prog+lat).
+// Contagem por mapa: 210–279, igual à faixa do cliente.
+function buildSoulLayout(def) {
+  const rows = Math.min(46, Math.max(35, Math.round(def.lengthM / 42)));
+  const souls = [];
+  for (let r = 0; r < rows; r++) {
+    const center = ((r + 0.5) / rows) * def.lengthM;
+    const lat = SOULS.lanes[r % SOULS.lanes.length];
+    for (let i = 0; i < SOULS.perRow; i++) {
+      const at = center + (i - (SOULS.perRow - 1) / 2) * SOULS.rowSpacingM;
+      souls.push({ s: ((at % def.lengthM) + def.lengthM) % def.lengthM,
+        lat, row: r, indexInRow: i });
+    }
+  }
+  return souls;
+}
+const SOUL_LAYOUTS = Object.fromEntries(
+  MAP_IDS.map(id => [id, buildSoulLayout(TRACKS[id])]));
+// Coleta: impulso acumulativo. 1 alma: +0,75 de teto para o líder,
+// +1,80 para quem está 120 m+ atrás (empurrão imediato 0,29–0,59);
+// fileira de 6: +2,17 para o líder, teto +3,6 a ~60 m atrás.
+function applySoulCollect(k, gapM, t, charIdx = -1) {
+  if (t - k.soulLastAt > SOULS.chainWindowMs) k.soulChain = 0;
+  k.soulChain = Math.min(SOULS.chainMax, k.soulChain + 1);
+  const g = clamp(gapM / SOULS.farGapM, 0, 1);
+  const dim = Math.pow(SOULS.chainDecay, k.soulChain - 1);
+  const inc = (SOULS.incLeader + (SOULS.incFar - SOULS.incLeader) * g) * dim;
+  const push = (SOULS.pushLeader + (SOULS.pushFar - SOULS.pushLeader) * g) *
+    Math.pow(0.85, k.soulChain - 1);
+  k.soulBoost = Math.min(SOULS.boostCap, k.soulBoost + inc);
+  k.soulDecayRate = k.soulBoost / (SOULS.decayMs / 1000);
+  k.soulLastAt = t;
+  k.speed = Math.min(PHYS.vmaxBoost, k.speed + push);
+  const coral = charIdx === SOULS.coralCharIdx;
+  const gain = coral ? 2 : 1;
+  k.souls = Math.min(coral ? SOULS.capCoral : SOULS.cap, k.souls + gain);
+  return { chain: k.soulChain, inc, push, gain, boost: k.soulBoost };
+}
+// Decaimento: após parar de coletar, o impulso zera em ~0,8 s
+// (folga curta para atravessar a fileira sem perder o embalo).
+function decaySoulBoost(k, t, dt) {
+  if (k.soulBoost <= 0 || t - k.soulLastAt <= SOULS.decayGraceMs) return;
+  k.soulBoost = Math.max(0, k.soulBoost - k.soulDecayRate * dt);
+  if (k.soulBoost === 0) k.soulChain = 0;
+}
+// Respawn imediato: não há estado global de alma coletada. O único
+// bloqueio é o cooldown do próprio kart naquela alma (1 s); outro
+// kart coleta a mesma alma no passo seguinte.
+function soulReady(k, soulIdx, t) {
+  const at = k.soulCooldowns.get(soulIdx);
+  return at === undefined || t - at >= SOULS.recollectMs;
+}
+function markSoulCollected(k, soulIdx, t) {
+  k.soulCooldowns.set(soulIdx, t);
+  if (k.soulCooldowns.size > 320) {
+    for (const [idx, at] of k.soulCooldowns) {
+      if (t - at >= SOULS.recollectMs) k.soulCooldowns.delete(idx);
+    }
+  }
+}
 
 const now = () => Date.now();
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -69,47 +151,71 @@ function rngFrom(seed) {
   };
 }
 
-// Traçado fechado amostrado: ponto/tangente/curvatura por distância s.
+// Traçado fechado amostrado: Catmull-Rom tensão 0,55, igual ao
+// THREE.CatmullRomCurve3 do cliente, reamostrado por arco.
 function buildTrack(def) {
-  const N = 256, [a1, k1, ph, a2, k2] = def.shape;
+  const ctrl = def.pts, M = ctrl.length, TENSION = 0.55;
   const raw = [];
-  for (let i = 0; i < N; i++) {
-    const th = (i / N) * Math.PI * 2;
-    const r = 1 + a1 * Math.sin(k1 * th + ph) + a2 * Math.sin(k2 * th);
-    raw.push([Math.cos(th) * r, Math.sin(th) * r]);
+  for (let i = 0; i < M; i++) {
+    const p0 = ctrl[(i - 1 + M) % M], p1 = ctrl[i];
+    const p2 = ctrl[(i + 1) % M], p3 = ctrl[(i + 2) % M];
+    const m1 = [(p2[0] - p0[0]) * TENSION, (p2[1] - p0[1]) * TENSION];
+    const m2 = [(p3[0] - p1[0]) * TENSION, (p3[1] - p1[1]) * TENSION];
+    for (let j = 0; j < 160; j++) {
+      const t = j / 160, t2 = t * t, t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t;
+      const h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+      raw.push([
+        h00 * p1[0] + h10 * m1[0] + h01 * p2[0] + h11 * m2[0],
+        h00 * p1[1] + h10 * m1[1] + h01 * p2[1] + h11 * m2[1],
+      ]);
+    }
   }
   let len = 0; const cum = [0];
-  for (let i = 1; i <= N; i++) {
-    const [x0, y0] = raw[i - 1], [x1, y1] = raw[i % N];
+  for (let i = 1; i <= raw.length; i++) {
+    const [x0, y0] = raw[i - 1], [x1, y1] = raw[i % raw.length];
     len += Math.hypot(x1 - x0, y1 - y0); cum.push(len);
   }
-  const scale = def.lengthM / len;
-  const pts = raw.map(([x, y]) => [x * scale, y * scale]);
-  const dist = cum.map(d => d * scale);
-  const curv = new Array(N);
+  // Reamostra em N pontos igualmente espaçados por arco, como
+  // getSpacedPoints no cliente: prog fracionário cai no mesmo lugar.
+  const N = 1024, pts = [], dist = [];
+  let seg = 0;
   for (let i = 0; i < N; i++) {
-    const p = pts[(i - 1 + N) % N], c = pts[i], q = pts[(i + 1) % N];
+    const target = (i / N) * len;
+    while (seg < raw.length - 1 && cum[seg + 1] < target) seg++;
+    const a = raw[seg % raw.length], b = raw[(seg + 1) % raw.length];
+    const span = Math.max(0.001, cum[seg + 1] - cum[seg]);
+    const f = clamp((target - cum[seg]) / span, 0, 1);
+    pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+    dist.push(target);
+  }
+  dist.push(len);
+  const curv = new Array(N);
+  const cw = Math.max(2, Math.round(9 / (len / N))); // ±9 m, igual ao cliente
+  for (let i = 0; i < N; i++) {
+    const p = pts[(i - cw + N) % N], c = pts[i], q = pts[(i + cw) % N];
     const a = Math.atan2(c[1] - p[1], c[0] - p[0]);
     const b = Math.atan2(q[1] - c[1], q[0] - c[0]);
     let d = b - a;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    curv[i] = Math.abs(d) / Math.max(1, dist[i + 1] - dist[i]);
+    curv[i] = Math.abs(d) / 18; // rad/m, unidade dos coeficientes de pilotagem
   }
   function sample(s) {
     let x = ((s % def.lengthM) + def.lengthM) % def.lengthM;
+    x = x / def.lengthM * len; // lengthM arredondado -> arco real
     let lo = 0, hi = N;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (dist[mid + 1] < x) lo = mid + 1; else hi = mid; }
     const i = lo % N, j = (i + 1) % N;
-    const seg = Math.max(0.001, dist[i + 1] - dist[i]);
-    const f = clamp((x - dist[i]) / seg, 0, 1);
+    const span = Math.max(0.001, dist[i + 1] - dist[i]);
+    const f = clamp((x - dist[i]) / span, 0, 1);
     const px = pts[i][0] + (pts[j][0] - pts[i][0]) * f;
     const py = pts[i][1] + (pts[j][1] - pts[i][1]) * f;
     let tx = pts[j][0] - pts[i][0], ty = pts[j][1] - pts[i][1];
     const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
     return { x: px, y: py, tx, ty, curv: curv[i] };
   }
-  return { def, sample };
+  return { def, sample, lengthM: len };
 }
 const TRACK_GEOM = Object.fromEntries(MAP_IDS.map(id => [id, buildTrack(TRACKS[id])]));
 
@@ -172,8 +278,10 @@ function createKartServer(options = {}) {
       lat: (slotIdx % 2 ? 3.2 : -3.2), latVel: 0, speed: 0,
       steer: 0, zone: 0, brake: false, drifting: false, driftCharge: 0,
       boostUntil: 0, spinUntil: 0, shieldUntil: 0, fireReadyAt: 0,
-      item: null, souls: 0, finished: false, finishMs: null, place: null,
-      lastSeq: -1, lastEdgeSeq: -1, padMark: '', boxMark: '', soulMark: '',
+      item: null, souls: 0, soulBoost: 0, soulChain: 0, soulLastAt: 0,
+      soulDecayRate: 0, soulCooldowns: new Map(),
+      finished: false, finishMs: null, place: null,
+      lastSeq: -1, lastEdgeSeq: -1, padMark: '', boxMark: '',
       botSkill: 0.92, botPhase: Math.random() * 10,
     };
   }
@@ -487,8 +595,9 @@ function createKartServer(options = {}) {
     const steer = slot.bot ? botInput(room, idx) : k.steer;
     const spinning = t < k.spinUntil;
     const boosting = t < k.boostUntil;
+    decaySoulBoost(k, t, dt);
     const sample = geom.sample(k.s + 14);
-    const safe = clamp(PHYS.vmax - sample.curv * 850, 19, PHYS.vmax);
+    const safe = clamp(PHYS.vmax - sample.curv * 850, 19, PHYS.vmax) + k.soulBoost;
 
     // Zonas do analógico: 0 centro, 1 slide pequeno só vira,
     // 2 slide médio/grande drifta e carrega. Humano manda a zona no
@@ -517,7 +626,7 @@ function createKartServer(options = {}) {
     if (Math.abs(k.lat) > latLimit) { k.lat = Math.sign(k.lat) * latLimit; k.latVel *= -0.25; }
 
     const offroad = Math.abs(k.lat) > def.widthM / 2;
-    let vmax = boosting ? PHYS.vmaxBoost : PHYS.vmax;
+    let vmax = boosting ? PHYS.vmaxBoost : PHYS.vmax + k.soulBoost;
     if (offroad && !boosting) vmax = Math.min(vmax, PHYS.vmaxOffroad);
     if (slot.bot) {
       // Ritmo do bot + elástico leve para o pelotão não desmanchar.
@@ -528,7 +637,7 @@ function createKartServer(options = {}) {
     }
     if (spinning) k.speed = Math.max(0, k.speed - 26 * dt);
     else if (!slot.bot && k.brake) k.speed = Math.max(0, k.speed - 24 * dt);
-    else if (k.speed < vmax) k.speed = Math.min(vmax, k.speed + (boosting ? PHYS.accelBoost : PHYS.accel) * dt);
+    else if (k.speed < vmax) k.speed = Math.min(vmax, k.speed + (boosting ? PHYS.accelBoost : PHYS.accel + Math.min(8, k.soulBoost * 2)) * dt);
     else k.speed = Math.max(vmax, k.speed - PHYS.brakeScrub * dt);
     if (!k.drifting && !boosting && k.speed > safe) {
       k.speed = Math.max(safe, k.speed - PHYS.brakeScrub * dt);
@@ -562,10 +671,27 @@ function createKartServer(options = {}) {
         k.item = pool[Math.floor(room.raceRng() * pool.length)];
         room.pendingEvents.push({ kind: 'item-box', slot: idx, item: k.item });
       }
-      const sFrac = frac + 0.03;
-      if (crossed(sFrac) && Math.abs(k.lat + boxLat) < 3.2 && k.soulMark !== mark) {
-        k.soulMark = mark;
-        k.souls = Math.min(10, k.souls + 1);
+    }
+    // Almas: fileiras retas do layout do mapa. Coleta por
+    // proximidade em prog+lat; respawn imediato para outro kart,
+    // cooldown de 1 s só para o mesmo kart na mesma alma.
+    if (k.s > 0) {
+      const layout = SOUL_LAYOUTS[room.mapId];
+      let leaderS = k.s;
+      for (const other of room.slots) {
+        if (other && other.kart.s > leaderS) leaderS = other.kart.s;
+      }
+      for (let si = 0; si < layout.length; si++) {
+        const soul = layout[si];
+        if (Math.abs(k.lat - soul.lat) >= SOULS.collectLatM) continue;
+        let dS = lapPos - soul.s;
+        dS -= def.lengthM * Math.round(dS / def.lengthM);
+        if (Math.abs(dS) >= SOULS.collectLongM) continue;
+        if (!soulReady(k, si, t)) continue;
+        markSoulCollected(k, si, t);
+        const got = applySoulCollect(k, leaderS - k.s, t, slot.charIdx);
+        room.pendingEvents.push({ kind: 'soul', slot: idx,
+          chain: got.chain, boost: +got.boost.toFixed(2) });
       }
     }
     // Evento do mapa: zona telegrafada que freia quem estiver nela.
@@ -691,7 +817,7 @@ function createKartServer(options = {}) {
       lat: Math.round(k.lat * 100),                         // cm, + esquerda
       lap: clamp(Math.floor(Math.max(0, k.s) / def.lengthM) + 1, 1, cfg.laps),
       pos,
-      flags: (k.drifting ? 1 : 0) | (t < k.boostUntil ? 2 : 0) |
+      flags: (k.drifting ? 1 : 0) | ((t < k.boostUntil || k.soulBoost > 0.05) ? 2 : 0) |
         (t < k.shieldUntil ? 4 : 0) | (t < k.spinUntil ? 16 : 0) |
         (k.finished ? 32 : 0), // 8 estrela e 64 no ar: ainda não há
       item: k.item ? ITEM_CODES[k.item] : 0,
@@ -941,4 +1067,6 @@ function createKartServer(options = {}) {
   };
 }
 
-module.exports = { createKartServer, TRACKS, MAP_IDS, CHARACTERS, PHYS, PROTOCOL };
+module.exports = { createKartServer, TRACKS, TRACK_GEOM, MAP_IDS, CHARACTERS, PHYS, PROTOCOL, ROUTE_VERSION,
+  SOULS, SOUL_LAYOUTS, buildSoulLayout, applySoulCollect, decaySoulBoost,
+  soulReady, markSoulCollected };

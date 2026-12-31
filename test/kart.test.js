@@ -6,6 +6,8 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const WebSocket = require('ws');
 const { createSignalingServer } = require('../server');
+const { SOULS, SOUL_LAYOUTS, MAP_IDS, applySoulCollect, decaySoulBoost,
+  soulReady, markSoulCollected } = require('../kart-server');
 
 let app, port;
 const clients = [];
@@ -261,4 +263,86 @@ test('8 humanos na fila largam na hora, sem bot', async () => {
   assert.equal(start.slots.filter(s => s.kind !== 'bot').length, 8);
   assert.equal(start.slots.filter(s => s.kind === 'bot').length, 0);
   for (const ws of party) ws.close();
+});
+
+// ---- almas novas: layout, acelerada acumulativa, respawn ----
+const soulKart = () => ({ speed: 30, souls: 0, soulBoost: 0, soulChain: 0,
+  soulLastAt: 0, soulDecayRate: 0, soulCooldowns: new Map() });
+
+test('layout de almas: 210–279 por mapa, fileiras retas de 6', () => {
+  for (const id of MAP_IDS) {
+    const layout = SOUL_LAYOUTS[id];
+    assert.ok(layout.length >= 210 && layout.length <= 279,
+      `${id}: ${layout.length} almas`);
+    assert.equal(layout.length % SOULS.perRow, 0);
+    const rows = new Map();
+    for (const soul of layout) {
+      if (!rows.has(soul.row)) rows.set(soul.row, []);
+      rows.get(soul.row).push(soul);
+    }
+    for (const row of rows.values()) {
+      assert.equal(row.length, 6);
+      assert.ok(row.every(x => x.lat === row[0].lat),
+        'fileira reta na mesma faixa lateral');
+    }
+  }
+});
+
+test('alma dá acelerada acumulativa com catch-up e teto', () => {
+  const leader = soulKart();
+  const one = applySoulCollect(leader, 0, 10_000, 0);
+  assert.equal(one.inc, 0.75);
+  assert.equal(one.push, 0.29);
+  const far = soulKart();
+  const oneFar = applySoulCollect(far, 120, 10_000, 0);
+  assert.equal(oneFar.inc, 1.80);
+  assert.equal(oneFar.push, 0.59);
+  // Fileira de 6: líder ~+2,17 de teto; 60 m atrás bate o teto 3,6.
+  const rowLeader = soulKart();
+  for (let i = 0; i < 6; i++) applySoulCollect(rowLeader, 0, 10_000 + i * 132, 0);
+  assert.ok(Math.abs(rowLeader.soulBoost - 2.17) < 0.05,
+    `líder fileira 6: ${rowLeader.soulBoost}`);
+  assert.equal(rowLeader.soulChain, 6);
+  const rowBehind = soulKart();
+  for (let i = 0; i < 6; i++) applySoulCollect(rowBehind, 60, 10_000 + i * 132, 0);
+  assert.equal(rowBehind.soulBoost, SOULS.boostCap);
+  // Cadeia trava em 8 e o teto nunca passa de 3,6.
+  for (let i = 0; i < 6; i++) applySoulCollect(rowBehind, 300, 11_000 + i * 132, 0);
+  assert.equal(rowBehind.soulChain, 8);
+  assert.ok(rowBehind.soulBoost <= SOULS.boostCap);
+});
+
+test('impulso da alma decai a zero em ~0,8 s ao parar', () => {
+  const k = soulKart();
+  for (let i = 0; i < 6; i++) applySoulCollect(k, 120, 10_000 + i * 132, 0);
+  assert.equal(k.soulBoost, SOULS.boostCap);
+  let t = k.soulLastAt + SOULS.decayGraceMs;
+  for (let i = 0; i < 24; i++) { t += 1000 / 60; decaySoulBoost(k, t, 1 / 60); }
+  assert.ok(k.soulBoost > 1 && k.soulBoost < SOULS.boostCap, 'decaindo');
+  for (let i = 0; i < 24; i++) { t += 1000 / 60; decaySoulBoost(k, t, 1 / 60); }
+  assert.equal(k.soulBoost, 0);
+  assert.equal(k.soulChain, 0);
+});
+
+test('respawn imediato: outro kart pega a mesma alma, mesmo kart espera 1 s', () => {
+  const a = soulKart(), b = soulKart();
+  assert.ok(soulReady(a, 42, 10_000));
+  markSoulCollected(a, 42, 10_000);
+  assert.ok(soulReady(b, 42, 10_001), 'alma volta na hora para quem vem atrás');
+  assert.ok(!soulReady(a, 42, 10_500), 'mesmo kart em cooldown');
+  assert.ok(soulReady(a, 42, 11_000), 'cooldown de 1 s vencido');
+  assert.ok(soulReady(a, 43, 10_100), 'outra alma da fileira livre');
+});
+
+test('Coral ganha alma em dobro e guarda até 12; demais até 10', () => {
+  const coral = soulKart();
+  const got = applySoulCollect(coral, 0, 10_000, 4);
+  assert.equal(got.gain, 2);
+  coral.souls = 11;
+  applySoulCollect(coral, 0, 10_132, 4);
+  assert.equal(coral.souls, 12);
+  const other = soulKart();
+  other.souls = 10;
+  applySoulCollect(other, 0, 10_000, 0);
+  assert.equal(other.souls, 10);
 });

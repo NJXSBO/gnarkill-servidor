@@ -62,7 +62,7 @@ desconhecida ou `event keyframe` ⇒ próximo snapshot é keyframe.
 Campos do racer (inteiros quantizados): `slot, x, z, y` (cm),
 `h, va` (milirrad 0..6282), `sp` (cm/s), `prog` (milésimos de
 volta), `lat` (cm, + esquerda), `lap, pos` (1..8),
-`flags` (1 drift, 2 boost, 4 escudo, 8 estrela, 16 spin,
+`flags` (1 drift, 2 boost — inclui a acelerada da alma —, 4 escudo, 8 estrela, 16 spin,
 32 terminou, 64 no ar — estrela/no ar ainda não existem no
 servidor), `item` (0 nenhum, 1 turbo, 2 mega, 3 shield, 4 star,
 5 oil, 6 orb, 7 triple, 8 pulse — servidor hoje sorteia
@@ -95,3 +95,17 @@ servidor), `item` (0 nenhum, 1 turbo, 2 mega, 3 shield, 4 star,
 (Lume), `praia` (Coral), `ceu` (Zéfir), `vulcao` (Petra),
 `fundo` (Maré). charIdx segue a mesma ordem do elenco:
 0 Nilo, 1 Bruma, 2 Teco, 3 Lume, 4 Coral, 5 Zéfir, 6 Petra, 7 Maré.
+
+## Almas
+Cerca do dobro por mapa (210–279), em fileiras retas de 6 na mesma
+faixa lateral acompanhando o traçado. Coletar dá acelerada imediata
+e acumulativa: cadeia até 8, teto de +3,6 no topo de velocidade
+(abaixo do turbo de drift), decaimento zerando em ~0,8 s ao parar
+de coletar. Quem está longe do líder ganha mais por alma (1 alma:
++0,75 de teto para o líder, +1,80 a 120 m+ atrás; empurrão
+imediato 0,29–0,59; fileira de 6: ~+2,17 para o líder, teto a
+~60 m atrás). Respawn imediato: a alma nunca some e outro kart
+coleta a mesma no passo seguinte; o mesmo kart espera 1 s para
+recoletar a mesma alma. Almas guardadas fortalecem o item; Coral
+ganha em dobro e guarda até 12 (demais até 10). Protocolo
+prog+lat inalterado; o impulso reusa o bit de boost do snapshot.
