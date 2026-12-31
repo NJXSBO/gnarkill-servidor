@@ -109,3 +109,22 @@ coleta a mesma no passo seguinte; o mesmo kart espera 1 s para
 recoletar a mesma alma. Almas guardadas fortalecem o item; Coral
 ganha em dobro e guarda até 12 (demais até 10). Protocolo
 prog+lat inalterado; o impulso reusa o bit de boost do snapshot.
+
+## Vácuo (slipstream)
+Vir atrás de outro kart, alinhado na esteira dele, enche uma carga
+0..1 que ajuda a alcançar quem disparou. Mesma fórmula do cliente,
+só prog+lat: esteira com gap de 3–26 m atrás (força cheia de 6 a
+15 m, 0,7 a 3 m, zero a 26 m) e alinhamento cheio até 1,2 m de
+diferença lateral, zero aos 3,0 m; força = longitudinal × lateral
+e só a melhor esteira conta. A carga sobe 0,55/s×força (só com
+força > 0,08) e decai 0,45/s fora da esteira (×2,4 rodando).
+Exige perseguidor a ≥10 e kart da frente a ≥14 de velocidade,
+nenhum rodando/terminado. Efeito: teto de velocidade +3,0×carga
+(abaixo do turbo de drift) e multiplicador de aceleração até
+1+0,45×carga — vale o maior entre vácuo, alma e turbo, sem
+empilhar multiplicador. Vale igual para jogador e bot. O cliente
+também exige |Δy| ≤ 1,7 m; o servidor não modela altura (y sempre
+0), então Δy é aproximado como 0 — o gap em progresso já impede
+vácuo entre trechos diferentes da pista (ponte sobre o próprio
+traçado tem prog bem distante). Protocolo inalterado: a carga não
+viaja no snapshot, o efeito aparece em `sp`/`prog`.

@@ -136,6 +136,71 @@ function markSoulCollected(k, soulIdx, t) {
   }
 }
 
+// Vácuo / slipstream (espelho do cliente, mesma fórmula em prog+lat):
+// vir atrás de outro kart, alinhado na esteira dele, enche uma carga
+// 0..1 que sobe o teto de velocidade e a aceleração — outro caminho
+// para alcançar quem disparou, além das almas. Só a melhor esteira
+// conta. Efeito não empilha com alma/turbo: vale o maior dos três.
+const VACUUM = {
+  gapMinM: 3, gapFullStartM: 6, gapFullEndM: 15, gapMaxM: 26,
+  gapNearForce: 0.7, // força longitudinal a 3 m (cheia de 6 a 15 m)
+  latFullM: 1.2, latZeroM: 3.0,
+  forceMin: 0.08, chargeRate: 0.55, decayRate: 0.45, spinDecayMul: 2.4,
+  capBoost: 3.0, // teto +3,0×carga, abaixo do turbo de drift (+10)
+  accelBonus: 0.45, // multiplicador de aceleração até 1+0,45×carga
+  minSpeed: 10, minAheadSpeed: 14,
+};
+// Força da esteira de `ahead` sobre `me` (0..1), só prog+lat:
+// gap = diferença de progresso em metros, alinhamento = diferença
+// lateral. O cliente também exige |Δy| ≤ 1,7 m; o servidor não
+// modela altura (y é sempre 0, sem relevo/pontes), então Δy é
+// aproximado como 0 — na prática o gap em progresso já impede
+// vácuo entre trechos diferentes da pista (ex.: ponte sobre o
+// próprio traçado tem prog bem distante), e em ladeira os dois
+// karts a 6–15 m um do outro raramente passam de 1,7 m de desnível.
+function vacuumForce(me, ahead, t) {
+  if (me.finished || ahead.finished) return 0;
+  if (t < me.spinUntil || t < ahead.spinUntil) return 0;
+  if (me.speed < VACUUM.minSpeed || ahead.speed < VACUUM.minAheadSpeed) return 0;
+  const gap = ahead.s - me.s;
+  if (gap < VACUUM.gapMinM || gap > VACUUM.gapMaxM) return 0;
+  let longitudinal;
+  if (gap < VACUUM.gapFullStartM) {
+    longitudinal = VACUUM.gapNearForce + (1 - VACUUM.gapNearForce) *
+      (gap - VACUUM.gapMinM) / (VACUUM.gapFullStartM - VACUUM.gapMinM);
+  } else if (gap <= VACUUM.gapFullEndM) {
+    longitudinal = 1;
+  } else {
+    longitudinal = 1 - (gap - VACUUM.gapFullEndM) /
+      (VACUUM.gapMaxM - VACUUM.gapFullEndM);
+  }
+  const dLat = Math.abs(ahead.lat - me.lat);
+  if (dLat >= VACUUM.latZeroM) return 0;
+  const lateral = dLat <= VACUUM.latFullM ? 1 :
+    1 - (dLat - VACUUM.latFullM) / (VACUUM.latZeroM - VACUUM.latFullM);
+  return longitudinal * lateral;
+}
+// Carga 0..1: sobe 0,55/s×força dentro da esteira (força > 0,08),
+// decai 0,45/s fora dela (×2,4 rodando). Vale para jogador e bot.
+function updateVacuum(k, others, t, dt) {
+  let force = 0;
+  for (const other of others) {
+    if (!other || other === k) continue;
+    const f = vacuumForce(k, other, t);
+    if (f > force) force = f;
+  }
+  if (force > VACUUM.forceMin) {
+    k.vacuumCharge = Math.min(1, k.vacuumCharge + VACUUM.chargeRate * force * dt);
+  } else {
+    const decay = VACUUM.decayRate * (t < k.spinUntil ? VACUUM.spinDecayMul : 1);
+    k.vacuumCharge = Math.max(0, k.vacuumCharge - decay * dt);
+  }
+  k.vacuumForce = force;
+  return force;
+}
+const vacuumBoost = (k) => VACUUM.capBoost * k.vacuumCharge;
+const vacuumAccelMul = (k) => 1 + VACUUM.accelBonus * k.vacuumCharge;
+
 const now = () => Date.now();
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const randomToken = () => crypto.randomBytes(18).toString('base64url');
@@ -280,6 +345,7 @@ function createKartServer(options = {}) {
       boostUntil: 0, spinUntil: 0, shieldUntil: 0, fireReadyAt: 0,
       item: null, souls: 0, soulBoost: 0, soulChain: 0, soulLastAt: 0,
       soulDecayRate: 0, soulCooldowns: new Map(),
+      vacuumCharge: 0, vacuumForce: 0,
       finished: false, finishMs: null, place: null,
       lastSeq: -1, lastEdgeSeq: -1, padMark: '', boxMark: '',
       botSkill: 0.92, botPhase: Math.random() * 10,
@@ -591,13 +657,21 @@ function createKartServer(options = {}) {
     const slot = room.slots[idx], k = slot.kart;
     const def = TRACKS[room.mapId], geom = TRACK_GEOM[room.mapId];
     const t = now();
-    if (k.finished) { k.speed = Math.max(0, k.speed - 8 * dt); k.s += k.speed * dt; return; }
+    if (k.finished) {
+      k.vacuumCharge = Math.max(0, k.vacuumCharge - VACUUM.decayRate * dt);
+      k.vacuumForce = 0;
+      k.speed = Math.max(0, k.speed - 8 * dt); k.s += k.speed * dt; return;
+    }
     const steer = slot.bot ? botInput(room, idx) : k.steer;
     const spinning = t < k.spinUntil;
     const boosting = t < k.boostUntil;
     decaySoulBoost(k, t, dt);
+    // Vácuo: carga da melhor esteira (jogador e bot iguais).
+    updateVacuum(k, room.slots.map(s2 => s2 && s2.kart), t, dt);
+    // Teto extra vale o maior entre alma e vácuo, sem empilhar.
+    const capExtra = Math.max(k.soulBoost, vacuumBoost(k));
     const sample = geom.sample(k.s + 14);
-    const safe = clamp(PHYS.vmax - sample.curv * 850, 19, PHYS.vmax) + k.soulBoost;
+    const safe = clamp(PHYS.vmax - sample.curv * 850, 19, PHYS.vmax) + capExtra;
 
     // Zonas do analógico: 0 centro, 1 slide pequeno só vira,
     // 2 slide médio/grande drifta e carrega. Humano manda a zona no
@@ -626,7 +700,7 @@ function createKartServer(options = {}) {
     if (Math.abs(k.lat) > latLimit) { k.lat = Math.sign(k.lat) * latLimit; k.latVel *= -0.25; }
 
     const offroad = Math.abs(k.lat) > def.widthM / 2;
-    let vmax = boosting ? PHYS.vmaxBoost : PHYS.vmax + k.soulBoost;
+    let vmax = boosting ? PHYS.vmaxBoost : PHYS.vmax + capExtra;
     if (offroad && !boosting) vmax = Math.min(vmax, PHYS.vmaxOffroad);
     if (slot.bot) {
       // Ritmo do bot + elástico leve para o pelotão não desmanchar.
@@ -637,7 +711,15 @@ function createKartServer(options = {}) {
     }
     if (spinning) k.speed = Math.max(0, k.speed - 26 * dt);
     else if (!slot.bot && k.brake) k.speed = Math.max(0, k.speed - 24 * dt);
-    else if (k.speed < vmax) k.speed = Math.min(vmax, k.speed + (boosting ? PHYS.accelBoost : PHYS.accel + Math.min(8, k.soulBoost * 2)) * dt);
+    else if (k.speed < vmax) {
+      // Aceleração: multiplicador vale o maior entre turbo, alma e
+      // vácuo (1+0,45×carga), sem empilhar multiplicador.
+      const accelMul = Math.max(
+        boosting ? PHYS.accelBoost / PHYS.accel : 1,
+        1 + Math.min(8, k.soulBoost * 2) / PHYS.accel,
+        vacuumAccelMul(k));
+      k.speed = Math.min(vmax, k.speed + PHYS.accel * accelMul * dt);
+    }
     else k.speed = Math.max(vmax, k.speed - PHYS.brakeScrub * dt);
     if (!k.drifting && !boosting && k.speed > safe) {
       k.speed = Math.max(safe, k.speed - PHYS.brakeScrub * dt);
@@ -1069,4 +1151,5 @@ function createKartServer(options = {}) {
 
 module.exports = { createKartServer, TRACKS, TRACK_GEOM, MAP_IDS, CHARACTERS, PHYS, PROTOCOL, ROUTE_VERSION,
   SOULS, SOUL_LAYOUTS, buildSoulLayout, applySoulCollect, decaySoulBoost,
-  soulReady, markSoulCollected };
+  soulReady, markSoulCollected,
+  VACUUM, vacuumForce, updateVacuum, vacuumBoost, vacuumAccelMul };

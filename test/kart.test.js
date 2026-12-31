@@ -7,7 +7,8 @@ const assert = require('node:assert/strict');
 const WebSocket = require('ws');
 const { createSignalingServer } = require('../server');
 const { SOULS, SOUL_LAYOUTS, MAP_IDS, applySoulCollect, decaySoulBoost,
-  soulReady, markSoulCollected } = require('../kart-server');
+  soulReady, markSoulCollected, VACUUM, vacuumForce, updateVacuum,
+  vacuumBoost, vacuumAccelMul } = require('../kart-server');
 
 let app, port;
 const clients = [];
@@ -345,4 +346,97 @@ test('Coral ganha alma em dobro e guarda até 12; demais até 10', () => {
   other.souls = 10;
   applySoulCollect(other, 0, 10_000, 0);
   assert.equal(other.souls, 10);
+});
+
+// ---- vácuo / slipstream: esteira alinhada enche carga ----
+const vacKart = (over = {}) => ({ s: 100, lat: 0, speed: 30,
+  spinUntil: 0, finished: false, vacuumCharge: 0, vacuumForce: 0, ...over });
+
+test('vácuo: força da esteira por gap e alinhamento', () => {
+  const me = vacKart();
+  const at = (gap, dLat = 0, over = {}) =>
+    vacuumForce(me, vacKart({ s: me.s + gap, lat: dLat, ...over }), 10_000);
+  assert.equal(at(10), 1, 'gap 10 m alinhado = força cheia');
+  assert.equal(at(6), 1);
+  assert.equal(at(15), 1);
+  assert.ok(Math.abs(at(3) - 0.7) < 1e-9, 'a 3 m força 0,7');
+  assert.ok(Math.abs(at(4.5) - 0.85) < 1e-9);
+  assert.ok(Math.abs(at(20.5) - 0.5) < 1e-9, 'decaindo até 26 m');
+  assert.equal(at(26), 0);
+  assert.equal(at(30), 0, 'longe demais');
+  assert.equal(at(2), 0, 'perto demais');
+  assert.equal(at(-10), 0, 'atrás não dá esteira');
+  assert.equal(at(10, 1.2), 1, 'alinhamento cheio até 1,2 m');
+  assert.ok(Math.abs(at(10, 2.1) - 0.5) < 1e-9);
+  assert.equal(at(10, 3.0), 0, 'desalinhado aos 3,0 m');
+  assert.equal(at(10, 4.5), 0);
+  // Condições: velocidades mínimas, spin e chegada zeram a esteira.
+  assert.equal(vacuumForce(vacKart({ speed: 9 }), vacKart({ s: 110 }), 10_000), 0);
+  assert.equal(at(10, 0, { speed: 13 }), 0, 'kart da frente lento demais');
+  assert.equal(at(10, 0, { spinUntil: 10_500 }), 0, 'da frente rodando');
+  assert.equal(vacuumForce(vacKart({ spinUntil: 10_500 }), vacKart({ s: 110 }), 10_000), 0);
+  assert.equal(at(10, 0, { finished: true }), 0);
+});
+
+test('vácuo: alinhado acumula até carga 1 e teto +3,0', () => {
+  const me = vacKart();
+  const ahead = vacKart({ s: 110 });
+  // 1 s na esteira cheia: carga 0,55.
+  for (let i = 0; i < 60; i++) updateVacuum(me, [me, ahead], 10_000, 1 / 60);
+  assert.ok(Math.abs(me.vacuumCharge - 0.55) < 0.01, `carga ${me.vacuumCharge}`);
+  assert.ok(Math.abs(vacuumBoost(me) - 3.0 * 0.55) < 0.03);
+  assert.ok(Math.abs(vacuumAccelMul(me) - (1 + 0.45 * 0.55)) < 0.01);
+  // Segue na esteira: trava em 1, teto +3,0 e aceleração ×1,45.
+  for (let i = 0; i < 240; i++) updateVacuum(me, [me, ahead], 10_000, 1 / 60);
+  assert.equal(me.vacuumCharge, 1);
+  assert.equal(vacuumBoost(me), VACUUM.capBoost);
+  assert.equal(vacuumBoost(me), 3.0);
+  assert.ok(Math.abs(vacuumAccelMul(me) - 1.45) < 1e-9);
+  // Só a melhor esteira conta: duas fracas não somam.
+  const me2 = vacKart();
+  const weak1 = vacKart({ s: 120.5, lat: 2.1 }); // força 0,5×0,5=0,25
+  const weak2 = vacKart({ s: 120.5, lat: -2.1 });
+  const force = updateVacuum(me2, [me2, weak1, weak2], 10_000, 1 / 60);
+  assert.ok(Math.abs(force - 0.25) < 1e-9, `melhor esteira ${force}`);
+});
+
+test('vácuo: desalinhado não acumula e carga decai fora da esteira', () => {
+  const me = vacKart({ vacuumCharge: 0.8 });
+  const side = vacKart({ s: 110, lat: 4.5 });
+  for (let i = 0; i < 60; i++) updateVacuum(me, [me, side], 10_000, 1 / 60);
+  assert.ok(Math.abs(me.vacuumCharge - 0.35) < 0.01,
+    `desalinhado só decai: ${me.vacuumCharge}`);
+  // Fora da esteira de vez: zera em carga/0,45 s.
+  for (let i = 0; i < 60; i++) updateVacuum(me, [me], 10_000, 1 / 60);
+  assert.equal(me.vacuumCharge, 0);
+  // Rodando decai ×2,4.
+  const spinning = vacKart({ vacuumCharge: 1, spinUntil: 99_000 });
+  for (let i = 0; i < 30; i++) updateVacuum(spinning, [spinning], 10_000, 1 / 60);
+  assert.ok(Math.abs(spinning.vacuumCharge - (1 - 0.45 * 2.4 * 0.5)) < 0.01,
+    `spin decai rápido: ${spinning.vacuumCharge}`);
+});
+
+test('vácuo: bot atrás alinhado também ganha carga e velocidade', async () => {
+  // Sala da corrida anterior (8 humanos que saíram = 8 bots).
+  let room = [...app.kart.rooms.values()].find(r => r.state === 'racing');
+  for (let i = 0; i < 20 && !room; i++) {
+    await sleep(100);
+    room = [...app.kart.rooms.values()].find(r => r.state === 'racing');
+  }
+  assert.ok(room, 'sala correndo existe');
+  const ahead = room.slots[0], follower = room.slots[1];
+  assert.ok(ahead.bot && follower.bot, 'os dois são bots');
+  for (let i = 2; i < 8; i++) {
+    Object.assign(room.slots[i].kart,
+      { s: -200 - i * 10, lat: 6, speed: 0, vacuumCharge: 0 });
+  }
+  Object.assign(ahead.kart, { s: 20, lat: 0, latVel: 0, speed: 30,
+    drifting: false, boostUntil: 0, spinUntil: 0, soulBoost: 0, vacuumCharge: 0 });
+  Object.assign(follower.kart, { s: 10, lat: 0, latVel: 0, speed: 30,
+    drifting: false, boostUntil: 0, spinUntil: 0, soulBoost: 0, vacuumCharge: 0 });
+  await sleep(400);
+  assert.ok(follower.kart.vacuumCharge > 0.05,
+    `bot acumulou vácuo: ${follower.kart.vacuumCharge}`);
+  assert.ok(follower.kart.speed > 30,
+    `bot ganhou velocidade: ${follower.kart.speed}`);
 });
