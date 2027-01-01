@@ -170,6 +170,15 @@ function createSignalingServer(options = {}) {
     match_mismatch: [409, 'Jogadores não batem com o registro da partida.'],
     guest_no_points: [400, 'Partida valendo exige duas contas. Convidado não pontua.'],
     invalid_settings: [400, 'Configuração inválida.'],
+    invalid_starter: [400, 'Personagem inicial inválido.'],
+    tutorial_required: [409, 'Vence o tutorial antes de escolher o personagem inicial.'],
+    starter_locked: [409, 'Personagem inicial já escolhido e não pode ser trocado.'],
+    invalid_item: [400, 'Item inválido ou fora da loja.'],
+    invalid_currency: [400, 'Moeda inválida: usa gold, event ou pass.'],
+    already_owned: [409, 'Você já tem esse item.'],
+    insufficient_funds: [402, 'Saldo insuficiente nessa moeda.'],
+    not_gm: [403, 'Só a conta GM tem prévia de primeiro acesso.'],
+    invalid_category: [400, 'Categoria de feito inválida.'],
   };
 
   async function handleHttp(req, res) {
@@ -213,7 +222,7 @@ function createSignalingServer(options = {}) {
       return handleHttpTransport(req, res,
         path === '/http/get' ? '/http/message' : '/http/poll', body);
     }
-    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result' || path === '/profile/achievements' || path === '/profile/pass' || path === '/profile/onboarding';
+    const isAuthRoute = path.startsWith('/auth/') || path === '/ranking' || path === '/match/result' || path === '/profile/achievements' || path === '/profile/pass' || path === '/profile/onboarding' || path === '/profile/shop';
     if (!isAuthRoute) return json(res, 404, { ok: false, error: 'not_found' }, req);
     if (!accounts) {
       return json(res, 503, { ok: false, error: 'accounts_unavailable',
@@ -296,6 +305,9 @@ function createSignalingServer(options = {}) {
           roundsA: meFirst ? roundsMe : roundsOpponent,
           roundsB: meFirst ? roundsOpponent : roundsMe,
           reportedBy: profile.id, durationSec,
+          // v763: feitos:{me:{cat:n}} opcional; accounts sanitiza
+          // (desconhecida ignora, clamp) e so credita no applied.
+          feitos: body.feitos,
         });
         const fresh = await accounts.authenticate(bearer(req));
         const reward = match.status === 'applied' && match.rewards
@@ -315,7 +327,7 @@ function createSignalingServer(options = {}) {
         return json(res, 200, { ok: true, ...out }, req);
       }
       if (req.method === 'POST' && path === '/profile/pass') {
-        // v754: passe/missoes cosmeticos; sem pontos/XP/Elo/poder
+        // v754+v762: passe/missoes; claims novos creditam a carteira
         const profile = await accounts.authenticate(bearer(req));
         if (!profile) return json(res, 401, { ok: false, error: 'invalid_session',
           message: 'Sessão expirada. Entra de novo.' }, req);
@@ -328,14 +340,42 @@ function createSignalingServer(options = {}) {
         if (!profile) return json(res, 401, { ok: false, error: 'invalid_session',
           message: 'Sessão expirada. Entra de novo.' }, req);
         const body = await readJsonBody(req);
-        const out = await accounts.completeOnboarding760(profile.id, {
+        const out = await accounts.completeOnboarding762(profile.id, {
           username: body.username, tutorialDone: !!body.tutorialDone,
+          starter: body.starter,
+        });
+        return json(res, 200, { ok: true, ...out }, req);
+      }
+      if (req.method === 'POST' && path === '/profile/shop') {
+        // v762: loja de personagens/cosmeticos com carteira da conta;
+        // sem poder e sem cobranca real.
+        const profile = await accounts.authenticate(bearer(req));
+        if (!profile) return json(res, 401, { ok: false, error: 'invalid_session',
+          message: 'Sessão expirada. Entra de novo.' }, req);
+        const body = await readJsonBody(req);
+        const out = await accounts.buyShop762(profile.id, {
+          itemId: body.itemId, currency: body.currency,
         });
         return json(res, 200, { ok: true, ...out }, req);
       }
       if (req.method === 'GET' && path === '/ranking') {
         const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50));
-        return json(res, 200, { ok: true, ranking: await accounts.ranking(limit) }, req);
+        const categoria = url.searchParams.get('categoria');
+        if (!categoria) {
+          // Sem categoria: ranking geral intacto.
+          return json(res, 200, { ok: true, ranking: await accounts.ranking(limit) }, req);
+        }
+        // v763: ranking da categoria; Bearer opcional devolve
+        // me:{position,total,categoria} mesmo fora do top.
+        // Categoria invalida cai no invalid_category (AUTH_ERRORS).
+        let meId = null;
+        const token = bearer(req);
+        if (token) {
+          const profile = await accounts.authenticate(token);
+          if (profile) meId = profile.id;
+        }
+        const out = await accounts.rankingFeitos763(categoria, limit, meId);
+        return json(res, 200, { ok: true, ...out }, req);
       }
       return json(res, 404, { ok: false, error: 'not_found' }, req);
     } catch (e) {
